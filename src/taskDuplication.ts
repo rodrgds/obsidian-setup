@@ -133,5 +133,5 @@ function uniqueTaskId(createId: () => string, existingIds: Set<string>): string 
     }
   }
 
-  throw new Error("TaskNib could not create a unique duplicate task id.");
+  throw new Error("Couldn’t create a unique ID for the duplicate task.");
 }

@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-belki-tasks",
-  "version": "0.9.2",
-  "description": "TaskNib, a Markdown task manager for Obsidian.",
+  "name": "obsidian-tasks-and-goals",
+  "version": "0.9.3",
+  "description": "Tasks & Goals for Obsidian. Plan tasks and track quarterly goals in Markdown.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

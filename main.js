@@ -33,6 +33,14 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 
+// src/ui/appIcon.ts
+var APP_ICON = "tasks-and-goals";
+var APP_ICON_SVG = `
+  <g fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M90 42a41 41 0 1 1-27-31"/>
+    <path d="m31 46 17 17 43-48"/>
+  </g>`;
+
 // src/githubIssues.ts
 function isValidRepository(repo) {
   return typeof repo === "string" && /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?\/(?!\.{1,2}$)[a-zA-Z0-9_.-]{1,100}$/.test(repo);
@@ -1170,7 +1178,7 @@ function icalMalformedResponseMessage(calendarName, url, text, contentType = "")
   const missingCalendar = !isLikelyIcalFeedText(text);
   const reason = looksLikeHtml ? "returned a web page instead of an iCal file" : missingCalendar ? "did not return a VCALENDAR file" : "returned iCal content that could not be parsed";
   if (parsed && isGoogleSecretIcalUrl(parsed)) {
-    return `${name} calendar feed ${reason}. Open the same Secret address in a browser. It should download an .ics file. If it opens a page, reset the secret iCal URL in Google Calendar settings and paste the new link into TaskNib.`;
+    return `${name} calendar feed ${reason}. Open the same Secret address in a browser. It should download an .ics file. If it opens a page, reset the secret iCal URL in Google Calendar settings and paste the new link into Tasks & Goals.`;
   }
   if (parsed && isGooglePublicIcalUrl(parsed)) {
     return `${name} calendar feed ${reason}. Google public iCal links work only when the calendar is publicly shared. Use the Secret address in iCal format for private calendars.`;
@@ -1618,7 +1626,7 @@ var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
         await this.plugin.reloadTasks();
       });
     });
-    new import_obsidian6.Setting(containerEl).setName("Data folder").setDesc("Folder where TaskNib stores tasks and attachments.").addText((text) => {
+    new import_obsidian6.Setting(containerEl).setName("Data folder").setDesc("Folder where Tasks & Goals stores tasks and attachments.").addText((text) => {
       let draftPath = this.plugin.settings.dataFolderPath;
       const commitPathChange = async () => {
         const normalizedPath = normalizeDataFolderPath(draftPath);
@@ -1720,7 +1728,7 @@ var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
     if (projects.length === 0) {
       containerEl.createDiv({
         cls: "setting-item-description",
-        text: "TaskNib assigns a color when you create a project."
+        text: "Tasks & Goals assigns a color when you create a project."
       });
     }
     for (const project of projects) {
@@ -1792,7 +1800,7 @@ var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
     });
     this.containerEl.createDiv({
       cls: "setting-item-description belki-calendar-help",
-      text: "In Google Calendar settings, choose a calendar under Settings for my calendars. Open Integrate calendar and copy the Secret address in iCal format into TaskNib. Treat private links like passwords. Public links work only for public calendars. Add each calendar separately. TaskNib refreshes events periodically and cannot edit them."
+      text: "In Google Calendar settings, choose a calendar under Settings for my calendars. Open Integrate calendar and copy the Secret address in iCal format into Tasks & Goals. Treat private links like passwords. Public links work only for public calendars. Add each calendar separately. Events refresh automatically and are read-only."
     });
     const service = this.plugin.calendarService;
     const synced = service.syncedCalendar;
@@ -2118,7 +2126,7 @@ var RemoveIcalCalendarFeedModal = class extends import_obsidian6.Modal {
     contentEl.createEl("h2", { text: "Remove calendar?" });
     contentEl.createDiv({
       cls: "setting-item-description",
-      text: `Remove ${this.feed.name} from TaskNib. This clears its saved iCal URL and cached events, but does not modify tasks.`
+      text: `Remove ${this.feed.name} from Tasks & Goals. This clears its saved iCal URL and cached events, but does not modify tasks.`
     });
     new import_obsidian6.Setting(contentEl).addButton((button) => {
       button.setButtonText("Remove");
@@ -3314,7 +3322,7 @@ function uniqueTaskId(createId2, existingIds) {
       return id;
     }
   }
-  throw new Error("TaskNib could not create a unique duplicate task id.");
+  throw new Error("Couldn\u2019t create a unique ID for the duplicate task.");
 }
 
 // src/taskAttachmentDuplication.ts
@@ -3686,7 +3694,7 @@ var TaskStore = class {
     const sourcePath = this.monthlyPathForDate(created);
     const sourceReady = await this.ensureSourceDocument(sourcePath);
     if (!sourceReady) {
-      new import_obsidian10.Notice("TaskNib could not create the task data file. Check the console for details.");
+      new import_obsidian10.Notice("Couldn\u2019t create the task data file. Check the console for details.");
       return;
     }
     const attachments = normalizeAttachments(input.attachments || []);
@@ -3824,7 +3832,7 @@ var TaskStore = class {
     const sourcePath = plan.duplicatedParent.sourcePath || this.monthlyPathForDate(today);
     const sourceReady = await this.ensureSourceDocument(sourcePath);
     if (!sourceReady) {
-      throw new Error(`TaskNib cannot create duplicate task source: ${sourcePath}`);
+      throw new Error(`Couldn\u2019t prepare "${sourcePath}" for the duplicate task.`);
     }
     let copiedAttachmentPaths = [];
     try {
@@ -3984,7 +3992,7 @@ var TaskStore = class {
     const folderPath = taskAttachmentFolderPath(this.attachmentsDir, taskId);
     const folderReady = await this.ensureFolder(folderPath);
     if (!folderReady) {
-      throw new Error(`TaskNib cannot use attachment folder: ${folderPath}`);
+      throw new Error(`Couldn\u2019t use the attachment folder "${folderPath}".`);
     }
     const data = await file.arrayBuffer();
     return this.createUniqueBinaryFile(folderPath, file.name, data);
@@ -3993,12 +4001,12 @@ var TaskStore = class {
     const normalizedPath = (0, import_obsidian10.normalizePath)(attachmentPath2);
     const sourceFile = this.app.vault.getAbstractFileByPath(normalizedPath);
     if (!(sourceFile instanceof import_obsidian10.TFile)) {
-      throw new Error(`TaskNib cannot duplicate missing attachment: ${normalizedPath}`);
+      throw new Error(`Couldn\u2019t find the attachment "${normalizedPath}" to copy.`);
     }
     const folderPath = taskAttachmentFolderPath(this.attachmentsDir, taskId);
     const folderReady = await this.ensureFolder(folderPath);
     if (!folderReady) {
-      throw new Error(`TaskNib cannot use attachment folder: ${folderPath}`);
+      throw new Error(`Couldn\u2019t use the attachment folder "${folderPath}".`);
     }
     const filename = normalizedPath.split("/").pop() || sourceFile.name || "attachment";
     const data = await this.app.vault.readBinary(sourceFile);
@@ -4011,7 +4019,7 @@ var TaskStore = class {
       return;
     }
     if (!(file instanceof import_obsidian10.TFile)) {
-      throw new Error(`TaskNib expected copied duplicate attachment to be a file: ${normalizedPath}`);
+      throw new Error(`Expected an attachment file at "${normalizedPath}".`);
     }
     await this.app.fileManager.trashFile(file);
   }
@@ -4183,10 +4191,10 @@ var TaskStore = class {
   }
   async ensureTaskStructure() {
     if (!await this.ensureFolder(this.dataDir)) {
-      throw new Error(`TaskNib task data folder is unavailable: ${this.dataDir}`);
+      throw new Error(`The task data folder "${this.dataDir}" is unavailable.`);
     }
     if (!await this.ensureFolder(this.attachmentsDir)) {
-      throw new Error(`TaskNib attachment folder is unavailable: ${this.attachmentsDir}`);
+      throw new Error(`The attachment folder "${this.attachmentsDir}" is unavailable.`);
     }
     const mainFile = await this.ensureFile(
       this.mainFilePath,
@@ -4198,7 +4206,7 @@ var TaskStore = class {
       ].join("\n")
     );
     if (!mainFile) {
-      throw new Error(`TaskNib main task data file is unavailable: ${this.mainFilePath}`);
+      throw new Error(`The main task data file "${this.mainFilePath}" is unavailable.`);
     }
   }
   async clearDemoWritableData() {
@@ -4270,7 +4278,7 @@ var TaskStore = class {
   async replaceFile(path, content) {
     const file = await this.ensureFile(path, "");
     if (!file) {
-      throw new Error(`TaskNib cannot write file because the path is unavailable: ${path}`);
+      throw new Error(`Couldn\u2019t save the file because "${path}" is unavailable.`);
     }
     await this.app.vault.modify(file, content);
     return file;
@@ -4356,7 +4364,7 @@ var TaskStore = class {
         throw error;
       }
     }
-    throw new Error(`TaskNib could not create a unique attachment path for ${filename}`);
+    throw new Error(`Couldn\u2019t create a unique attachment path for "${filename}".`);
   }
   warnWrongType(path, expectedType, existing) {
     const key = `${expectedType}:${path}`;
@@ -4365,7 +4373,7 @@ var TaskStore = class {
     }
     this.warnedStorageIssues.add(key);
     const actualType = existing instanceof import_obsidian10.TFolder ? "folder" : "file";
-    const message = `TaskNib expected a ${expectedType} at "${path}", but found a ${actualType}.`;
+    const message = `Expected a ${expectedType} at "${path}", but found a ${actualType}.`;
     new import_obsidian10.Notice(`${message} Please rename or move the conflicting vault item.`);
     console.warn("[belki] Storage path type mismatch.", {
       path,
@@ -7777,7 +7785,7 @@ function taskDeleteConfirmationDescription(subTaskCount, task) {
   } else if (subTaskCount > 1) {
     warnings.push(`Deleting only this task keeps ${subTaskCount} sub-tasks as separate tasks.`);
   }
-  warnings.push("You can\u2019t undo this in TaskNib.");
+  warnings.push("You can\u2019t undo this in Tasks & Goals.");
   return warnings.join(" ");
 }
 
@@ -10761,10 +10769,10 @@ var TaskBoardView = class extends import_obsidian23.ItemView {
     return VIEW_TYPE_BELKI;
   }
   getDisplayText() {
-    return "TaskNib";
+    return "Tasks & Goals";
   }
   getIcon() {
-    return "check-circle-2";
+    return APP_ICON;
   }
   async onOpen() {
     const updateGoals = (file, oldPath) => {
@@ -11764,7 +11772,7 @@ var TaskBoardView = class extends import_obsidian23.ItemView {
     if (!date) {
       daily.createDiv({
         cls: "belki-empty belki-empty-small",
-        text: "Open a daily note and run the TaskNib Daily Notes command to see completed tasks."
+        text: "Open a daily note and run the Tasks & Goals command for completed tasks to see completed tasks."
       });
       return;
     }
@@ -12129,7 +12137,7 @@ var TaskBoardView = class extends import_obsidian23.ItemView {
       this.renderPreservingMainScroll();
     } catch (error) {
       console.warn("[belki] Failed to bulk reschedule overdue tasks.", error);
-      new import_obsidian23.Notice("TaskNib could not reschedule those tasks. Please try again.");
+      new import_obsidian23.Notice("Could not reschedule those tasks. Please try again.");
     }
   }
   enableProjectDrop(target, project) {
@@ -13311,7 +13319,7 @@ var DailyNoteCompletedBlock = class extends import_obsidian25.MarkdownRenderChil
     if (!this.settings.dailyNotesIntegrationEnabled) {
       root.createDiv({
         cls: "belki-empty belki-empty-small",
-        text: "TaskNib Daily Notes integration is disabled in settings."
+        text: "Daily Notes integration is off in Tasks & Goals settings."
       });
       return;
     }
@@ -13319,7 +13327,7 @@ var DailyNoteCompletedBlock = class extends import_obsidian25.MarkdownRenderChil
     if (!date) {
       root.createDiv({
         cls: "belki-empty belki-empty-small",
-        text: "TaskNib could not detect a date for this note."
+        text: "Couldn\u2019t detect a date for this note."
       });
       return;
     }
@@ -13336,7 +13344,7 @@ var DailyNoteCompletedBlock = class extends import_obsidian25.MarkdownRenderChil
     });
     const openButton = header.createEl("button", {
       cls: "belki-daily-codeblock-open",
-      text: "Open in TaskNib"
+      text: "Open in Tasks & Goals"
     });
     openButton.addEventListener("click", () => {
       this.openDailyNote(date, this.sourcePath);
@@ -21771,6 +21779,8 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
     this.unloaded = false;
   }
   async onload() {
+    (0, import_obsidian27.addIcon)(APP_ICON, APP_ICON_SVG);
+    this.register(() => (0, import_obsidian27.removeIcon)(APP_ICON));
     await this.loadSettings();
     this.store = new TaskStore(this.app, this.settings);
     this.calendarService = new CalendarService({
@@ -21805,7 +21815,7 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
       name: "Quarterly goals",
       callback: () => new QuarterGoals(this.app).open()
     });
-    this.addRibbonIcon("check-circle-2", `Open ${this.manifest.name}`, () => {
+    this.addRibbonIcon(APP_ICON, `Open ${this.manifest.name}`, () => {
       void this.activateView();
     });
     this.addCommand({
@@ -21848,7 +21858,7 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
           ...Object.keys(this.settings.labelColors)
         ]);
         await this.saveSettings();
-        new import_obsidian27.Notice("TaskNib labels normalized.");
+        new import_obsidian27.Notice("Labels normalized.");
       }
     });
     this.addCommand({
@@ -21857,10 +21867,10 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
       callback: async () => {
         const migratedCount = await this.store.migrateOldTaskFile();
         if (migratedCount === 0) {
-          new import_obsidian27.Notice("TaskNib found no old tasks to migrate.");
+          new import_obsidian27.Notice("No old tasks to migrate.");
           return;
         }
-        new import_obsidian27.Notice(`TaskNib migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
+        new import_obsidian27.Notice(`Migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
       }
     });
     this.addSettingTab(new BelkiSettingTab(this.app, this));
@@ -21930,13 +21940,13 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
     if (!this.layoutReady || this.unloaded) return;
     for (const leaf of this.app.workspace.getLeavesOfType("empty")) {
       const list = leaf.view.containerEl.querySelector(".empty-state-action-list");
-      if (!list || list.querySelector(".tasknib-open")) continue;
+      if (!list || list.querySelector(".belki-open-planner")) continue;
       const label = `Open ${this.manifest.name}`;
       const button = list.createDiv({
-        cls: "text-icon-button tappable mod-pill empty-state-action tasknib-open",
+        cls: "text-icon-button tappable mod-pill empty-state-action belki-open-planner",
         attr: { role: "button", tabindex: "0", "aria-label": label }
       });
-      (0, import_obsidian27.setIcon)(button.createSpan({ cls: "text-button-icon" }), "check-circle-2");
+      (0, import_obsidian27.setIcon)(button.createSpan({ cls: "text-button-icon" }), APP_ICON);
       button.createSpan({ cls: "text-button-label", text: label });
       button.onclick = () => void this.activateView(leaf);
       button.onkeydown = (event) => {
@@ -21950,7 +21960,7 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
   onunload() {
     var _a, _b;
     for (const leaf of this.app.workspace.getLeavesOfType("empty")) {
-      (_a = leaf.view.containerEl.querySelector(".tasknib-open")) == null ? void 0 : _a.remove();
+      (_a = leaf.view.containerEl.querySelector(".belki-open-planner")) == null ? void 0 : _a.remove();
     }
     this.unloaded = true;
     if (this.reloadDebounceTimer !== null) {
@@ -22019,7 +22029,7 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
       }
       await this.store.reloadFromDisk();
     } catch (error) {
-      new import_obsidian27.Notice("TaskNib could not reload task data.");
+      new import_obsidian27.Notice("Could not reload task data.");
       console.error(error);
     }
   }
@@ -22126,7 +22136,7 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
   }
   async openActiveDailyNoteCompletedTasks() {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new import_obsidian27.Notice("TaskNib Daily Notes integration is disabled in settings.");
+      new import_obsidian27.Notice("Enable Daily Notes in Tasks & Goals settings.");
       return;
     }
     const file = this.app.workspace.getActiveFile();
@@ -22136,7 +22146,7 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
     }
     const date = this.dateFromDailyNoteFile(file);
     if (!date) {
-      new import_obsidian27.Notice("TaskNib could not detect a date from the active note.");
+      new import_obsidian27.Notice("Could not detect a date from the active note.");
       return;
     }
     await this.activateDailyNoteView(date, file.path);
@@ -22163,7 +22173,7 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
   }
   async insertActiveDailyNoteCompletedBlock() {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new import_obsidian27.Notice("TaskNib Daily Notes integration is disabled in settings.");
+      new import_obsidian27.Notice("Enable Daily Notes in Tasks & Goals settings.");
       return;
     }
     const file = this.app.workspace.getActiveFile();
@@ -22172,14 +22182,14 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
       return;
     }
     if (!this.dateFromDailyNoteFile(file)) {
-      new import_obsidian27.Notice("TaskNib could not detect a date from the active note.");
+      new import_obsidian27.Notice("Could not detect a date from the active note.");
       return;
     }
     const result = await this.ensureDailyNoteCompletedBlock(file);
     if (result === "inserted") {
-      new import_obsidian27.Notice("TaskNib completed tasks block added.");
+      new import_obsidian27.Notice("Completed tasks block added.");
     } else if (result === "exists") {
-      new import_obsidian27.Notice("This note already has a TaskNib completed tasks block.");
+      new import_obsidian27.Notice("This note already has a completed tasks block.");
     }
   }
   async handleDailyNoteFileOpen(file) {
@@ -22276,8 +22286,8 @@ var BelkiPlugin = class extends import_obsidian27.Plugin {
         void this.loadVaultCalendar();
         void this.calendarService.refreshStartup();
       } catch (error) {
-        this.storeInitializationError = "TaskNib could not initialize task storage.";
-        new import_obsidian27.Notice("TaskNib could not initialize task storage. Open the developer console for details.");
+        this.storeInitializationError = "Could not initialize task storage.";
+        new import_obsidian27.Notice("Could not initialize task storage. Open the developer console for details.");
         console.error("[belki] Failed to initialize task storage.", error, {
           dataFolderPath: this.settings.dataFolderPath,
           tasksFilePath: this.settings.tasksFilePath

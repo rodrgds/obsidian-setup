@@ -1,3 +1,4 @@
+import { APP_ICON } from "../ui/appIcon";
 import { GitHubProject } from "./GitHubProject";
 import { bindTaskTouch, type TouchDrag } from "./tasks/taskTouch";
 import { taskContextMenu } from "./tasks/taskContext";
@@ -278,11 +279,11 @@ export class TaskBoardView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "TaskNib";
+    return "Tasks & Goals";
   }
 
   getIcon(): string {
-    return "check-circle-2";
+    return APP_ICON;
   }
 
   async onOpen(): Promise<void> {
@@ -1426,7 +1427,7 @@ export class TaskBoardView extends ItemView {
     if (!date) {
       daily.createDiv({
         cls: "belki-empty belki-empty-small",
-        text: "Open a daily note and run the TaskNib Daily Notes command to see completed tasks."
+        text: "Open a daily note and run the Tasks & Goals command for completed tasks to see completed tasks."
       });
       return;
     }
@@ -1844,7 +1845,7 @@ export class TaskBoardView extends ItemView {
       this.renderPreservingMainScroll();
     } catch (error) {
       console.warn("[belki] Failed to bulk reschedule overdue tasks.", error);
-      new Notice("TaskNib could not reschedule those tasks. Please try again.");
+      new Notice("Could not reschedule those tasks. Please try again.");
     }
   }
 

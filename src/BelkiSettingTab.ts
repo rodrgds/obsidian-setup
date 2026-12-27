@@ -85,7 +85,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Data folder")
-      .setDesc("Folder where TaskNib stores tasks and attachments.")
+      .setDesc("Folder where Tasks & Goals stores tasks and attachments.")
       .addText((text) => {
         let draftPath = this.plugin.settings.dataFolderPath;
         const commitPathChange = async () => {
@@ -229,7 +229,7 @@ export class BelkiSettingTab extends PluginSettingTab {
     if (projects.length === 0) {
       containerEl.createDiv({
         cls: "setting-item-description",
-        text: "TaskNib assigns a color when you create a project."
+        text: "Tasks & Goals assigns a color when you create a project."
       });
     }
 
@@ -318,7 +318,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     this.containerEl.createDiv({
       cls: "setting-item-description belki-calendar-help",
-      text: "In Google Calendar settings, choose a calendar under Settings for my calendars. Open Integrate calendar and copy the Secret address in iCal format into TaskNib. Treat private links like passwords. Public links work only for public calendars. Add each calendar separately. TaskNib refreshes events periodically and cannot edit them."
+      text: "In Google Calendar settings, choose a calendar under Settings for my calendars. Open Integrate calendar and copy the Secret address in iCal format into Tasks & Goals. Treat private links like passwords. Public links work only for public calendars. Add each calendar separately. Events refresh automatically and are read-only."
     });
 
     const service = this.plugin.calendarService;
@@ -747,7 +747,7 @@ class RemoveIcalCalendarFeedModal extends Modal {
     contentEl.createEl("h2", { text: "Remove calendar?" });
     contentEl.createDiv({
       cls: "setting-item-description",
-      text: `Remove ${this.feed.name} from TaskNib. This clears its saved iCal URL and cached events, but does not modify tasks.`
+      text: `Remove ${this.feed.name} from Tasks & Goals. This clears its saved iCal URL and cached events, but does not modify tasks.`
     });
 
     new Setting(contentEl)

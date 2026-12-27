@@ -60,7 +60,7 @@ export class DailyNoteCompletedBlock extends MarkdownRenderChild {
     if (!this.settings.dailyNotesIntegrationEnabled) {
       root.createDiv({
         cls: "belki-empty belki-empty-small",
-        text: "TaskNib Daily Notes integration is disabled in settings."
+        text: "Daily Notes integration is off in Tasks & Goals settings."
       });
       return;
     }
@@ -69,7 +69,7 @@ export class DailyNoteCompletedBlock extends MarkdownRenderChild {
     if (!date) {
       root.createDiv({
         cls: "belki-empty belki-empty-small",
-        text: "TaskNib could not detect a date for this note."
+        text: "Couldn’t detect a date for this note."
       });
       return;
     }
@@ -88,7 +88,7 @@ export class DailyNoteCompletedBlock extends MarkdownRenderChild {
 
     const openButton = header.createEl("button", {
       cls: "belki-daily-codeblock-open",
-      text: "Open in TaskNib"
+      text: "Open in Tasks & Goals"
     });
     openButton.addEventListener("click", () => {
       this.openDailyNote(date, this.sourcePath);

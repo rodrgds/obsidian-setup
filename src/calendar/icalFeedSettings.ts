@@ -159,7 +159,7 @@ export function icalMalformedResponseMessage(
       : "returned iCal content that could not be parsed";
 
   if (parsed && isGoogleSecretIcalUrl(parsed)) {
-    return `${name} calendar feed ${reason}. Open the same Secret address in a browser. It should download an .ics file. If it opens a page, reset the secret iCal URL in Google Calendar settings and paste the new link into TaskNib.`;
+    return `${name} calendar feed ${reason}. Open the same Secret address in a browser. It should download an .ics file. If it opens a page, reset the secret iCal URL in Google Calendar settings and paste the new link into Tasks & Goals.`;
   }
 
   if (parsed && isGooglePublicIcalUrl(parsed)) {
