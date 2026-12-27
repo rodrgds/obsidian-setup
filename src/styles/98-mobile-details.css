@@ -223,8 +223,7 @@
   align-self: flex-start;
 }
 .is-mobile .belki-modal-detail .belki-detail-label { display: none; }
-.is-mobile .belki-modal-detail .belki-detail-field:has(.belki-date-popover-inline:not(.is-hidden)),
-.is-mobile .belki-modal-detail .belki-mobile-label-field.is-editing { flex-basis: 100%; }
+.is-mobile .belki-modal-detail .belki-detail-field:has(.belki-date-popover-inline:not(.is-hidden)) { flex-basis: 100%; }
 .is-mobile .belki-modal-detail .belki-date-btn-row { gap: 0; }
 .is-mobile .belki-modal-detail :is(button.belki-detail-date-btn, .belki-detail-priority-wrap, button.belki-mobile-label-toggle) {
   box-shadow: none;
@@ -242,14 +241,12 @@
 }
 .is-mobile .belki-modal-detail .belki-date-chip-clear { width: 32px; height: 36px; }
 .is-mobile .belki-modal-detail .belki-detail-input { scroll-margin-block: 12px; }
-.is-mobile .belki-modal-detail .belki-mobile-label-field {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+.is-mobile .belki-mobile-label-toggle { max-width: 100%; }
+.is-mobile .belki-mobile-label-toggle > span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.is-mobile .belki-mobile-label-field:not(.is-editing) :is(.belki-detail-input, .belki-label-suggestions),
-.is-mobile .belki-mobile-label-field :is(.belki-detail-labels:empty, .belki-label-empty),
 .is-mobile .belki-mobile-extras .belki-subtasks-section:has(.belki-subtasks-list:empty) .belki-attachments-header,
 .is-mobile .belki-mobile-extras .belki-subtasks-list:empty,
 .is-mobile .belki-mobile-extras .belki-attachments-section:has(.belki-attachments-empty) :is(.belki-attachments-header, .belki-attachments-list) {

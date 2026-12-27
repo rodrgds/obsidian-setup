@@ -1,3 +1,5 @@
+import { MobileLabels } from "./MobileLabels";
+import { offerUndo } from "../ui/undo";
 import { taskSuggestions } from "./taskSuggestions";
 import { projectMark } from "../ui/projectMark";
 import { bindSheetDrag } from "./sheetDrag";
@@ -758,7 +760,13 @@ export class TaskDetailModal extends Modal {
         this.draft.due = due;
       },
       onClearDueAndRepeat: () => {
-        if (this.draft.repeat) new Notice("Date and repeat rule removed.");
+        const { due, repeat } = this.draft;
+        if (repeat) offerUndo("Date and repeat removed", () => {
+          if (!parent.isConnected || this.draft.due || this.draft.repeat) throw Error("Draft changed");
+          Object.assign(this.draft, { due, repeat });
+          parent.empty();
+          this.renderSidePanel(parent);
+        });
         this.draft.due = undefined;
         this.draft.repeat = undefined;
       },
@@ -1251,6 +1259,25 @@ export class TaskDetailModal extends Modal {
 
   private renderLabels(parent: HTMLElement): void {
     const field = this.createField(parent, "Labels");
+    if (Platform.isMobile) {
+      const toggle = field.createEl("button", {
+        cls: "belki-mobile-label-toggle",
+        attr: { type: "button", "aria-label": "Edit labels", "aria-haspopup": "dialog" }
+      });
+      createBelkiIcon(toggle, "labels");
+      const summary = toggle.createSpan();
+      const refresh = () => {
+        const labels = this.draft.labels;
+        summary.setText(labels.length ? displayLabel(labels[0]) + (labels.length > 1 ? " +" + (labels.length - 1) : "") : "Labels");
+      };
+      refresh();
+      toggle.onclick = () => new MobileLabels(this.app, this.options.labels,
+        this.options.settings.labelColors, this.draft.labels, labels => {
+          this.draft.labels = labels;
+          refresh();
+        }).open();
+      return;
+    }
     const chips = field.createDiv({ cls: "belki-detail-labels" });
     const input = field.createEl("input", {
       cls: "belki-detail-input",
@@ -1260,23 +1287,6 @@ export class TaskDetailModal extends Modal {
       }
     });
     const suggestions = field.createDiv({ cls: "belki-label-suggestions" });
-    if (Platform.isMobile) {
-      field.addClass("belki-mobile-label-field");
-      const toggle = field.createEl("button", {
-        cls: "belki-mobile-label-toggle",
-        attr: { type: "button", "aria-label": "Edit labels", "aria-expanded": "false" }
-      });
-      createBelkiIcon(toggle, "labels");
-      toggle.createSpan({ text: "Labels" });
-      field.prepend(toggle);
-      input.setAttr("aria-label", "Label");
-      toggle.onclick = () => {
-        const open = field.classList.toggle("is-editing");
-        toggle.setAttr("aria-expanded", String(open));
-        if (open) input.focus();
-      };
-    }
-
     const addLabel = (value: string) => {
       const label = normalizeLabelName(value);
       if (!label) {
@@ -1336,15 +1346,6 @@ export class TaskDetailModal extends Modal {
         .filter((label) => label.includes(query) && !this.draft.labels.includes(label))
         .slice(0, 8);
       const bindSuggestion = (button: HTMLButtonElement, value: string) => {
-        button.addEventListener("pointerdown", (event) => {
-          if (!Platform.isMobile) {
-            return;
-          }
-
-          event.preventDefault();
-          event.stopPropagation();
-          addLabel(value);
-        });
         button.addEventListener("click", () => addLabel(value));
       };
 
@@ -1366,24 +1367,7 @@ export class TaskDetailModal extends Modal {
       }
     };
 
-    input.addEventListener("focus", () => {
-      if (!input.value) {
-        input.value = "#";
-      }
-      window.setTimeout(() => {
-        input.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-          inline: "nearest"
-        });
-      }, 250);
-    });
-    input.addEventListener("input", () => {
-      if (input.value && !input.value.startsWith("#")) {
-        input.value = `#${input.value}`;
-      }
-      renderLabels();
-    });
+    input.addEventListener("input", renderLabels);
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();

@@ -7,6 +7,11 @@ import { attachQuickAddAutocomplete } from "./quickAddAutocomplete";
 
 type Style = Pick<BelkiSettings, "projectIcons" | "projectColors" | "labelColors">;
 
+export function vaultLabels(app: App, labels: string[]) {
+  const cache = app.metadataCache as typeof app.metadataCache & { getTags?(): Record<string, number> };
+  return dedupeLabels([...labels, ...Object.keys(cache.getTags?.() ?? {})]);
+}
+
 export function taskSuggestions(
   input: HTMLInputElement | HTMLTextAreaElement,
   app: App,
@@ -15,11 +20,10 @@ export function taskSuggestions(
   style: Style
 ) {
   // Look up indexed hashtags lazily, only when someone actually types @.
-  const cache = app.metadataCache as typeof app.metadataCache & { getTags?(): Record<string, number> };
   let choices: string[] | undefined;
   return attachQuickAddAutocomplete(
     input,
-    () => (choices ??= dedupeLabels([...labels, ...Object.keys(cache.getTags?.() ?? {})])),
+    () => (choices ??= vaultLabels(app, labels)),
     () => projects,
     (row, type, value) => {
       const mark = row.createSpan({ cls: "belki-project-dot" });

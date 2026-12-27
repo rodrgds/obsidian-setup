@@ -1,8 +1,11 @@
+import type { App } from "obsidian";
+import { MobileLabels } from "../MobileLabels";
 import { getLabelColor } from "../../colors";
 import { dedupeLabels, displayLabel, normalizeLabelName } from "../../labels";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
 
 export interface ComposerLabelsOptions {
+  mobileApp?: App;
   chipRow: HTMLElement;
   form: HTMLElement;
   labels: string[];
@@ -157,6 +160,14 @@ export function renderComposerLabels(options: ComposerLabelsOptions): ComposerLa
   labelsButton.addEventListener("click", () => {
     const shouldOpen = labelsPanel.hasClass("is-hidden");
     options.closePopovers();
+    if (options.mobileApp) {
+      new MobileLabels(options.mobileApp, options.labels, options.labelColors, selectedLabels(), labels => {
+        for (const label of [...titleLabels]) if (!labels.includes(label)) options.onRemoveTitleLabel(label);
+        pickedLabels = labels.filter(label => !titleLabels.includes(label));
+        renderLabels();
+      }).open();
+      return;
+    }
     if (shouldOpen) {
       resetActiveLabelSuggestion();
       labelsPanel.removeClass("is-hidden");

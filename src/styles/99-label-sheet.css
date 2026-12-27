@@ -1,0 +1,87 @@
+.modal.belki-task-sheet.setup-label-sheet > .modal-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 12px;
+  overflow: hidden;
+}
+.setup-label-header,
+.setup-label-search {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+}
+.setup-label-header {
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 18px;
+}
+.setup-label-sheet .setup-label-header button,
+.setup-label-sheet .setup-label-list button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+  min-height: 44px;
+}
+.setup-label-sheet .setup-label-header button {
+  color: var(--text-accent);
+  font-weight: 600;
+  padding-inline: 8px;
+}
+.setup-label-search {
+  height: 44px;
+  margin-bottom: 8px;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  border-radius: 12px;
+  padding-inline: 12px;
+}
+.setup-label-sheet .setup-label-search input[type=text] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 16px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+.setup-label-sheet svg { width: 18px; height: 18px; display: block; }
+.setup-label-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  height: min(42vh, 300px);
+  scrollbar-width: thin;
+}
+.setup-label-sheet .setup-label-list button {
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  color: var(--text-normal);
+  font-size: 16px;
+  font-weight: 400;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 20px;
+  text-align: start;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.setup-label-list button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--text-accent) 10%, transparent);
+}
+.setup-label-list button:active { background: var(--background-modifier-hover); }
+.setup-label-list button > span:last-child { color: var(--text-accent); }
+.setup-label-list > div {
+  padding: 16px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}

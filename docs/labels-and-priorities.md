@@ -7,7 +7,7 @@ Labels are freeform tags you assign to tasks. A task can have multiple labels.
 ### Adding labels
 
 - In the quick-add composer: type `@label` in the title field.
-- In the task detail view: click the **Labels** field and type or select a label.
+- In task details on mobile, tap **Labels**, select one or more labels, then tap **Done**. Tap **Save** to keep your task changes. Search also finds tags already used in your vault.
 
 ### Label colors
 

@@ -237,6 +237,7 @@ export class AddTaskComposer {
     };
 
     labels = renderComposerLabels({
+      mobileApp: isMobileSheet ? options.app : undefined,
       chipRow,
       form,
       labels: options.labels,
