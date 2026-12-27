@@ -65,7 +65,7 @@ import type { FilterDefinition } from "./filters/FiltersAndLabelsView";
 import { DeleteTaskConfirmationModal } from "./tasks/DeleteTaskConfirmationModal";
 import { DuplicateTaskModal } from "./tasks/DuplicateTaskModal";
 import { getDirectSubTaskCount } from "./tasks/duplicateTaskText";
-import { renderTaskActionMenu, renderTaskActions } from "./tasks/taskActions";
+import { positionTaskActionMenu, renderTaskActionMenu, renderTaskActions } from "./tasks/taskActions";
 import { renderBulkReschedulePopover } from "./tasks/BulkReschedulePopover";
 import type { CalendarFetchRange } from "../calendar/calendarTypes";
 import { CalendarService } from "../calendar/CalendarService";
@@ -153,7 +153,7 @@ export class TaskBoardView extends ItemView {
     if (
       this.taskActionsOpenId &&
       target instanceof HTMLElement &&
-      target.closest(".belki-task-actions, .belki-task-action-menu")
+      target.closest(".belki-task-actions, .belki-task-action-menu, .belki-task-date")
     ) {
       return;
     }
@@ -1194,7 +1194,7 @@ export class TaskBoardView extends ItemView {
           this.renderOverdueRangeSelect(header);
           this.renderBulkRescheduleAction(header, overdue);
         });
-        this.renderTaskList(section, overdue);
+        if (overdue.length) this.renderTaskList(section, overdue);
       }
 
       const groups = new Map(groupByDueDate(active.filter(task => task.due && task.due >= today)));
@@ -1894,8 +1894,17 @@ export class TaskBoardView extends ItemView {
         event.stopPropagation();
         if (event.detail === 0) this.toggleTaskActionMenu(task, dragHandle);
       };
-      dragHandle.onpointerdown = event => {
-        if (!event.isPrimary || event.button !== 0) return;
+      dragHandle.title = "Drag to move or reorder";
+      row.onpointerdown = event => {
+        if (!event.isPrimary || event.button !== 0 || event.ctrlKey || event.metaKey) return;
+        const origin = event.target as Element;
+        // Leave touch scrolling native and keep the row's controls independently clickable.
+        if (!dragHandle.contains(origin)) {
+          if (event.pointerType !== "mouse" || origin.closest(
+            "a, button, input, textarea, select, [role=button], [contenteditable=true], .belki-task-label, .belki-task-date, .belki-task-deadline, .belki-task-project"
+          )) return;
+          event.preventDefault();
+        }
         this.cancelDrag?.();
         this.cancelDrag = startTaskDrag(event, this.containerEl, row, task, async target => {
           try {
@@ -1955,13 +1964,26 @@ export class TaskBoardView extends ItemView {
 
     const meta = content.createDiv({ cls: "belki-task-meta" });
     const inDay = this.mode === "upcoming" && !isBeforeToday(task.due);
-    if (task.due && (!inDay || task.repeat)) {
-      const dateSpan = meta.createSpan({
-        cls: `belki-task-date${isBeforeToday(task.due) ? " is-overdue" : ""}`,
-        text: inDay && task.repeat ? getRepeatChipLabel(task.repeat) : formatDueChip(task.due)
-      });
+    if (task.due) {
+      const date = formatDueChip(task.due);
+      const full = formatGroupHeader(task.due);
+      const cls = "belki-task-date" + (isBeforeToday(task.due) ? " is-overdue" : "");
+      if (task.completed) {
+        meta.createSpan({ cls, text: date });
+      } else {
+        const button = meta.createEl("button", {
+          cls, text: date,
+          attr: { type: "button", title: full + " · Change date", "aria-label": "Change due date, " + full }
+        });
+        button.onclick = event => {
+          event.stopPropagation();
+          this.toggleTaskActionMenu(task, button, true);
+        };
+      }
       if (task.repeat) {
-        createBelkiIcon(dateSpan, "recurring", { className: "belki-task-repeat-icon" });
+        const repeat = meta.createSpan({ cls: "belki-repeat-summary" });
+        createBelkiIcon(repeat, "recurring", { className: "belki-task-repeat-icon" });
+        repeat.createSpan({ text: getRepeatChipLabel(task.repeat) });
       }
     }
     if (task.deadline) {
@@ -1970,24 +1992,7 @@ export class TaskBoardView extends ItemView {
         text: `Deadline ${formatShortDate(task.deadline)}`
       });
     }
-    if (task.labels.length > 0) {
-      for (const label of task.labels) {
-        const chip = meta.createSpan({ cls: "belki-task-label", text: displayLabel(label) });
-        const labelColor = getLabelColor(label, this.settings.labelColors);
-        chip.setCssStyles({
-          borderColor: labelColor.light,
-          backgroundColor: labelColor.light
-        });
-        chip.addEventListener("click", (e) => {
-          e.stopPropagation();
-          this.mode = "filters";
-          this.activeLabel = label;
-          this.activeFilter = null;
-          this.selectedProject = null;
-          this.render();
-        });
-      }
-    }
+    for (const label of task.labels) this.renderTaskLabel(meta, label);
     if (task.attachments.length > 0) {
       const attachmentEl = meta.createSpan({ cls: "belki-task-attachments" });
       createBelkiIcon(attachmentEl, "attachment", { className: "belki-chip-icon" });
@@ -2024,7 +2029,16 @@ export class TaskBoardView extends ItemView {
     const project = normalizeTaskProject(task.project);
     if (project) {
       const projectColor = getProjectColor(project, this.settings.projectColors);
-      const projectChip = row.createDiv({ cls: "belki-task-project" });
+      const projectChip = row.createEl("button", {
+        cls: "belki-task-project", attr: { type: "button", title: "Open " + project }
+      });
+      projectChip.onclick = event => {
+        event.stopPropagation();
+        this.mode = "projects";
+        this.selectedProject = project;
+        this.activeFilter = this.activeLabel = null;
+        this.render();
+      };
       projectChip.setCssStyles({ backgroundColor: projectColor.light });
       projectChip
         .createSpan({ cls: "belki-project-dot" })
@@ -2133,17 +2147,25 @@ export class TaskBoardView extends ItemView {
           text: formatDueChip(subTask.due)
         });
       }
-      if (subTask.labels.length > 0) {
-        for (const label of subTask.labels.slice(0, 3)) {
-          const chip = meta.createSpan({ cls: "belki-task-label", text: displayLabel(label) });
-          const labelColor = getLabelColor(label, this.settings.labelColors);
-          chip.setCssStyles({
-            borderColor: labelColor.light,
-            backgroundColor: labelColor.light
-          });
-        }
-      }
+      for (const label of subTask.labels.slice(0, 3)) this.renderTaskLabel(meta, label);
     }
+  }
+
+  private renderTaskLabel(parent: HTMLElement, label: string): void {
+    const chip = parent.createEl("button", {
+      cls: "belki-task-label", text: displayLabel(label),
+      attr: { type: "button", title: "Show tasks with " + displayLabel(label) }
+    });
+    const color = getLabelColor(label, this.settings.labelColors);
+    chip.setCssStyles({ borderColor: color.light, backgroundColor: color.light });
+    chip.onclick = event => {
+      event.stopPropagation();
+      this.mode = "filters";
+      this.activeLabel = label;
+      this.activeFilter = null;
+      this.selectedProject = null;
+      this.render();
+    };
   }
 
   private updateSubtaskPreviewCounter(item: HTMLElement): void {
@@ -2158,8 +2180,8 @@ export class TaskBoardView extends ItemView {
     }
   }
 
-  private toggleTaskActionMenu(task: BelkiTask, trigger: HTMLElement): void {
-    const wasOpen = this.taskActionsOpenId === task.id;
+  private toggleTaskActionMenu(task: BelkiTask, trigger: HTMLElement, datesOnly = false): void {
+    const wasOpen = this.taskActionsOpenId === task.id && this.taskActionMenuEl?.hasClass("is-date-menu") === datesOnly;
     this.removeTaskActionMenu();
     if (wasOpen) {
       return;
@@ -2173,6 +2195,7 @@ export class TaskBoardView extends ItemView {
       container: ownerDocument.body,
       task,
       trigger,
+      datesOnly,
       onMoveDue: (due) => {
         this.moveTaskDue(task, due);
       },
@@ -2187,6 +2210,7 @@ export class TaskBoardView extends ItemView {
     });
 
     const menu = this.taskActionMenuEl;
+    if (datesOnly && !Platform.isMobile) menu.querySelector("input")?.focus({ preventScroll: true });
     const onDocumentClick = (event: MouseEvent): void => {
       const target = event.target;
       if (!(target instanceof ownerWindow.Node)) return;
@@ -2199,9 +2223,14 @@ export class TaskBoardView extends ItemView {
       this.removeTaskActionMenu();
       trigger.focus();
     };
+    const reposition = () => positionTaskActionMenu(menu, trigger);
+    ownerWindow.visualViewport?.addEventListener("resize", reposition);
+    ownerWindow.visualViewport?.addEventListener("scroll", reposition);
     ownerDocument.addEventListener("click", onDocumentClick, true);
     ownerDocument.addEventListener("keydown", onDocumentKeyDown, true);
     this.taskActionMenuCleanup = () => {
+      ownerWindow.visualViewport?.removeEventListener("resize", reposition);
+      ownerWindow.visualViewport?.removeEventListener("scroll", reposition);
       ownerDocument.removeEventListener("click", onDocumentClick, true);
       ownerDocument.removeEventListener("keydown", onDocumentKeyDown, true);
     };
@@ -2257,7 +2286,7 @@ export class TaskBoardView extends ItemView {
     }
 
     this.removeTaskActionMenu();
-    void this.store.updateTask(task.id, { due });
+    void this.store.updateTask(task.id, { due }).catch(() => new Notice("Couldn’t change the due date."));
   }
 
   private openTaskDetail(task: BelkiTask): void {

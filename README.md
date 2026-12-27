@@ -21,9 +21,10 @@
 
 Belki Today is a fork of [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. It opens on **Upcoming**, with overdue tasks, today and future dates in one list.
 
-- Drag a task by its dotted handle to reorder it within a day or move it to another date. A strip with the next seven dates appears while dragging, including empty days.
-- End a title with a date like `Call Ana tomorrow` or `Comprar pão daqui a 3 dias`. Check the suggested date before saving. To reschedule an existing task, type a date like `next Friday` or `amanhã` in the date picker.
-
+- Drag a task by its title on desktop or by the dotted handle on touch screens. Drop it above or below another task to set the order, or on a day to reschedule. A strip with the next seven dates appears while dragging, including empty days.
+- End a title with a date like `Call Ana tomorrow` or `Comprar pão daqui a 3 dias`. Check the suggested date before saving. Click the due date on a task to reschedule it. Type a date like `next Friday` or `amanhã` in the date picker.
+- Add `#home` or `//"House projects"` in the title. Remove a label with its ×, or open Labels to pick several. Press Tab to accept a suggestion.
+- **Calendar** shows read-only events in small rows above tasks. Tap a synced event to see the full title and source. [Run calendar sync on one machine](scripts/calendar/README.md) to share the schedule through your vault.
 - **Quarterly goals** shows progress from the Markdown checkboxes in `quarters/YYYY-QN.md`, for example `quarters/2027-Q1.md`. Tap to switch quarters, add or check off goals, or open the note. Looking ahead never creates an empty note.
 - **Radar** appears once you configure a feed in Settings → Belki Today. It accepts a JSON array or an object with `generatedAt` and `items`. Each item has a title and can include an ID (`id`), severity (`info`, `warning`, `critical`), detail, URL (`url`) and `since` timestamp. The feed refreshes every five minutes while visible. You can snooze items until tomorrow. Feed settings including the optional bearer token stay in local Obsidian storage on each device. Use HTTPS or a literal Tailscale IP on a connected tailnet. Radar requires Obsidian 1.8.7 or later.
 - **Repeat rules** live with each task. Scheduled repeats skip missed dates and keep their original cadence. Completion-based repeats count from the day you finish. Activity includes individual completions.

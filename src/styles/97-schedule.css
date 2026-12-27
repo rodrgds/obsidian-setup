@@ -1,0 +1,118 @@
+.belki-root .belki-task-meta {
+  margin-top: 4px;
+  column-gap: 8px;
+  row-gap: 4px;
+}
+
+.belki-root :is(.belki-task-row, .belki-task-subtask-preview-row) button:is(.belki-task-date, .belki-task-label, .belki-task-project) {
+  margin: 0;
+  height: auto;
+  min-height: 20px;
+  box-shadow: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.belki-root .belki-task-row button.belki-task-date {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  color: var(--belki-muted);
+}
+
+.belki-root .belki-task-row button.belki-task-date.is-overdue {
+  color: var(--belki-danger);
+}
+
+.belki-root .belki-task-row button.belki-task-date:is(:hover, :focus-visible) {
+  color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.belki-root .belki-task-row button.belki-task-project {
+  padding: 2px 8px;
+  border: 0;
+}
+
+.belki-root button.belki-task-label {
+  padding: 1px 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.belki-repeat-summary,
+.belki-event-details,
+.belki-calendar-stale {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.belki-repeat-summary {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.belki-root .belki-calendar-event-row {
+  min-height: 30px;
+  column-gap: 10px;
+  row-gap: 2px;
+  padding: 4px 8px;
+}
+
+.belki-root .belki-calendar-event-row[aria-expanded=true] {
+  background: var(--background-secondary);
+}
+
+.belki-calendar-event-row[aria-expanded=true] .belki-calendar-event-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.belki-event-details {
+  grid-column: 3;
+  overflow-wrap: anywhere;
+}
+
+.belki-task-action-menu.is-calendar-open > .belki-date-input {
+  display: none;
+}
+
+.belki-root.is-mobile .belki-calendar-event-row {
+  min-height: 40px;
+}
+
+.belki-root.is-mobile :is(.belki-task-row, .belki-task-subtask-preview-row) button:is(.belki-task-date, .belki-task-label) {
+  min-height: 26px;
+}
+
+.belki-root.is-mobile .belki-sidebar {
+  scrollbar-width: none;
+  padding-inline: 8px;
+}
+
+.belki-root.is-mobile .belki-nav {
+  flex: 0 0 100%;
+  justify-content: space-between;
+  gap: 0;
+}
+
+.belki-root.is-mobile .belki-nav button.belki-nav-button {
+  justify-content: center;
+  min-height: 44px;
+  min-width: 40px;
+  padding-inline: 8px;
+}
+
+@media (max-width: 600px) {
+  .belki-root.is-mobile .belki-nav .belki-nav-label {
+    display: none;
+  }
+}
+
+.belki-root.is-mobile .belki-calendar-event-strip {
+  padding: 0;
+  margin: 4px 0;
+}

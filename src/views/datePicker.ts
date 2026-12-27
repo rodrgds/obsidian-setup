@@ -46,6 +46,7 @@ export function renderCustomDatePicker(
 
     const header = calWrap.createDiv({ cls: "belki-cal-header" });
     const prevBtn = header.createEl("button", { cls: "belki-cal-nav", attr: { type: "button" } });
+    prevBtn.setAttr("aria-label", "Previous month");
     prevBtn.setText("\u2039");
     header.createSpan({
       cls: "belki-cal-title",
@@ -53,6 +54,7 @@ export function renderCustomDatePicker(
         .toLocaleDateString(undefined, { month: "long", year: "numeric" })
     });
     const nextBtn = header.createEl("button", { cls: "belki-cal-nav", attr: { type: "button" } });
+    nextBtn.setAttr("aria-label", "Next month");
     nextBtn.setText("\u203A");
 
     prevBtn.addEventListener("click", (e) => {
@@ -114,6 +116,7 @@ export function renderCustomDatePicker(
     e.preventDefault();
     e.stopPropagation();
     const opening = calWrap.hasClass("is-hidden");
+    trigger.setAttr("aria-expanded", String(opening));
     parent.toggleClass("is-calendar-open", opening);
     calWrap.toggleClass("is-hidden", !opening);
     if (opening) renderCal();

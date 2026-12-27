@@ -1,3 +1,4 @@
+import { menuPosition } from "./menuPosition";
 import { renderDateInput } from "../dateInput";
 import { addDaysIso, todayIso } from "../../dateUtils";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
@@ -14,6 +15,7 @@ interface RenderTaskActionMenuOptions {
   container: HTMLElement;
   task: BelkiTask;
   trigger: HTMLElement;
+  datesOnly?: boolean;
   onMoveDue: (due: string | undefined) => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -38,6 +40,7 @@ export function renderTaskActions(options: RenderTaskActionsOptions): void {
 
 export function renderTaskActionMenu(options: RenderTaskActionMenuOptions): HTMLElement {
   const menu = options.container.createDiv({ cls: "belki-task-action-menu" });
+  menu.toggleClass("is-date-menu", Boolean(options.datesOnly));
   menu.addEventListener("click", (event) => event.stopPropagation());
 
   if (!options.task.completed && options.task.due !== todayIso()) {
@@ -55,6 +58,7 @@ export function renderTaskActionMenu(options: RenderTaskActionMenuOptions): HTML
 
   if (!options.task.completed) {
     renderDateInput(menu, options.onMoveDue);
+    menu.addEventListener("input", () => positionTaskActionMenu(menu, options.trigger));
     const datePickerWrap = menu.createDiv({ cls: "belki-task-action-date-picker" });
     renderCustomDatePicker(datePickerWrap, options.task.due, (value) => {
       options.onMoveDue(value);
@@ -72,29 +76,25 @@ export function renderTaskActionMenu(options: RenderTaskActionMenuOptions): HTML
     });
   }
 
-  if (!options.task.completed && options.task.due) {
+  if (!options.task.completed && options.task.due && !options.task.repeat) {
     createTaskActionMenuButton(menu, "Clear date", () => {
       options.onMoveDue(undefined);
     });
   }
 
-  createTaskActionMenuButton(menu, "Duplicate task", () => {
-    options.onDuplicate();
-  });
-
-  createTaskActionMenuButton(menu, "Delete task", () => {
-    options.onDelete();
-  });
+  if (!options.datesOnly) {
+    createTaskActionMenuButton(menu, "Duplicate task", options.onDuplicate);
+    createTaskActionMenuButton(menu, "Delete task", options.onDelete);
+  }
 
   positionTaskActionMenu(menu, options.trigger);
   return menu;
 }
 
-function positionTaskActionMenu(menu: HTMLElement, trigger: HTMLElement): void {
+export function positionTaskActionMenu(menu: HTMLElement, trigger: HTMLElement): void {
   const ownerWindow = menu.ownerDocument.defaultView || window;
   const rect = trigger.getBoundingClientRect();
   const margin = 12;
-  const gap = 6;
   menu.setCssStyles({
     maxHeight: "",
     overflowY: ""
@@ -109,39 +109,14 @@ function positionTaskActionMenu(menu: HTMLElement, trigger: HTMLElement): void {
       ? Math.min(Math.max(margin, storedLeft), Math.max(margin, maxLeft))
       : Math.min(Math.max(margin, rect.right - menuWidth), Math.max(margin, maxLeft));
 
-  const side =
-    menu.dataset.anchorSide === "above" || menu.dataset.anchorSide === "below"
-      ? menu.dataset.anchorSide
-      : rect.bottom + gap + menuHeight > ownerWindow.innerHeight - margin &&
-          rect.top - menuHeight - gap >= margin
-        ? "above"
-        : "below";
-  menu.dataset.anchorSide = side;
   menu.dataset.anchorLeft = String(left);
-
-  let top = side === "above" ? rect.top - menuHeight - gap : rect.bottom + gap;
-  let maxHeight = side === "above" ? rect.top - gap - margin : ownerWindow.innerHeight - top - margin;
-
-  if (side === "above" && top < margin) {
-    top = margin;
-    maxHeight = Math.max(160, rect.top - gap - margin);
-  }
-
-  if (side === "below" && top < margin) {
-    top = margin;
-    maxHeight = ownerWindow.innerHeight - top - margin;
-  }
-
-  if (menuHeight > maxHeight) {
-    menu.setCssStyles({
-      maxHeight: `${Math.max(160, maxHeight)}px`,
-      overflowY: "auto"
-    });
-  }
-
+  const viewport = ownerWindow.visualViewport;
+  const { top, maxHeight } = menuPosition(rect, menuHeight, viewport?.height ?? ownerWindow.innerHeight, viewport?.offsetTop);
   menu.setCssStyles({
-    left: `${left}px`,
-    top: `${top}px`
+    left: left + "px",
+    top: top + "px",
+    maxHeight: maxHeight + "px",
+    overflowY: "auto"
   });
 }
 
