@@ -249,7 +249,6 @@
   .belki-composer-title,
   .belki-composer-description,
   .belki-chip-input,
-  .belki-chip-select,
   .belki-project-select,
   .belki-custom-date-input,
   .belki-label-input,
@@ -262,7 +261,6 @@
   }
 
   .belki-chip-button,
-  .belki-chip-select-wrap,
   .belki-project-picker,
   .belki-button,
   .belki-add-attachment-inline {

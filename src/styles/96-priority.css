@@ -1,0 +1,37 @@
+
+.belki-priority-option,
+button.belki-priority-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.belki-priority-option {
+  gap: var(--size-4-2);
+  vertical-align: middle;
+}
+
+.belki-priority-flag {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+.belki-priority-flag[data-priority="P1"] { color: var(--color-red); }
+.belki-priority-flag[data-priority="P2"] { color: var(--color-orange); }
+.belki-priority-flag[data-priority="P3"] { color: var(--color-blue); }
+
+.belki-priority-flag svg.svg-icon {
+  width: var(--icon-s, 16px);
+  height: var(--icon-s, 16px);
+  color: inherit;
+}
+
+.belki-task-sheet .belki-priority-picker:not(.has-priority) .belki-priority-caption {
+  display: none;
+}
+
+.belki-task-sheet .belki-composer-chip-row > button.belki-priority-picker {
+  min-width: 42px;
+  order: 0;
+}

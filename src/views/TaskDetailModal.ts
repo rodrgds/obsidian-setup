@@ -10,15 +10,9 @@ import { CustomRepeatModal } from "./CustomRepeatModal";
 import { dedupeLabels, displayLabel, normalizeLabelName } from "../labels";
 import { applyBelkiFontSettings, BelkiSettings } from "../settings";
 import { TaskStore } from "../taskStore";
-import { BelkiTask, PRIORITIES, Priority } from "../types";
+import type { BelkiTask } from "../types";
 import { ImagePreviewModal } from "./ImagePreviewModal";
-import {
-  getPriorityColor,
-  getPriorityDisplayLabel,
-  getPriorityDropdownLabel,
-  hasVisiblePriority,
-  isDefaultPriority
-} from "../priority";
+import { renderPriorityPicker } from "./priorityPicker";
 import { normalizeTaskProject, uniqueRealProjects } from "../projects";
 import { createBelkiIcon } from "../ui/components/BelkiIcon";
 import { attachWikilinkAutocomplete } from "./wikilinkAutocomplete";
@@ -788,7 +782,10 @@ export class TaskDetailModal extends Modal {
         new CustomRepeatModal(this.app, currentRepeat, onSave).open();
       }
     });
-    this.renderPriority(parent);
+    const priority = this.createField(parent, "Priority");
+    renderPriorityPicker(priority, "belki-chip-button belki-detail-priority-wrap", this.draft.priority, value => {
+      this.draft.priority = value;
+    });
     this.renderLabels(parent);
   }
 
@@ -1232,37 +1229,6 @@ export class TaskDetailModal extends Modal {
     renderOptions();
     updateProjectStyle();
     this.closeProjectMenu = closeProjectMenu;
-  }
-
-  private renderPriority(parent: HTMLElement): void {
-    const field = this.createField(parent, "Priority");
-    const priorityWrap = field.createDiv({ cls: "belki-priority-select-wrap belki-detail-priority-wrap" });
-    const indicator = priorityWrap.createSpan({ cls: "belki-priority-indicator" });
-    const display = priorityWrap.createSpan({ cls: "belki-priority-display" });
-    const select = priorityWrap.createEl("select", {
-      cls: "belki-detail-input belki-priority-select",
-      attr: { "aria-label": "Priority" }
-    });
-    for (const priority of PRIORITIES.filter((priority) => priority !== "none")) {
-      select.createEl("option", { text: getPriorityDropdownLabel(priority), value: priority });
-    }
-    select.value = isDefaultPriority(this.draft.priority) ? "P4" : this.draft.priority;
-    const updatePriorityStyle = () => {
-      const color = getPriorityColor(this.draft.priority);
-      priorityWrap.setCssProps({
-        "--belki-priority-text": color.color,
-        "--belki-priority-bg": color.light,
-        "--belki-priority-border": color.color
-      });
-      priorityWrap.toggleClass("has-priority", hasVisiblePriority(this.draft.priority));
-      indicator.setCssStyles({ backgroundColor: color.color });
-      display.setText(getPriorityDisplayLabel(this.draft.priority));
-    };
-    select.addEventListener("change", () => {
-      this.draft.priority = select.value as Priority;
-      updatePriorityStyle();
-    });
-    updatePriorityStyle();
   }
 
   private renderLabels(parent: HTMLElement): void {

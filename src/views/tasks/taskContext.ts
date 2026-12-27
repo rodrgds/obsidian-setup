@@ -1,3 +1,4 @@
+import { priorityMenu } from "../priorityPicker";
 import { getProjectColor } from "../../colors";
 import { projectMark } from "../../ui/projectMark";
 import type { BelkiSettings } from "../../settings";
@@ -64,11 +65,14 @@ export function taskContextMenu(app: App, task: BelkiTask, actions: TaskActions)
   if (!task.completed) {
     menu.addSeparator();
     add(task.due ? "Reschedule" : "Set date", "calendar", actions.schedule);
-    add("Set priority", "flag", () => {
-      const priorities: Priority[] = ["P1", "P2", "P3", "P4"];
-      new TaskChoices(app, "Set priority", priorities, [task.priority === "none" ? "P4" : task.priority],
-        value => actions.update({ priority: value as Priority })).open();
-    });
+    menu.addItem(item => item.setTitle("Set priority").setIcon("flag").onClick(event => {
+      const picker = priorityMenu(task.priority, priority => actions.update({ priority }));
+      if (event && "clientX" in event) picker.showAtMouseEvent(event);
+      else {
+        const rect = activeDocument.activeElement?.getBoundingClientRect();
+        picker.showAtPosition({ x: rect?.left ?? 0, y: rect?.bottom ?? 0 }, activeDocument);
+      }
+    }));
     add("Labels", "tag", () => {
       new TaskChoices(app, "Add or remove a label", actions.labels(), task.labels,
         label => actions.update({ labels: task.labels.includes(label)

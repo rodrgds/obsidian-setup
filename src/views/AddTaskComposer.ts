@@ -1,13 +1,8 @@
 import { taskSuggestions } from "./taskSuggestions";
 import { App, Notice, Platform } from "obsidian";
-import { CreateTaskInput, PRIORITIES, Priority } from "../types";
+import type { CreateTaskInput, Priority } from "../types";
 import { TitleDate } from "../naturalDate";
-import {
-  getPriorityColor,
-  getPriorityDisplayLabel,
-  getPriorityDropdownLabel,
-  hasVisiblePriority
-} from "../priority";
+import { renderPriorityPicker } from "./priorityPicker";
 import { attachWikilinkAutocomplete } from "./wikilinkAutocomplete";
 import { removeTitleLabel, resolveTaskTitle } from "./quickAddAutocomplete";
 import { createBelkiActionRow, createBelkiButton } from "../ui";
@@ -122,37 +117,10 @@ export class AddTaskComposer {
     const dueDateWrap = chipRow.createDiv({ cls: "belki-date-picker-wrap" });
     const repeatChipWrap = chipRow.createDiv({ cls: "belki-repeat-chip-wrap" });
 
-    const priorityWrap = chipRow.createDiv({ cls: "belki-chip-select-wrap" });
-    createIcon(priorityWrap, "priority");
-    const priorityIndicator = priorityWrap.createSpan({ cls: "belki-priority-indicator" });
-    const priorityDisplay = priorityWrap.createSpan({ cls: "belki-priority-display" });
-    const prioritySelect = priorityWrap.createEl("select", {
-      cls: "belki-chip-select",
-      attr: {
-        "aria-label": "Priority"
-      }
-    });
-    for (const priority of PRIORITIES.filter((priority) => priority !== "none")) {
-      prioritySelect.createEl("option", {
-        text: getPriorityDropdownLabel(priority),
-        value: priority
-      });
-    }
-    prioritySelect.value = "P4";
-    const updatePriorityStyle = () => {
-      const priority = prioritySelect.value as Priority;
-      const color = getPriorityColor(priority);
-      priorityWrap.setCssProps({
-        "--belki-priority-text": color.color,
-        "--belki-priority-bg": color.light,
-        "--belki-priority-border": color.color
-      });
-      priorityWrap.toggleClass("has-priority", hasVisiblePriority(priority));
-      priorityIndicator.setCssStyles({ backgroundColor: color.color });
-      priorityDisplay.setText(getPriorityDisplayLabel(priority));
-    };
-    prioritySelect.addEventListener("change", updatePriorityStyle);
-    updatePriorityStyle();
+    let priority: Priority = "P4";
+    renderPriorityPicker(chipRow, "belki-chip-button", priority, value => {
+      priority = value;
+    }, () => closeComposerPopovers());
 
     const attachments = renderComposerAttachments({ chipRow, form });
     const preferredSide = isMobileSheet ? "above" : "below";
@@ -375,7 +343,7 @@ export class AddTaskComposer {
             due: dateRepeat.getSelectedDue(),
             deadline: dateRepeat.getSelectedDeadline(),
             project: projects.getSelectedProject() || "",
-            priority: prioritySelect.value as Priority,
+            priority,
             labels: selectedLabels,
             pendingAttachments: attachments.getPendingAttachments(),
             repeat: dateRepeat.getSelectedRepeat()
@@ -398,14 +366,6 @@ export class AddTaskComposer {
   focus(options?: FocusOptions): void {
     this.titleInput?.focus(options);
   }
-}
-
-function createIcon(
-  parent: HTMLElement,
-  iconName: string,
-  className = "belki-chip-icon"
-): HTMLElement {
-  return createBelkiIcon(parent, iconName, { className });
 }
 
 interface LocalPopoverOptions {

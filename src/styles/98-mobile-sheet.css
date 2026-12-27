@@ -166,7 +166,7 @@
   flex: none;
 }
 
-.belki-task-sheet .belki-composer-chip-row :is(.belki-chip-button, .belki-project-picker, .belki-chip-select-wrap) {
+.belki-task-sheet .belki-composer-chip-row :is(.belki-chip-button, .belki-project-picker) {
   white-space: nowrap;
   height: 40px;
   margin: 0;
@@ -179,12 +179,7 @@
   gap: 6px;
 }
 
-.belki-task-sheet .belki-priority-indicator,
-.belki-task-sheet .belki-chip-select-wrap:not(.has-priority) .belki-priority-display {
-  display: none;
-}
-
-.belki-task-sheet .belki-composer-chip-row :is(.belki-chip-select-wrap, .belki-chip-button.is-icon-only) {
+.belki-task-sheet .belki-composer-chip-row .belki-chip-button.is-icon-only {
   min-width: 42px;
   justify-content: center;
 }
@@ -197,7 +192,7 @@
   order: 2;
 }
 
-.belki-task-sheet :is(.belki-chip-button:not(.is-selected), .belki-chip-select-wrap:not(.has-priority)) {
+.belki-task-sheet .belki-chip-button:not(.is-selected) {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
   border: 0;

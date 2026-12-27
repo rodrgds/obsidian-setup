@@ -6,11 +6,10 @@ import { addDaysIso, formatDueDateChip, nextWeekdayIso, todayIso } from "../../d
 import {
   getPriorityColor,
   getPriorityDisplayLabel,
-  getPriorityDropdownLabel,
   hasVisiblePriority
 } from "../../priority";
 import type { TaskStore } from "../../taskStore";
-import { PRIORITIES } from "../../types";
+import { renderPriorityPicker } from "../priorityPicker";
 import type { BelkiTask, Priority } from "../../types";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
 import { DeleteTaskConfirmationModal } from "../tasks/DeleteTaskConfirmationModal";
@@ -267,8 +266,6 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
 
     let composerDue = "";
     let composerPriority: Priority = "P4";
-    type ExpandedPanel = "date" | "priority" | null;
-    let expandedPanel: ExpandedPanel = null;
 
     const input = addRow.createEl("input", {
       cls: "belki-subtask-input",
@@ -279,15 +276,16 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
     const chipsRow = addRow.createDiv({ cls: "belki-subtask-chips" });
     const expandPanel = addRow.createDiv({ cls: "belki-subtask-expand-panel is-hidden" });
 
-    const closePanel = () => {
+    const hideDatePanel = () => {
       expandPanel.addClass("is-hidden");
       expandPanel.empty();
-      expandedPanel = null;
+    };
+    const closePanel = () => {
+      hideDatePanel();
       renderChips();
     };
 
     const openDatePanel = () => {
-      expandedPanel = "date";
       expandPanel.empty();
       expandPanel.removeClass("is-hidden");
 
@@ -314,50 +312,33 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
       customInput.addEventListener("change", () => { if (customInput.value) { composerDue = customInput.value; closePanel(); } });
     };
 
-    const openPriorityPanel = () => {
-      expandedPanel = "priority";
-      expandPanel.empty();
-      expandPanel.removeClass("is-hidden");
-
-      for (const p of PRIORITIES.filter((priority) => priority !== "none")) {
-        const btn = expandPanel.createEl("button", {
-          cls: "belki-subtask-preset" + (p === composerPriority ? " is-active" : ""),
-          text: getPriorityDropdownLabel(p),
-          attr: { type: "button" }
-        });
-        if (hasVisiblePriority(p)) btn.setCssStyles({ color: getPriorityColor(p).color });
-        btn.addEventListener("click", () => { composerPriority = p; closePanel(); });
-      }
-    };
-
     const renderChips = () => {
       chipsRow.empty();
 
       const dateChip = chipsRow.createEl("button", {
-        cls: "belki-subtask-chip" + (composerDue ? " is-active" : "") + (expandedPanel === "date" ? " is-open" : ""),
+        cls: "belki-subtask-chip" + (composerDue ? " is-active" : ""),
         attr: { type: "button" }
       });
       createBelkiIcon(dateChip, "calendar", { className: "belki-chip-icon" });
       dateChip.createSpan({ text: composerDue ? formatDueDateChip(composerDue) : "Date" });
       if (composerDue) {
         const clr = createBelkiIcon(dateChip, "close", { className: "belki-subtask-chip-clear" });
-        clr.addEventListener("click", (e) => { e.stopPropagation(); composerDue = ""; closePanel(); renderChips(); });
+        clr.addEventListener("click", (e) => { e.stopPropagation(); composerDue = ""; closePanel(); });
       }
       dateChip.addEventListener("click", () => {
-        if (expandedPanel === "date") { closePanel(); } else { openDatePanel(); renderChips(); }
+        if (expandPanel.hasClass("is-hidden")) {
+          openDatePanel();
+          dateChip.addClass("is-open");
+        } else {
+          closePanel();
+        }
       });
 
-      const priChip = chipsRow.createEl("button", {
-        cls: "belki-subtask-chip" + (hasVisiblePriority(composerPriority) ? " is-active" : "") + (expandedPanel === "priority" ? " is-open" : ""),
-        attr: { type: "button" }
-      });
-      if (hasVisiblePriority(composerPriority)) {
-        priChip.setCssStyles({ color: getPriorityColor(composerPriority).color });
-      }
-      createBelkiIcon(priChip, "priority", { className: "belki-chip-icon" });
-      priChip.createSpan({ text: getPriorityDisplayLabel(composerPriority) });
-      priChip.addEventListener("click", () => {
-        if (expandedPanel === "priority") { closePanel(); } else { openPriorityPanel(); renderChips(); }
+      renderPriorityPicker(chipsRow, "belki-subtask-chip", composerPriority, value => {
+        composerPriority = value;
+      }, () => {
+        hideDatePanel();
+        dateChip.removeClass("is-open");
       });
     };
 
@@ -390,10 +371,7 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
         input.value = "";
         composerDue = "";
         composerPriority = "P4";
-        expandedPanel = null;
-        expandPanel.addClass("is-hidden");
-        expandPanel.empty();
-        renderChips();
+        closePanel();
         input.focus();
       }).catch((err: unknown) => {
         console.error("[belki] Failed to create sub-task", err);
