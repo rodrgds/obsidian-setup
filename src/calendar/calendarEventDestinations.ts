@@ -10,14 +10,21 @@ export function resolveCalendarEventDestination(
   event: CalendarEvent,
   feed: IcalCalendarFeed | undefined
 ): CalendarEventDestination | null {
-  if (event.url && isHttpUrl(event.url)) {
+  const synced = event.feedId.startsWith("vault:");
+  if (synced && event.googleRef) {
+    return {
+      url: "https://www.google.com/calendar/event?eid=" + encodeURIComponent(event.googleRef),
+      kind: "event-url"
+    };
+  }
+  if (!synced && event.url && isHttpUrl(event.url)) {
     return {
       url: event.url,
       kind: "event-url"
     };
   }
 
-  if (!feed || !isGoogleCalendarFeed(feed)) {
+  if (!synced && (!feed || !isGoogleCalendarFeed(feed))) {
     return null;
   }
 

@@ -1,3 +1,4 @@
+import { findMeetingLink } from "./meetingLinks";
 import * as ICALNamespace from "ical.js";
 import type ICALDefault from "ical.js";
 type ICALComponent = InstanceType<typeof ICALDefault.Component>;
@@ -195,6 +196,11 @@ function normalizeIcalEventOccurrence(
   const allDay = Boolean(startDate.isDate);
   const sourceTimeZone = sourceTimezone(occurrence) || sourceTimezone(master);
   const url = normalizeEventUrl(stringValue(occurrence.component.getFirstPropertyValue("url")));
+  const joinUrl = findMeetingLink(["x-google-conference", "conference", "location", "url", "description"]
+    .flatMap(key => occurrence.component.getAllProperties(key).map(p => stringValue(p.getFirstValue()))));
+  const googleOccurrence = master.isRecurring()
+    ? recurrenceId.isDate ? recurrenceIdentity : recurrenceId.toJSDate().toISOString().replace(/[-:]|\.000/g, "")
+    : undefined;
   const status = stringValue(occurrence.component.getFirstPropertyValue("status")) || undefined;
   const start = allDay ? icalDateToIsoDate(startDate) : startDate.toJSDate().toISOString();
   const end = allDay
@@ -214,6 +220,8 @@ function normalizeIcalEventOccurrence(
     end,
     allDay,
     url,
+    joinUrl,
+    googleOccurrence,
     status,
     sourceTimeZone
   };

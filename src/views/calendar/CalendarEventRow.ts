@@ -1,6 +1,7 @@
 import type { CalendarEvent } from "../../calendar/calendarTypes";
 import type { IcalCalendarFeed } from "../../calendar/calendarTypes";
 import { resolveCalendarEventDestination } from "../../calendar/calendarEventDestinations";
+import { meetingLink } from "../../calendar/meetingLinks";
 import { openExternalUrl } from "../../calendar/externalLinks";
 import { formatCalendarEventTime } from "../../calendar/calendarUtils";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
@@ -14,69 +15,46 @@ export function renderCalendarEventRow(
   const destination = resolveCalendarEventDestination(event, feed);
   const accessibilityLabel = calendarEventAccessibilityLabel(event, eventTime);
   const synced = event.feedId.startsWith("vault:");
-  const row = parent.createDiv({
-    cls: `belki-calendar-event-row${destination || synced ? " is-clickable" : ""}`,
-    attr: synced ? {
-      role: "button", tabindex: "0", "aria-expanded": "false", "aria-label": accessibilityLabel
-    } : destination
-      ? {
-          role: "button",
-          tabindex: "0",
-          "aria-label": `Open calendar event externally: ${accessibilityLabel}`
-        }
-      : {
-          "aria-label": accessibilityLabel
-        }
-  });
-  row.title = accessibilityLabel;
+  const row = parent.createDiv({ cls: "belki-calendar-event-row" });
+  const action = destination ? row.createEl("button", {
+    cls: "belki-calendar-open",
+    attr: {
+      type: "button",
+      "aria-label": (synced ? "Open in Google Calendar, " : "Open calendar event, ") + accessibilityLabel
+    }
+  }) : row.createDiv({ cls: "belki-calendar-open" });
+  action.title = accessibilityLabel;
+  if (destination) {
+    action.onclick = () => void openExternalUrl(destination.url);
+  }
 
-  row.createSpan({
+  action.createSpan({
     cls: "belki-calendar-event-color",
     attr: { "aria-hidden": "true" }
   }).setCssProps({ "--belki-calendar-color": event.calendarColor });
 
-  row.createSpan({
+  action.createSpan({
     cls: "belki-calendar-event-time",
     text: eventTime
   });
 
-  row.createSpan({
+  action.createSpan({
     cls: "belki-calendar-event-title",
     text: event.title
   });
 
-  if (synced) {
-    const details = row.createSpan({ cls: "belki-event-details", text: event.calendarName });
-    details.hidden = true;
-    const toggle = () => {
-      details.hidden = !details.hidden;
-      row.setAttr("aria-expanded", String(!details.hidden));
-    };
-    row.onclick = toggle;
-    row.onkeydown = e => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        toggle();
-      }
-    };
-  } else if (destination) {
-    createBelkiIcon(row, "external-link", {
+  const url = meetingLink(event.joinUrl);
+  if (url) {
+    const join = row.createEl("button", {
+      cls: "belki-calendar-join",
+      text: "Join",
+      attr: { type: "button", "aria-label": "Join " + event.title, title: new URL(url).hostname }
+    });
+    join.onclick = () => void openExternalUrl(url);
+  } else if (destination && !synced) {
+    createBelkiIcon(action, "external-link", {
       className: "belki-calendar-event-link-icon",
       size: 14
-    });
-    row.addEventListener("click", (domEvent) => {
-      domEvent.preventDefault();
-      domEvent.stopPropagation();
-      void openExternalUrl(destination.url);
-    });
-    row.addEventListener("keydown", (domEvent) => {
-      if (domEvent.key !== "Enter" && domEvent.key !== " ") {
-        return;
-      }
-
-      domEvent.preventDefault();
-      domEvent.stopPropagation();
-      void openExternalUrl(destination.url);
     });
   }
 

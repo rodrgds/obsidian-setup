@@ -1,3 +1,4 @@
+import { googleEventRef } from "../../src/calendar/meetingLinks";
 import { readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import { parseIcalFeed } from "../../src/calendar/icalParser";
@@ -24,7 +25,10 @@ async function fetchCalendar(file, range) {
   const parsed = parseIcalFeed(body, { id: name, name }, range);
   if (!parsed.events.length && parsed.malformedEventCount) throw new Error("invalid events");
   console.log(file, parsed.events.length, "occurrences,", parsed.malformedEventCount, "unreadable");
-  return parsed.events;
+  const calendar = decodeURIComponent(new URL(url).pathname.split("/")[3]);
+  return parsed.events.map(event => ({
+    ...event, googleRef: googleEventRef(event.uid, calendar, event.googleOccurrence)
+  }));
 }
 
 async function sync() {
@@ -34,10 +38,13 @@ async function sync() {
   const rows = new Map();
   for (const name of names) {
     const events = await fetchCalendar(name, range);
-    for (const { uid, title, start, end, allDay, calendarName } of events) {
+    for (const { uid, title, start, end, allDay, calendarName, joinUrl, googleRef } of events) {
       // Invitations forwarded to multiple calendars share their UID.
       const key = JSON.stringify([uid, start]);
-      if (!rows.has(key)) rows.set(key, { title, start, end, allDay, calendarName });
+      const row = rows.get(key) ?? { title, start, end, allDay, calendarName };
+      row.joinUrl ??= joinUrl;
+      row.googleRef ??= googleRef;
+      rows.set(key, row);
     }
   }
   const events = Array.from(rows.values()).sort((a, b) => a.start.localeCompare(b.start));

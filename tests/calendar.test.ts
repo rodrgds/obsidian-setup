@@ -1,3 +1,5 @@
+import { googleEventRef } from "../src/calendar/meetingLinks";
+import { parseCalendarSnapshot } from "../src/calendar/vaultCalendar";
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import { CalendarCache } from "../src/calendar/calendarCache";
@@ -1083,7 +1085,6 @@ function testSettings(): BelkiSettings {
       upcoming: "upcoming",
       filters: "filters",
       projects: "projects",
-      activity: "activity",
       completed: "completed"
     },
     projectColors: {},
@@ -1267,4 +1268,40 @@ test("vault events survive offline refresh and are replaced, never appended, on 
   service.updateSnapshot(null);
   assert.deepEqual(service.getEventsForDate(day), []);
   service.dispose();
+});
+
+test("a recurring invitation keeps its Meet link and only approved meeting destinations survive sync", () => {
+  const invite = eventLines("m@google.com", "Planning", "20260304T120000Z", "20260304T130000Z");
+  invite.splice(-1, 0, "RRULE:FREQ=WEEKLY;COUNT=2", "X-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij");
+  const parsed = parseIcalFeed(ics([invite]), feed, range);
+  const links = (events: { joinUrl?: string }[]) => events.map(e => e.joinUrl);
+  const meet = "https://meet.google.com/abc-defg-hij";
+  assert.deepEqual(links(parsed.events), [meet, meet]);
+  const events = [meet, "https://meet.google.com.bad.test/abc-defg-hij", "javascript:alert(1)",
+    "https://meet.google.com@bad.test/abc-defg-hij", "https://zoom.us/redirect?to=x"].map(joinUrl =>
+      ({...parsed.events[0], joinUrl, url: "https://bad.test"}));
+  const synced = parseCalendarSnapshot(JSON.stringify({version:1, day:range.startDate,events})).events;
+  assert.deepEqual(links(synced), [meet, undefined, undefined, undefined, undefined]);
+  assert.ok(synced.every(e => !e.url));
+});
+
+test("extracts a Zoom invite from notes without carrying over the description", () => {
+  const invite = eventLines("meeting", "Planning", "20260304T120000Z", "20260304T130000Z");
+  invite.splice(-1,0,"DESCRIPTION:Private notes. Join https://us02web.zoom.us/j/123456789?pwd=AbCd. More");
+  const [event] = parseIcalFeed(ics([invite]), feed, range).events;
+  assert.equal(event.joinUrl, "https://us02web.zoom.us/j/123456789?pwd=AbCd");
+  assert.doesNotMatch(JSON.stringify(event), /Private notes/);
+});
+
+test("open the selected Google occurrence and fall back to its day for external invitations", () => {
+  const invite = eventLines("native@google.com", "Planning", "20260304T120000Z", "20260304T130000Z");
+  invite.splice(-1, 0, "RRULE:FREQ=WEEKLY;COUNT=2");
+  const [, next] = parseIcalFeed(ics([invite]), feed, range).events;
+  const googleRef = googleEventRef(next.uid, "user@gmail.com", next.googleOccurrence);
+  const event = { ...next, googleRef, feedId: "vault:Work" };
+  const link = resolveCalendarEventDestination(event, undefined)!;
+  assert.equal(new URL(link.url).hostname, "www.google.com");
+  assert.equal(atob(new URL(link.url).searchParams.get("eid")!), "native_20260311T120000Z user@m");
+  assert.equal(googleEventRef("other@sample.org", "user@gmail.com"), undefined);
+  assert.equal(resolveCalendarEventDestination({ ...event, googleRef: undefined }, undefined)?.kind, "google-day");
 });

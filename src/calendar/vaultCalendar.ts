@@ -1,3 +1,4 @@
+import { meetingLink } from "./meetingLinks";
 import { isIsoDate } from "../dateUtils";
 import type { CalendarEvent } from "./calendarTypes";
 
@@ -7,7 +8,7 @@ export interface CalendarSnapshot {
   names: string[];
 }
 
-// Treat synced JSON as untrusted. In particular it cannot supply URLs, CSS or HTML.
+// Treat synced JSON as untrusted. Keep only allowlisted call routes and opaque Google event IDs.
 export function parseCalendarSnapshot(raw: string): CalendarSnapshot {
   const snapshot = JSON.parse(raw);
   if (snapshot?.version !== 1 || typeof snapshot.day !== "string" || !isIsoDate(snapshot.day)
@@ -30,6 +31,9 @@ export function parseCalendarSnapshot(raw: string): CalendarSnapshot {
     return {
       id, uid: id, feedId, calendarId: feedId, calendarName,
       calendarColor: "",
+      joinUrl: meetingLink(row.joinUrl),
+      googleRef: typeof row.googleRef === "string" && /^[A-Za-z0-9+/_-]{4,1500}$/.test(row.googleRef)
+        ? row.googleRef : undefined,
       title, start, end, allDay
     };
   });

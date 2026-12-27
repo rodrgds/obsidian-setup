@@ -10,7 +10,7 @@ This is a live subscription, not a one-time import. When the remote feed changes
 - Keeps Tasks & Goals tasks and calendar events separate.
 - Supports multiple private or public iCal feeds.
 - Supports Google Calendar private iCal links, Apple/iCloud Calendar iCal feeds, and other HTTPS or `webcal://` iCal feeds.
-- Opens an event externally only when the event contains a valid HTTP or HTTPS URL.
+- Tap **Join** for supported Meet, Zoom and Teams calls. Tap a synced event title to open Google Calendar and edit it there.
 - Keeps task counts task-only.
 
 ## What It Does Not Do
@@ -107,7 +107,7 @@ Tasks & Goals keeps only normalized fields required for display:
 - status
 - source time zone when relevant
 
-Tasks & Goals does not intentionally retain event descriptions, attendees, organizers, alarms, attachments, conferencing details, or private notes.
+Meeting links can include a passcode. The [shared snapshot](../scripts/calendar/README.md) includes these links and Google event references. Anyone with vault access can read them. Descriptions, guest lists, alarms and attachments stay out of the snapshot.
 
 ## Date Rules
 

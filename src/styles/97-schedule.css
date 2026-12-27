@@ -43,7 +43,6 @@
 }
 
 .belki-repeat-summary,
-.belki-event-details,
 .belki-calendar-stale {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
@@ -60,20 +59,6 @@
   column-gap: 10px;
   row-gap: 2px;
   padding: 4px 8px;
-}
-
-.belki-root .belki-calendar-event-row[aria-expanded=true] {
-  background: var(--background-secondary);
-}
-
-.belki-calendar-event-row[aria-expanded=true] .belki-calendar-event-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.belki-event-details {
-  grid-column: 3;
-  overflow-wrap: anywhere;
 }
 
 .belki-task-action-menu.is-calendar-open > .belki-date-input {

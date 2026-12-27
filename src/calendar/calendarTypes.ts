@@ -43,6 +43,9 @@ export interface CalendarEvent {
   end?: string;
   allDay: boolean;
   url?: string;
+  joinUrl?: string;
+  googleOccurrence?: string;
+  googleRef?: string;
   status?: string;
   sourceTimeZone?: string;
 }
