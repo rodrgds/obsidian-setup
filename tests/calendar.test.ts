@@ -1287,9 +1287,9 @@ test("a recurring invitation keeps its Meet link and only approved meeting desti
 
 test("extracts a Zoom invite from notes without carrying over the description", () => {
   const invite = eventLines("meeting", "Planning", "20260304T120000Z", "20260304T130000Z");
-  invite.splice(-1,0,"DESCRIPTION:Private notes. Join https://us02web.zoom.us/j/123456789?pwd=AbCd. More");
+  invite.splice(-1,0,"DESCRIPTION:Private notes. Join https://us02web.zoom.us/j/123456789?lang=en. More");
   const [event] = parseIcalFeed(ics([invite]), feed, range).events;
-  assert.equal(event.joinUrl, "https://us02web.zoom.us/j/123456789?pwd=AbCd");
+  assert.equal(event.joinUrl, "https://us02web.zoom.us/j/123456789?lang=en");
   assert.doesNotMatch(JSON.stringify(event), /Private notes/);
 });
 
