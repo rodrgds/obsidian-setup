@@ -1,12 +1,12 @@
 # Settings
 
-Open Settings → belki to configure the plugin.
+Open Settings → Tasks & Goals to configure the plugin.
 
 ---
 
 ## Data folder
 
-**Data folder path** — the vault folder where belki stores task data. Default: `_belki_files`.
+**Data folder path** — the vault folder where Tasks & Goals stores task data. Default: `_belki_files`.
 
 Changing this after you have existing tasks will not move your data. Move the folder manually and update this setting to match.
 
@@ -22,7 +22,7 @@ Projects can also receive a color when they are created. Auto colors are generat
 
 ## Label colors
 
-Assign a color to each label. If no color is set, belki assigns a stable muted color automatically based on the label name.
+Assign a color to each label. If no color is set, Tasks & Goals assigns a stable muted color automatically based on the label name.
 
 You can also rename or delete labels from this section. Deleting a label removes it from tasks and settings, but does not delete tasks.
 
@@ -30,7 +30,7 @@ You can also rename or delete labels from this section. Deleting a label removes
 
 ## Overdue range (default)
 
-Sets the default range for the Overdue section in the Today view:
+Sets the default range for the Overdue section in Upcoming:
 
 - Yesterday
 - Last 7 days (default)
@@ -47,13 +47,13 @@ Sets the default sort order for task lists. This can also be changed per-session
 
 ## Daily Notes
 
-**Enable Daily Notes integration** allows belki to show completed tasks for the active daily note date.
+**Enable Daily Notes integration** allows Tasks & Goals to show completed tasks for the active daily note date.
 
-**Daily note date format** controls how belki matches a note path to a date. Default: `YYYY-MM-DD`.
+**Daily note date format** controls how Tasks & Goals matches a note path to a date. Default: `YYYY-MM-DD`.
 
 **Auto-add completed tasks block** appends a `belki-completed` code block to daily notes that do not already have one. This is disabled by default.
 
-belki can show completed tasks in its own Daily Note panel or with a `belki-completed` Markdown code block. Auto-insert only writes the code block wrapper, not a static list of tasks.
+Tasks & Goals can show completed tasks in its own Daily Note panel or with a `belki-completed` Markdown code block. Auto-insert only writes the code block wrapper, not a static list of tasks.
 
 ---
 
@@ -67,13 +67,13 @@ The Calendar settings group controls optional read-only iCal subscriptions.
 - **Edit** changes the name, color, enabled state, or replaces the saved URL.
 - **Remove** clears the saved URL and cached events for that feed.
 
-Google Calendar Secret iCal links, Apple/iCloud Calendar iCal feeds, and other HTTPS or `webcal://` iCal feeds can be used when the provider exposes a valid feed URL. Calendar events are not written to belki task Markdown files and are not counted as tasks. See [Calendar Subscriptions](calendar-subscriptions.md) for setup, refresh behavior, and troubleshooting.
+Google Calendar Secret iCal links, Apple/iCloud Calendar iCal feeds, and other HTTPS or `webcal://` iCal feeds can be used when the provider exposes a valid feed URL. Calendar events are not written to Tasks & Goals task Markdown files and are not counted as tasks. See [Calendar Subscriptions](calendar-subscriptions.md) for setup, refresh behavior, and troubleshooting.
 
 ---
 
 ## Fonts
 
-Set the font used for different text areas inside belki:
+Set the font used for different text areas inside Tasks & Goals:
 
 - **UI font** — general plugin interface
 - **Task title font** — task title in cards and detail view
@@ -86,6 +86,6 @@ Font options: system default, serif, monospace, or any custom font available in 
 
 ## Obsidian excluded files
 
-belki data files are real vault files and may appear in Obsidian search and graph. To hide them, add your belki data folder to:
+Tasks & Goals data files are real vault files and may appear in Obsidian search and graph. To hide them, add your Tasks & Goals data folder to:
 
 > Obsidian Settings → Files and links → Excluded files

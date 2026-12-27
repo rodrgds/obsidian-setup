@@ -1,28 +1,6 @@
 # Getting started
 
-## Install belki
-
-**From Community plugins:**
-
-1. Open Obsidian Settings → Community plugins.
-2. Click **Browse** and search for `belki`.
-3. Install and enable the plugin.
-
-**Manual installation:**
-
-1. Download `manifest.json`, `main.js`, and `styles.css` from a [GitHub release](https://github.com/aribuga/obsidian-belki-tasks/releases).
-2. Create `.obsidian/plugins/belki/` inside your vault.
-3. Copy the three files into that folder.
-4. Reload Obsidian.
-5. Go to Settings → Community plugins → enable **belki**.
-
----
-
-## Open belki
-
-Run `belki: Open` from the command palette, or click the belki icon in the sidebar ribbon.
-
----
+Follow the [installation steps](../README.md#installation) for this fork. Open a new tab and choose **Open Tasks & Goals**, click the checkmark in the ribbon or run `Tasks & Goals: Open` in the command palette.
 
 ## Create your first task
 
@@ -31,7 +9,7 @@ Run `belki: Open` from the command palette, or click the belki icon in the sideb
 3. Optionally set a project, due date, priority, or labels from the composer.
 4. Press Enter or click **Add task**.
 
-You can also run `belki: Quick Add Task` from the command palette or press `Cmd/Ctrl + Shift + A`. When Belki is the active desktop view, the shortcut opens the contextual `+ Add task` composer with the current view defaults. Everywhere else, it opens the global Quick Add modal and adds the task to Inbox. Custom Obsidian hotkeys override this default shortcut.
+You can also run `Tasks & Goals: Quick Add Task` from the command palette or press `Cmd/Ctrl + Shift + A`. When Tasks & Goals is the active desktop view, the shortcut opens the contextual `+ Add task` composer with the current view defaults. Everywhere else, it opens the global Quick Add modal and adds the task to Inbox. Custom Obsidian hotkeys override this default shortcut.
 
 On desktop, the sidebar **Add Task** button shows the currently assigned shortcut when one exists. If you remove the hotkey in Obsidian settings, the hint is hidden.
 
@@ -42,7 +20,7 @@ On desktop, the sidebar **Add Task** button shows the currently assigned shortcu
 | `#label` | Adds a label to the task |
 | `//project` | Assigns the task to a project |
 
-Example: `Write report #work //Client Work` — creates a task titled "Write report" with label `work` in project `Client Work`.
+For example, `Write report #work //"Client Work" tomorrow` adds a task to Client Work with the work label and a suggested date.
 
 ---
 
@@ -51,8 +29,7 @@ Example: `Write report #work //Client Work` — creates a task titled "Write rep
 | View | Shows |
 |---|---|
 | **Inbox** | Tasks with no project |
-| **Today** | Tasks due today, overdue tasks, and optional read-only calendar events |
-| **Upcoming** | Future tasks and optional calendar-only dates grouped by date |
+| **Upcoming** | Overdue tasks, today, future tasks and read-only calendar events grouped by date |
 | **Projects** | All projects or a single project |
 | **Filters & Labels** | Browse by priority, date, or label |
 | **Activity** | Completed task stats and history |
@@ -62,6 +39,6 @@ Example: `Write report #work //Client Work` — creates a task titled "Write rep
 
 ## Where are my tasks stored?
 
-belki stores tasks as Markdown files inside your vault. The default location is `_belki_files/`. You can change this in Settings.
+Tasks & Goals stores tasks as Markdown files inside your vault. The default location is `_belki_files/`. You can change this in Settings.
 
 See [Markdown storage](markdown-storage.md) for details.

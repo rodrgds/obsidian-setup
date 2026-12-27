@@ -1,18 +1,18 @@
 # Daily Notes
 
-belki can show completed tasks for the active daily note date.
+Tasks & Goals can show completed tasks for the active daily note date.
 
-By default, the integration is non-invasive: belki can show the list in its own panel or in a code block you add manually. If you enable auto-insert in settings, belki can append that code block to daily notes that do not already have it.
+By default, the integration is non-invasive: Tasks & Goals can show the list in its own panel or in a code block you add manually. If you enable auto-insert in settings, Tasks & Goals can append that code block to daily notes that do not already have it.
 
 ---
 
 ## How to use it
 
-### belki panel
+### Tasks & Goals panel
 
-If a belki panel is already open, opening a daily note switches that panel to the matching Daily Note view automatically.
+If a Tasks & Goals panel is already open, opening a daily note switches that panel to the matching Daily Note view automatically.
 
-You can also run **belki: Show Completed Tasks for Active Daily Note** from the command palette. belki opens its task panel and shows tasks completed on that daily note date.
+You can also run **Tasks & Goals: Show Completed Tasks for Active Daily Note** from the command palette. Tasks & Goals opens its task panel and shows tasks completed on that daily note date.
 
 ### Markdown code block
 
@@ -23,7 +23,7 @@ Add this block to a daily note to show completed tasks directly inside the note:
 ```
 ````
 
-By default, belki detects the date from the note path/name. You can also pass an explicit date:
+By default, Tasks & Goals detects the date from the note path/name. You can also pass an explicit date:
 
 ````markdown
 ```belki-completed
@@ -31,13 +31,13 @@ date: 2026-07-05
 ```
 ````
 
-The code block is read-only. It renders completed tasks from belki task data, but it does not write task content into the note.
+The code block is read-only. It renders completed tasks from Tasks & Goals task data, but it does not write task content into the note.
 
-You can insert the block from the command palette with **belki: Insert Completed Tasks Block in Active Daily Note**.
+You can insert the block from the command palette with **Tasks & Goals: Insert Completed Tasks Block in Active Daily Note**.
 
 ### Auto-insert
 
-Settings → belki → Daily Notes includes **Auto-add completed tasks block**.
+Settings → Tasks & Goals → Daily Notes includes **Auto-add completed tasks block**.
 
 When enabled, opening a daily note appends this block to the end of the note if it is not already present:
 
@@ -46,19 +46,19 @@ When enabled, opening a daily note appends this block to the end of the note if 
 ```
 ````
 
-belki only inserts the block wrapper. The completed-task list still renders dynamically from belki task data.
+Tasks & Goals only inserts the block wrapper. The completed-task list still renders dynamically from Tasks & Goals task data.
 
 ---
 
 ## Date matching
 
-By default, belki looks for daily notes named like:
+By default, Tasks & Goals looks for daily notes named like:
 
 ```text
 YYYY-MM-DD.md
 ```
 
-You can change the date format in Settings → belki → Daily Notes.
+You can change the date format in Settings → Tasks & Goals → Daily Notes.
 
 Supported numeric tokens:
 
@@ -75,7 +75,7 @@ Example:
 YYYY/MM/YYYY-MM-DD
 ```
 
-belki also falls back to detecting an ISO date like `2026-07-05` from the note name.
+Tasks & Goals also falls back to detecting an ISO date like `2026-07-05` from the note name.
 
 ---
 
@@ -87,4 +87,4 @@ Recurring task completions are included when the task has a completed occurrence
 
 ## Notes
 
-The integration currently uses the configurable date format in belki settings plus an ISO-date fallback. Auto-insert is optional and disabled by default.
+The integration currently uses the configurable date format in Tasks & Goals settings plus an ISO-date fallback. Auto-insert is optional and disabled by default.

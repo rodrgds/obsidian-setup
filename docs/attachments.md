@@ -44,7 +44,7 @@ In the task detail view, click the remove button on an attachment row. This remo
 
 ## Duplicating tasks with attachments
 
-When you duplicate a task, belki copies that task's attachments into the duplicated task's own attachment folder. The original and duplicate do not share the same physical attachment files.
+When you duplicate a task, Tasks & Goals copies that task's attachments into the duplicated task's own attachment folder. The original and duplicate do not share the same physical attachment files.
 
 If you choose to include direct sub-tasks during duplication, each duplicated sub-task receives independent copies of its own attachments. Parent attachments are not attached to duplicated sub-tasks, and sub-task attachments are not attached to the duplicated parent.
 

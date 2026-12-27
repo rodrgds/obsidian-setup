@@ -31,7 +31,7 @@ You can also click a label chip on a task card to jump directly to the filtered 
 
 ## Priorities
 
-belki uses four priority levels:
+Tasks & Goals uses four priority levels:
 
 | Priority | Label |
 |---|---|

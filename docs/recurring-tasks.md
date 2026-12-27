@@ -1,6 +1,6 @@
 # Recurring tasks
 
-belki supports recurring tasks. When you complete a recurring task, it resets instead of marking as permanently done.
+Tasks & Goals supports recurring tasks. When you complete a recurring task, it resets instead of marking as permanently done.
 
 ---
 

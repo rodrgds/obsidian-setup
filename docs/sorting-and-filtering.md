@@ -2,7 +2,7 @@
 
 ## Sorting
 
-The **Sorting** menu is available in every view. Click the **Sorting** button in the top-right area of the task board.
+Open **Sorting** in Inbox or Projects. In Upcoming, the top-right button opens quarterly goals. Drag a task to change its position within a day.
 
 Available sort modes:
 
@@ -33,7 +33,7 @@ Inside a project view, you can group tasks into sections using the **Group by** 
 - Empty groups are not shown.
 - Sorting still applies within each group.
 - Tasks with multiple labels appear under their first label only.
-- Group by is only available in project views, not in Today, Upcoming, or other views.
+- Group by is only available in project views.
 
 ---
 
@@ -59,14 +59,9 @@ Click any label chip on a task card to jump to the filtered view for that label.
 
 ---
 
-## Today view grouping
+## Overdue tasks
 
-The Today view always shows two fixed groups:
-
-- **Today** — tasks due today
-- **Overdue** — past-due tasks, within the configured overdue range
-
-The overdue range can be set in the header of the overdue section:
+Upcoming shows overdue tasks before today. Choose a range in the Overdue header.
 
 - Yesterday
 - Last 7 days
@@ -79,13 +74,13 @@ The overdue range can be set in the header of the overdue section:
 
 The Upcoming view groups tasks by due date into labeled date sections (e.g., "Mon 30 Jun", "Tue 1 Jul"). Sorting applies within each date group.
 
-When read-only calendar subscriptions are enabled, Upcoming can also show calendar-only date sections for days that have events but no belki tasks.
+When read-only calendar subscriptions are enabled, Upcoming can also show calendar-only date sections for days that have events but no Tasks & Goals tasks.
 
 ---
 
 ## Overdue bulk rescheduling
 
-The Today view's Overdue section can reschedule visible eligible overdue tasks in bulk. Use it to move the currently visible overdue set to Today, Tomorrow, Next Week, or a custom date.
+The Overdue section in Upcoming can reschedule visible eligible overdue tasks in bulk. Use it to move the currently visible overdue set to Today, Tomorrow, Next Week, or a custom date.
 
 The selected overdue range still matters: tasks outside the visible range are not changed. Completed tasks, hidden tasks, sub-tasks, and calendar events are not affected.
 

@@ -20,7 +20,7 @@ The composer stays open so you can add multiple sub-tasks quickly. Click **Cance
 ## Sub-task behavior
 
 - Sub-tasks inherit the parent task's project.
-- Sub-tasks do not appear in top-level views (Today, Inbox, Upcoming, etc.) to avoid duplication.
+- Sub-tasks do not appear in top-level views (Inbox, Upcoming, etc.) to avoid duplication.
 - Completing a sub-task keeps it in the current sub-task order and shows it with a strikethrough.
 - The parent task card shows a counter, for example `0/3`, in the metadata row.
 - Click the counter on the parent task card to expand a small inline preview of the sub-tasks.

@@ -1,6 +1,6 @@
 # Activity
 
-The **Activity** view gives you a small completion history without turning belki into a reporting tool.
+The **Activity** view gives you a small completion history without turning Tasks & Goals into a reporting tool.
 
 ---
 
@@ -22,7 +22,7 @@ Below the overview, completed tasks are grouped by completion date.
 
 ## What counts as activity
 
-A task counts when it is marked completed. Recurring tasks can also record completed occurrences; those occurrences appear in belki's completion history.
+A task counts when it is marked completed. Recurring tasks can also record completed occurrences; those occurrences appear in Tasks & Goals's completion history.
 
 ---
 

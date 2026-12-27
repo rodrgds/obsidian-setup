@@ -1,6 +1,6 @@
 # Markdown storage
 
-belki stores all task data as plain Markdown files inside your vault. There is no external database, no hidden file format, and no external service.
+Tasks & Goals stores all task data as plain Markdown files inside your vault. There is no external database, no hidden file format, and no external service.
 
 ---
 
@@ -103,10 +103,10 @@ Because task data is real vault Markdown, it is visible to:
 - Obsidian unlinked mentions
 - Any other plugin that reads vault files
 
-If you do not want task data to appear in those surfaces, add your belki data folder to Obsidian's excluded files list.
+If you do not want task data to appear in those surfaces, add your Tasks & Goals data folder to Obsidian's excluded files list.
 
 ---
 
 ## Backups and sync
 
-belki task files are plain text and work with any file-based sync or backup system (iCloud, Obsidian Sync, Dropbox, git, etc.). belki itself does not handle sync.
+Tasks & Goals task files are plain text and work with any file-based sync or backup system (iCloud, Obsidian Sync, Dropbox, git, etc.). Tasks & Goals itself does not handle sync.
