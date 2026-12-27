@@ -100,7 +100,7 @@ function renderDueDatePicker(
 
     popover.createDiv({ cls: "belki-date-divider" });
 
-    renderCustomDatePicker(popover, state.due, selectDate);
+    renderCustomDatePicker(popover, state.due, selectDate, { triggerLabel: "Pick a date…", alwaysShowTriggerLabel: true });
 
     popover.createDiv({ cls: "belki-date-divider" });
     const repeatHeader = popover.createDiv({ cls: "belki-repeat-header" });

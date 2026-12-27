@@ -72,12 +72,14 @@ export class CustomRepeatModal extends Modal {
       const v = parseInt(intervalInput.value);
       if (v >= 1 && Number.isInteger(v)) {
         this.draft.interval = v;
+        previewLabel.setText(getRepeatLabel(this.draft));
       }
     });
     intervalInput.addEventListener("blur", () => {
       const v = parseInt(intervalInput.value);
       this.draft.interval = (v >= 1 && Number.isInteger(v)) ? v : 1;
       intervalInput.value = String(this.draft.interval);
+      previewLabel.setText(getRepeatLabel(this.draft));
     });
 
     const freqSelect = everyRow.createEl("select", { cls: "belki-repeat-freq-select" });
@@ -88,6 +90,8 @@ export class CustomRepeatModal extends Modal {
     freqSelect.value = this.draft.frequency;
     freqSelect.addEventListener("change", () => {
       this.draft.frequency = freqSelect.value as RepeatFrequency;
+      delete this.draft.dayOfMonth;
+      delete this.draft.month;
       if (this.draft.frequency !== "weekly") {
         this.clearWeekdays();
       }
@@ -147,6 +151,7 @@ export class CustomRepeatModal extends Modal {
     const afterRow = endsWrap.createDiv({ cls: "belki-repeat-ends-row" });
     this.renderRadio(afterRow, "After", this.draft.ends === "afterOccurrences", () => {
       this.draft.ends = "afterOccurrences";
+      this.draft.endsCount ??= 1;
       this.draft.endsDate = undefined;
       this.render();
     });
@@ -156,8 +161,7 @@ export class CustomRepeatModal extends Modal {
         attr: { type: "number", min: "1", step: "1", value: String(this.draft.endsCount || 1) }
       });
       countInput.addEventListener("input", () => {
-        const v = parseInt(countInput.value);
-        if (v >= 1) this.draft.endsCount = v;
+        this.draft.endsCount = countInput.validity.valid && countInput.value ? countInput.valueAsNumber : undefined;
       });
       afterRow.createSpan({ cls: "belki-repeat-ends-label", text: "occurrences" });
     }
@@ -165,7 +169,7 @@ export class CustomRepeatModal extends Modal {
     // Preview
     const preview = contentEl.createDiv({ cls: "belki-repeat-preview" });
     createBelkiIcon(preview, "recurring", { className: "belki-chip-icon" });
-    preview.createSpan({ text: getRepeatLabel(this.draft) });
+    const previewLabel = preview.createSpan({ text: getRepeatLabel(this.draft) });
 
     // Actions
     const actions = createBelkiActionRow(contentEl, { className: "belki-repeat-modal-actions" });
@@ -178,6 +182,15 @@ export class CustomRepeatModal extends Modal {
     saveBtn.addEventListener("click", () => {
       if (this.requiresWeekdays() && getRepeatWeekdays(this.draft).length === 0) {
         new Notice("Choose at least one weekday.");
+        return;
+      }
+
+      if (this.draft.ends === "onDate" && !this.draft.endsDate) {
+        new Notice("Choose an end date.");
+        return;
+      }
+      if (this.draft.ends === "afterOccurrences" && !this.draft.endsCount) {
+        new Notice("Enter a positive occurrence count.");
         return;
       }
 

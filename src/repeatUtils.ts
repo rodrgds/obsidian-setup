@@ -1,4 +1,4 @@
-import { RepeatEndsType, RepeatFrequency, RepeatMode, RepeatRule } from "./types";
+import { BelkiTask, RepeatEndsType, RepeatFrequency, RepeatMode, RepeatRule, TaskPatch } from "./types";
 import { isIsoDate, toIsoDate } from "./dateUtils";
 
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -46,9 +46,12 @@ export function getRepeatWeekdays(rule: RepeatRule): number[] {
 
 export function normalizeRepeatRule(rule: RepeatRule): RepeatRule {
   const normalized: RepeatRule = { ...rule };
-  normalized.interval = normalized.interval && normalized.interval > 0 ? normalized.interval : 1;
+  normalized.interval = Number.isSafeInteger(rule.interval) && rule.interval > 0 ? rule.interval : 1;
   normalized.ends = normalized.ends || "never";
   normalized.mode = normalized.mode || "scheduledDate";
+  if (normalized.ends === "afterOccurrences" && normalized.endsCount === undefined) {
+    normalized.endsCount = 1;
+  }
 
   const weekdays = getRepeatWeekdays(normalized);
 
@@ -139,7 +142,7 @@ export function getRepeatLabel(rule: RepeatRule): string {
     case "daily":
       return i === 1 ? "Every day" : `Every ${i} days`;
     case "weekdays":
-      return "Every weekday";
+      return i === 1 ? "Every weekday" : `Every ${i} weekdays`;
     case "weekly": {
       const weekdays = getRepeatWeekdays(normalized);
       if (weekdays.length === 1) {
@@ -153,11 +156,17 @@ export function getRepeatLabel(rule: RepeatRule): string {
       return i === 1 ? "Every week" : `Every ${i} weeks`;
     }
     case "monthly": {
-      const ord = ordinal(normalized.dayOfMonth ?? 1);
+      if (!normalized.dayOfMonth || normalized.mode === "completedDate") {
+        return i === 1 ? "Monthly" : `Every ${i} months`;
+      }
+      const ord = ordinal(normalized.dayOfMonth);
       return i === 1 ? `Monthly on the ${ord}` : `Every ${i} months on the ${ord}`;
     }
     case "yearly": {
-      const mo = MONTH_NAMES[normalized.month ?? 1];
+      if (!normalized.month || !normalized.dayOfMonth || normalized.mode === "completedDate") {
+        return i === 1 ? "Yearly" : `Every ${i} years`;
+      }
+      const mo = MONTH_NAMES[normalized.month];
       const d = normalized.dayOfMonth ?? 1;
       return i === 1 ? `Yearly on ${mo} ${d}` : `Every ${i} years on ${mo} ${d}`;
     }
@@ -172,7 +181,7 @@ export function getRepeatChipLabel(rule: RepeatRule): string {
     case "daily":
       return i === 1 ? "Daily" : `${i}d`;
     case "weekdays":
-      return "Weekdays";
+      return i === 1 ? "Weekdays" : `Every ${i} weekdays`;
     case "weekly": {
       const weekdays = getRepeatWeekdays(normalized);
       if (weekdays.length === 1) {
@@ -189,11 +198,17 @@ export function getRepeatChipLabel(rule: RepeatRule): string {
       return i === 1 ? "Weekly" : `${i}w`;
     }
     case "monthly": {
-      const ord = ordinal(normalized.dayOfMonth ?? 1);
+      if (!normalized.dayOfMonth || normalized.mode === "completedDate") {
+        return i === 1 ? "Monthly" : `Every ${i} months`;
+      }
+      const ord = ordinal(normalized.dayOfMonth);
       return i === 1 ? `Monthly · ${ord}` : `${i}mo · ${ord}`;
     }
     case "yearly": {
-      const month = MONTH_NAMES[normalized.month ?? 1];
+      if (!normalized.month || !normalized.dayOfMonth || normalized.mode === "completedDate") {
+        return i === 1 ? "Yearly" : `Every ${i} years`;
+      }
+      const month = MONTH_NAMES[normalized.month];
       const shortMonth = month.slice(0, 3);
       const day = normalized.dayOfMonth ?? 1;
       return i === 1 ? `Yearly · ${shortMonth} ${day}` : `${i}y · ${shortMonth} ${day}`;
@@ -242,32 +257,64 @@ export function nextOccurrence(rule: RepeatRule, fromDate: string): string {
       }
       date.setDate(date.getDate() + 7 * interval);
       break;
-    case "weekdays":
-      date.setDate(date.getDate() + 1);
-      while (date.getDay() === 0 || date.getDay() === 6) {
-        date.setDate(date.getDate() + 1);
-      }
-      break;
-    case "monthly": {
-      const targetDay = date.getDate();
-      date.setDate(1);
-      date.setMonth(date.getMonth() + interval);
-      const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-      date.setDate(Math.min(targetDay, lastDay));
+    case "weekdays": {
+      // Start on the next working day, then skip complete five-day workweeks.
+      const first = date.getDay() === 5 ? 3 : date.getDay() === 6 ? 2 : 1;
+      date.setDate(day + first);
+      const remaining = interval - 1;
+      const weekends = Math.floor((date.getDay() - 1 + remaining) / 5);
+      date.setDate(date.getDate() + remaining + weekends * 2);
       break;
     }
+    case "monthly":
     case "yearly": {
-      const targetMonth = date.getMonth();
-      const targetDay2 = date.getDate();
-      date.setFullYear(date.getFullYear() + interval);
-      const lastDay2 = new Date(date.getFullYear(), targetMonth + 1, 0).getDate();
-      date.setMonth(targetMonth);
-      date.setDate(Math.min(targetDay2, lastDay2));
+      const scheduled = normalized.mode === "scheduledDate";
+      const targetDay = scheduled ? normalized.dayOfMonth ?? day : day;
+      const targetMonth = scheduled ? normalized.month ?? month : month;
+      // Move from day one so a short target month cannot overflow into the next.
+      if (normalized.frequency === "monthly") {
+        date.setMonth(month - 1 + interval, 1);
+      } else {
+        date.setFullYear(year + interval, targetMonth - 1, 1);
+      }
+      const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+      date.setDate(Math.min(targetDay, lastDay));
       break;
     }
   }
 
   return toIsoDate(date);
+}
+
+// Board clicks and task detail saves must apply the same completion semantics.
+export function applyRepeatCompletion(task: BelkiTask, patch: TaskPatch, today: string): TaskPatch {
+  if (task.completed || !patch.completed) return patch;
+  const current = { ...task, ...patch };
+  if (!current.repeat) return patch; // Includes "Complete permanently".
+
+  const repeat = normalizeRepeatRule(current.repeat);
+  const completedDate = patch.completedDate || today;
+  const start = repeat.mode === "scheduledDate" && isIsoDate(current.due) ? current.due : completedDate;
+  if (repeat.mode === "scheduledDate" && (repeat.frequency === "monthly" || repeat.frequency === "yearly")) {
+    // Custom rules may start without an explicit calendar anchor. Preserve it across short months.
+    repeat.dayOfMonth ??= Number(start.slice(8));
+    if (repeat.frequency === "yearly") repeat.month ??= Number(start.slice(5, 7));
+  }
+
+  // Missed dates are skipped, not recorded as completions or charged against a count limit.
+  let previous = start;
+  let due = nextOccurrence(repeat, previous);
+  while (due <= completedDate && due > previous) {
+    previous = due;
+    due = nextOccurrence(repeat, previous);
+  }
+  if (!isIsoDate(due) || due <= previous) throw new Error("Invalid repeat schedule.");
+
+  const completedOccurrences = [...(task.completedOccurrences || []), completedDate];
+  if (isRepeatEnded(repeat, completedOccurrences.length, due)) {
+    return { ...patch, completedDate, completedOccurrences, repeat: undefined };
+  }
+  return { ...patch, completed: false, completedDate: undefined, completedOccurrences, due, repeat };
 }
 
 function weekdayDisplayIndex(weekday: number): number {

@@ -1,5 +1,4 @@
 import { todayIso, yesterdayIso } from "./dateUtils";
-import { normalizeTaskProject } from "./projects";
 import { BelkiTask } from "./types";
 
 export interface ActivityDay {
@@ -21,23 +20,14 @@ export interface ActivityData {
 }
 
 export function getActivityDataSignature(allTasks: BelkiTask[]): string {
-  return getCompletedActivityTasks(allTasks)
-    .map((task) => [
-      task.id,
-      task.completedDate,
-      task.title,
-      normalizeTaskProject(task.project) || "",
-      task.priority,
-      task.labels.join(",")
-    ].join(":"))
-    .join("|");
+  // The feed opens the original task for editing, so invalidate stale detail data too.
+  return JSON.stringify([todayIso(), allTasks.filter(task => task.completed || task.completedOccurrences?.length)]);
 }
 
 export function buildActivityData(allTasks: BelkiTask[]): ActivityData {
-  const completedTasks = getCompletedActivityTasks(allTasks);
+  const completions = getCompletions(allTasks);
   const byDate = new Map<string, BelkiTask[]>();
-  for (const task of completedTasks) {
-    const date = task.completedDate!;
+  for (const { task, date } of completions) {
     const group = byDate.get(date) || [];
     group.push(task);
     byDate.set(date, group);
@@ -72,17 +62,14 @@ export function buildActivityData(allTasks: BelkiTask[]): ActivityData {
     (byDate.get(today)?.length || 0) > 0 ? today : sortedDates[0] || null;
 
   return {
-    allTimeCount: completedTasks.length,
+    allTimeCount: completions.length,
     byDate,
     currentStreak,
     defaultSelectedDate,
     heatmapDays,
-    monthCount: completedTasks.filter((task) => task.completedDate?.startsWith(monthPrefix)).length,
+    monthCount: completions.filter(({ date }) => date.startsWith(monthPrefix)).length,
     todayCount: byDate.get(today)?.length || 0,
-    weekCount: completedTasks.filter((task) => {
-      const date = task.completedDate || "";
-      return date >= weekStart && date <= today;
-    }).length,
+    weekCount: completions.filter(({ date }) => date >= weekStart && date <= today).length,
     yesterdayCount: byDate.get(yesterday)?.length || 0
   };
 }
@@ -104,12 +91,20 @@ export function formatActivityDayHeading(date: string, count: number): string {
   return `${formatShortDate(date)} · ${formatWeekday(date)} · ${count}`;
 }
 
-function getCompletedActivityTasks(allTasks: BelkiTask[]): BelkiTask[] {
-  return allTasks.filter((task) =>
-    task.completed &&
-    Boolean(task.completedDate) &&
-    parseIsoDate(task.completedDate || "") !== null
-  );
+function getCompletions(tasks: BelkiTask[]): { task: BelkiTask; date: string }[] {
+  const completions: { task: BelkiTask; date: string }[] = [];
+  for (const task of tasks) {
+    const dates = task.completedOccurrences || [];
+    for (const date of dates) {
+      if (parseIsoDate(date)) completions.push({ task, date });
+    }
+    // Finite repeat rules also record the final occurrence as the task's completion.
+    const date = task.completedDate;
+    if (task.completed && date && !dates.includes(date) && parseIsoDate(date)) {
+      completions.push({ task, date });
+    }
+  }
+  return completions;
 }
 
 function byOrder(a: BelkiTask, b: BelkiTask): number {

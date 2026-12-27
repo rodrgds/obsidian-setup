@@ -224,10 +224,10 @@ export function renderComposerDateRepeat(
     });
     customRepeatBtn.addEventListener("click", (event) => {
       event.stopPropagation();
-      if (!selectedDue) selectedDue = todayIso();
       closeDueDatePopover();
       options.clearOutsideListener();
       new CustomRepeatModal(options.app, selectedRepeat, (rule) => {
+        if (!selectedDue) selectedDue = todayIso();
         selectedRepeat = rule;
         renderDueDateButton();
         renderRepeatChip();
@@ -308,8 +308,7 @@ function renderComposerCustomDatePicker(
     cls: "belki-date-preset belki-cal-trigger",
     attr: { type: "button" }
   });
-  trigger.createSpan({ text: currentValue ? formatDueDateChip(currentValue) : "Custom date..." });
-  trigger.toggleClass("is-active", Boolean(currentValue));
+  trigger.createSpan({ text: "Pick a date…" });
 
   const calendarWrap = container.createDiv({ cls: "belki-cal-wrap is-hidden" });
 
