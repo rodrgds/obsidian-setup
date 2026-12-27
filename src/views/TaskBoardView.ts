@@ -1,9 +1,12 @@
+import { bindTaskTouch, type TouchDrag } from "./tasks/taskTouch";
+import { taskContextMenu } from "./tasks/taskContext";
+import { beginSubtaskDrag } from "./tasks/subtaskDrag";
 import { orderDayTasks } from "../taskOrdering";
 import { getRepeatChipLabel } from "../repeatUtils";
 import { startTaskDrag } from "./tasks/taskDrag";
 import { QuarterGoals, quarterPath, showProgress } from "./QuarterGoals";
 import { Radar } from "./Radar";
-import { App, ItemView, Modal, Notice, Platform, WorkspaceLeaf } from "obsidian";
+import { App, ItemView, Menu, Modal, Notice, Platform, WorkspaceLeaf } from "obsidian";
 import {
   ActivityData,
   buildActivityData,
@@ -128,6 +131,7 @@ export class TaskBoardView extends ItemView {
   private dailyNoteSourcePath: string | null = null;
   private activitySelectedDate: string | null = null;
   private activityCache: { signature: string; data: ActivityData } | null = null;
+  private taskMenu?: Menu;
   private cancelDrag?: () => void;
   private sortPopoverOpen = false;
   private projectActionsOpen: string | null = null;
@@ -333,6 +337,7 @@ export class TaskBoardView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.taskMenu?.hide();
     this.cancelDrag?.();
     this.radar.destroy();
     this.composerCleanup?.();
@@ -425,6 +430,7 @@ export class TaskBoardView extends ItemView {
   }
 
   private render(): void {
+    this.taskMenu?.hide();
     this.cancelDrag?.();
     this.composerCleanup?.();
     this.composerCleanup = null;
@@ -1878,53 +1884,38 @@ export class TaskBoardView extends ItemView {
       this.openTaskDetail(task);
     });
 
-    const dragHandle = row.createEl("button", {
-      cls: "belki-task-drag-handle",
-      attr: {
-        type: "button",
-        "aria-label": `Drag ${task.title}`
-      }
-    });
-    createBelkiIcon(dragHandle, "dragHandle");
-    if (task.completed) {
-      dragHandle.addClass("is-disabled");
-      dragHandle.disabled = true;
-    } else {
-      dragHandle.onclick = event => {
-        event.stopPropagation();
-        if (event.detail === 0) this.toggleTaskActionMenu(task, dragHandle);
-      };
-      dragHandle.title = "Drag to move or reorder";
-      row.onpointerdown = event => {
-        if (!event.isPrimary || event.button !== 0 || event.ctrlKey || event.metaKey) return;
-        const origin = event.target as Element;
-        // Leave touch scrolling native and keep the row's controls independently clickable.
-        if (!dragHandle.contains(origin)) {
-          if (event.pointerType !== "mouse" || origin.closest(
-            "a, button, input, textarea, select, [role=button], [contenteditable=true], .belki-task-label, .belki-task-date, .belki-task-deadline, .belki-task-project"
-          )) return;
-          event.preventDefault();
+    this.bindTaskInteractions(row, task, task.completed ? undefined : () => this.beginDrag(null, row, task));
+    if (!Platform.isMobile) {
+      const dragHandle = row.createEl("button", {
+        cls: "belki-task-drag-handle",
+        attr: {
+          type: "button",
+          "aria-label": `Drag ${task.title}`
         }
-        this.cancelDrag?.();
-        this.cancelDrag = startTaskDrag(event, this.containerEl, row, task, async target => {
-          try {
-            if ("project" in target) {
-              await this.store.updateTask(task.id, { project: target.project });
-            } else if ("orderedIds" in target) {
-              if (this.settings.sortMode !== "smart" && target.orderedIds.length) {
-                this.settings.sortMode = "smart";
-                await this.saveSettings();
-                new Notice("Switched to Smart sorting to keep your order.");
-              }
-              await this.store.moveTask(task.id, target.due, target.orderedIds, target.beforeId);
-            } else {
-              await this.store.updateTask(task.id, { due: target.due });
-            }
-          } catch {
-            new Notice("Couldn’t move the task. Please try again.");
+      });
+      createBelkiIcon(dragHandle, "dragHandle");
+      if (task.completed) {
+        dragHandle.addClass("is-disabled");
+        dragHandle.disabled = true;
+      } else {
+        dragHandle.onclick = event => {
+          event.stopPropagation();
+          if (event.detail === 0) this.openTaskMenu(task, dragHandle);
+        };
+        dragHandle.title = "Drag to move or reorder";
+        row.onpointerdown = event => {
+          if (!event.isPrimary || event.button !== 0 || event.ctrlKey || event.metaKey) return;
+          const origin = event.target as Element;
+          // Leave touch scrolling native and keep the row's controls independently clickable.
+          if (!dragHandle.contains(origin)) {
+            if (event.pointerType !== "mouse" || origin.closest(
+              "a, button, input, textarea, select, [role=button], [contenteditable=true], .belki-task-label, .belki-task-date, .belki-task-deadline, .belki-task-project"
+            )) return;
+            event.preventDefault();
           }
-        });
-      };
+          this.beginDrag(event, row, task);
+        };
+      }
     }
 
     const checkbox = row.createEl("button", {
@@ -1977,7 +1968,7 @@ export class TaskBoardView extends ItemView {
         });
         button.onclick = event => {
           event.stopPropagation();
-          this.toggleTaskActionMenu(task, button, true);
+          this.toggleTaskDateMenu(task, button);
         };
       }
       if (task.repeat) {
@@ -2046,11 +2037,11 @@ export class TaskBoardView extends ItemView {
       projectChip.createSpan({ text: project });
     }
 
-    renderTaskActions({
+    if (!Platform.isMobile) renderTaskActions({
       row,
       task,
       onOpenMenu: (button) => {
-        this.toggleTaskActionMenu(task, button);
+        this.openTaskMenu(task, button);
       }
     });
   }
@@ -2097,6 +2088,11 @@ export class TaskBoardView extends ItemView {
     for (const subTask of subTasks) {
       const row = preview.createDiv({ cls: "belki-task-subtask-preview-row" });
       row.dataset.taskId = subTask.id;
+      this.bindTaskInteractions(row, subTask, subTasks.length > 1 ? () =>
+        beginSubtaskDrag(row, (id, placement) => {
+          void this.store.reorderSubTask(subTask.id, id, placement)
+            .catch(() => new Notice("Couldn’t reorder sub-tasks."));
+        }) : undefined);
       row.toggleClass("is-completed", subTask.completed);
       row.addEventListener("click", (event) => {
         if (event.target instanceof HTMLElement && event.target.closest("a")) {
@@ -2180,8 +2176,82 @@ export class TaskBoardView extends ItemView {
     }
   }
 
-  private toggleTaskActionMenu(task: BelkiTask, trigger: HTMLElement, datesOnly = false): void {
-    const wasOpen = this.taskActionsOpenId === task.id && this.taskActionMenuEl?.hasClass("is-date-menu") === datesOnly;
+  private beginDrag(event: PointerEvent | null, row: HTMLElement, task: BelkiTask): TouchDrag {
+    this.cancelDrag?.();
+    const drag = startTaskDrag(event, this.containerEl, row, task, async target => {
+      try {
+        if ("project" in target) {
+          await this.store.updateTask(task.id, { project: target.project });
+        } else if ("orderedIds" in target) {
+          if (this.settings.sortMode !== "smart" && target.orderedIds.length) {
+            this.settings.sortMode = "smart";
+            await this.saveSettings();
+            new Notice("Switched to Smart sorting to keep your order.");
+          }
+          await this.store.moveTask(task.id, target.due, target.orderedIds, target.beforeId);
+        } else {
+          await this.store.updateTask(task.id, { due: target.due });
+        }
+      } catch {
+        new Notice("Couldn’t move the task. Please try again.");
+      }
+    });
+    this.cancelDrag = drag.cancel;
+    return drag;
+  }
+
+  private bindTaskInteractions(row: HTMLElement, task: BelkiTask, begin?: () => TouchDrag): void {
+    row.tabIndex = 0;
+    row.setAttribute("aria-label", task.title);
+    row.setAttribute("aria-haspopup", "menu");
+    bindTaskTouch(row, () => this.openTaskMenu(task, row), begin);
+    row.addEventListener("contextmenu", event => {
+      if (event.defaultPrevented || (event.target as Element).closest("a")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.openTaskMenu(task, row, event);
+    });
+    row.addEventListener("keydown", event => {
+      if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+        this.openTaskMenu(task, row);
+      } else if (event.target !== row || event.repeat) return;
+      else if (event.key === "Enter") this.openTaskDetail(task);
+      else if (event.key === "Delete") this.openDeleteTaskConfirmation(task);
+      else if (event.key === " ") void this.store.toggleComplete(task.id);
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
+  }
+
+  private openTaskMenu(task: BelkiTask, trigger: HTMLElement, event?: MouseEvent): void {
+    this.taskMenu?.hide();
+    this.removeTaskActionMenu();
+    const menu = taskContextMenu(this.app, task, {
+      edit: () => this.openTaskDetail(task),
+      complete: () => { void this.store.toggleComplete(task.id); },
+      schedule: () => this.toggleTaskDateMenu(task, trigger),
+      duplicate: () => this.openDuplicateTaskFlow(task),
+      remove: () => this.openDeleteTaskConfirmation(task),
+      projects: () => this.getActiveProjects(),
+      labels: () => this.getAllLabels(),
+      update: patch => {
+        void this.store.updateTask(task.id, patch).catch(() => new Notice("Couldn’t update the task."));
+      }
+    });
+    this.taskMenu = menu;
+    menu.onHide(() => {
+      if (this.taskMenu === menu) this.taskMenu = undefined;
+    });
+    if (event) menu.showAtMouseEvent(event);
+    else {
+      const rect = trigger.getBoundingClientRect();
+      menu.showAtPosition({ x: rect.left, y: rect.bottom }, trigger.ownerDocument);
+    }
+  }
+
+  private toggleTaskDateMenu(task: BelkiTask, trigger: HTMLElement): void {
+    const wasOpen = this.taskActionsOpenId === task.id;
     this.removeTaskActionMenu();
     if (wasOpen) {
       return;
@@ -2195,22 +2265,11 @@ export class TaskBoardView extends ItemView {
       container: ownerDocument.body,
       task,
       trigger,
-      datesOnly,
-      onMoveDue: (due) => {
-        this.moveTaskDue(task, due);
-      },
-      onDuplicate: () => {
-        this.removeTaskActionMenu();
-        this.openDuplicateTaskFlow(task);
-      },
-      onDelete: () => {
-        this.removeTaskActionMenu();
-        this.openDeleteTaskConfirmation(task);
-      }
+      onMoveDue: due => this.moveTaskDue(task, due)
     });
 
     const menu = this.taskActionMenuEl;
-    if (datesOnly && !Platform.isMobile) menu.querySelector("input")?.focus({ preventScroll: true });
+    if (!Platform.isMobile) menu.querySelector("input")?.focus({ preventScroll: true });
     const onDocumentClick = (event: MouseEvent): void => {
       const target = event.target;
       if (!(target instanceof ownerWindow.Node)) return;

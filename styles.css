@@ -6084,18 +6084,8 @@ button.belki-search-result.is-selected {
 
 .belki-root.is-mobile .belki-task-row {
   gap: 10px;
-  grid-template-columns: 24px minmax(0, 1fr) 28px;
+  grid-template-columns: 24px minmax(0, 1fr);
   padding: 13px 0;
-}
-
-.belki-root.is-mobile .belki-task-actions {
-  align-self: center;
-  grid-column: 3;
-  grid-row: 1;
-}
-
-.belki-root.is-mobile .belki-task-drag-handle {
-  display: none;
 }
 
 .belki-root.is-mobile .belki-task-checkbox {
@@ -7022,6 +7012,30 @@ button.belki-search-result.is-selected {
   }
 }
 
+.belki-root :is(.belki-task-row, .belki-task-subtask-preview-row):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.is-mobile :is(.belki-task-row, .belki-task-subtask-preview-row, .belki-subtask-row) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.is-mobile .belki-held:not(.is-dragging) {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-primary));
+  box-shadow: var(--shadow-s);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-mobile .belki-held:not(.is-dragging) {
+    transform: scale(1.012);
+    transition: transform 90ms ease-out;
+  }
+}
+
 .belki-root button.belki-radar {
   background: transparent;
   box-shadow: none;
@@ -7354,4 +7368,62 @@ button.belki-search-result.is-selected {
 .belki-root.is-mobile .belki-calendar-event-strip {
   padding: 0;
   margin: 4px 0;
+}
+
+.belki-task-delete-modal .belki-delete-title {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+  max-height: 25vh;
+  overflow: auto;
+}
+
+.belki-task-delete-modal .belki-label-prompt-actions {
+  flex-wrap: wrap;
+}
+
+.belki-task-delete-modal .belki-label-prompt-actions button {
+  margin: 0;
+  white-space: normal;
+  height: auto;
+  padding-block: 8px;
+}
+
+@media (max-width: 560px), (pointer: coarse) {
+  .belki-task-delete-modal .belki-label-prompt-actions button {
+    flex: 1 0 100%;
+    min-height: 44px;
+  }
+}
+.belki-subtask-row:focus-visible,
+.belki-subtask-delete:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+  opacity: 1;
+}
+
+.belki-subtask-row .belki-subtask-title {
+  overflow-wrap: anywhere;
+}
+
+.belki-root .belki-task-subtask-preview-row.is-dragging {
+  opacity: 0.5;
+}
+
+.belki-root .belki-task-subtask-preview-row.is-drop-before {
+  box-shadow: inset 0 2px var(--interactive-accent);
+}
+
+.belki-root .belki-task-subtask-preview-row.is-drop-after {
+  box-shadow: inset 0 -2px var(--interactive-accent);
+}
+
+.is-mobile .belki-subtask-row {
+  min-height: 44px;
+  align-items: center;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.is-mobile .belki-subtask-row .belki-subtask-checkbox {
+  margin: 0;
 }

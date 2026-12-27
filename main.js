@@ -286,7 +286,7 @@ var QuarterGoals = class extends import_obsidian.Modal {
 };
 
 // src/main.ts
-var import_obsidian23 = require("obsidian");
+var import_obsidian25 = require("obsidian");
 
 // src/dailyNotes.ts
 var import_obsidian2 = require("obsidian");
@@ -4335,10 +4335,214 @@ function cloneTask(task) {
   };
 }
 
+// src/views/tasks/taskTouch.ts
+var HOLD_MS = 300;
+var SLOP = 8;
+function bindTaskTouch(row, openMenu, beginDrag) {
+  const win = row.ownerDocument.defaultView;
+  let start;
+  let timer;
+  let held = false;
+  let drag;
+  function reset() {
+    win.clearTimeout(timer);
+    win.removeEventListener("blur", cancel);
+    start = drag = void 0;
+    held = false;
+    row.removeClass("belki-held");
+  }
+  function cancel() {
+    drag == null ? void 0 : drag.cancel();
+    reset();
+  }
+  row.addEventListener("touchstart", (event) => {
+    if (start) cancel();
+    if (event.touches.length !== 1 || event.target.closest(
+      "a, input, textarea, select, [contenteditable=true], .belki-task-checkbox, .belki-subtask-checkbox"
+    )) return;
+    start = event.touches[0];
+    win.addEventListener("blur", cancel);
+    timer = win.setTimeout(() => {
+      if (!row.isConnected) return cancel();
+      held = true;
+      row.addClass("belki-held");
+    }, HOLD_MS);
+  }, { passive: true });
+  row.addEventListener("touchmove", (event) => {
+    if (!start) return;
+    const point = event.touches[0];
+    if (event.touches.length !== 1 || point.identifier !== start.identifier || !row.isConnected) return cancel();
+    const moved = Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) >= SLOP;
+    if (!held) {
+      if (moved) cancel();
+      return;
+    }
+    if (!event.cancelable) return cancel();
+    event.preventDefault();
+    if (!drag && moved && beginDrag) drag = beginDrag(start.clientX, start.clientY);
+    drag == null ? void 0 : drag.move(point.clientX, point.clientY);
+  }, { passive: false });
+  row.addEventListener("touchend", (event) => {
+    if (!start) return;
+    const point = event.changedTouches[0];
+    if (!held || !row.isConnected || point.identifier !== start.identifier || event.touches.length) return cancel();
+    event.preventDefault();
+    const active = drag;
+    reset();
+    if (active) active.end(point.clientX, point.clientY);
+    else openMenu();
+  }, { passive: false });
+  row.addEventListener("touchcancel", cancel);
+  row.addEventListener("contextmenu", (event) => {
+    if (start) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  });
+}
+
+// src/views/tasks/taskContext.ts
+var import_obsidian11 = require("obsidian");
+var TaskChoices = class extends import_obsidian11.SuggestModal {
+  constructor(app, title, choices, selected, choose, labels = false) {
+    super(app);
+    this.choices = choices;
+    this.selected = selected;
+    this.choose = choose;
+    this.labels = labels;
+    this.setPlaceholder(title);
+  }
+  getSuggestions(query) {
+    const term = this.labels ? normalizeLabelName(query) : query.trim().toLowerCase();
+    const matches = this.choices.filter((value) => value.toLowerCase().includes(term));
+    if (this.labels && term && !matches.includes(term)) matches.push(term);
+    return matches;
+  }
+  renderSuggestion(value, el) {
+    const checked = this.selected.includes(value);
+    const label = this.labels ? "#" + value : value;
+    el.setText((checked ? "\u2713 " : "") + label);
+  }
+  onChooseSuggestion(value) {
+    this.choose(value);
+  }
+};
+function taskContextMenu(app, task, actions) {
+  const menu = new import_obsidian11.Menu().setUseNativeMenu(false);
+  const add = (title, icon, act) => menu.addItem((item) => item.setTitle(title).setIcon(icon).onClick(act));
+  add("Edit task", "pencil", actions.edit);
+  add(task.completed ? "Reopen" : "Complete", task.completed ? "circle" : "check-circle", actions.complete);
+  if (!task.completed) {
+    menu.addSeparator();
+    add(task.due ? "Reschedule" : "Set date", "calendar", actions.schedule);
+    add("Set priority", "flag", () => {
+      const priorities = ["P1", "P2", "P3", "P4"];
+      new TaskChoices(
+        app,
+        "Set priority",
+        priorities,
+        [task.priority === "none" ? "P4" : task.priority],
+        (value) => actions.update({ priority: value })
+      ).open();
+    });
+    add("Labels", "tag", () => {
+      new TaskChoices(
+        app,
+        "Add or remove a label",
+        actions.labels(),
+        task.labels,
+        (label) => actions.update({ labels: task.labels.includes(label) ? task.labels.filter((value) => value !== label) : [...task.labels, label] }),
+        true
+      ).open();
+    });
+    if (!task.parentId) {
+      add("Move to project", "folder-input", () => {
+        new TaskChoices(
+          app,
+          "Move to project",
+          ["Inbox", ...actions.projects()],
+          [task.project || "Inbox"],
+          (project) => actions.update({ project: project === "Inbox" ? void 0 : project })
+        ).open();
+      });
+    }
+  }
+  menu.addSeparator();
+  if (!task.parentId) add("Duplicate task", "copy", actions.duplicate);
+  menu.addItem((item) => item.setTitle("Delete task").setIcon("trash-2").setWarning(true).onClick(actions.remove));
+  return menu;
+}
+
+// src/views/tasks/subtaskDrag.ts
+function beginSubtaskDrag(row, onDrop) {
+  var _a;
+  const list = row.parentElement;
+  const doc = row.ownerDocument;
+  const win = doc.defaultView;
+  const scroll = list.closest(".belki-detail-shell, .belki-main");
+  const siblings = Array.from(list.children);
+  const originalIndex = siblings.indexOf(row);
+  siblings.splice(originalIndex, 1);
+  const title = row.querySelector(".belki-subtask-title, .belki-subtask-preview-title");
+  const preview = doc.body.createDiv({ cls: "belki-moving-task", text: (_a = title == null ? void 0 : title.textContent) != null ? _a : "" });
+  row.addClass("is-dragging");
+  let marker;
+  let frame = 0;
+  function target(x, y) {
+    var _a2;
+    const bounds = list.getBoundingClientRect();
+    if (!row.isConnected || x < bounds.left || x > bounds.right || y < bounds.top - 8 || y > bounds.bottom + 8) return;
+    const before = siblings.find((el, index) => {
+      const box = el.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      return index < originalIndex ? y <= middle : y < middle;
+    });
+    if ((before ? siblings.indexOf(before) : siblings.length) === originalIndex) return;
+    const anchor = before != null ? before : siblings[siblings.length - 1];
+    const id = (_a2 = anchor == null ? void 0 : anchor.dataset.subtaskId) != null ? _a2 : anchor == null ? void 0 : anchor.dataset.taskId;
+    if (id) return { anchor, id, placement: before ? "before" : "after" };
+  }
+  function cancel() {
+    win.cancelAnimationFrame(frame);
+    marker == null ? void 0 : marker.removeClass("is-drop-before", "is-drop-after");
+    row.removeClass("is-dragging");
+    preview.remove();
+  }
+  function move(x, y) {
+    win.cancelAnimationFrame(frame);
+    if (!row.isConnected) return cancel();
+    preview.setCssStyles({
+      left: Math.max(4, Math.min(x - 24, win.innerWidth - preview.offsetWidth - 4)) + "px",
+      top: (y > preview.offsetHeight + 20 ? y - preview.offsetHeight - 16 : y + 24) + "px"
+    });
+    marker == null ? void 0 : marker.removeClass("is-drop-before", "is-drop-after");
+    const drop = target(x, y);
+    marker = drop == null ? void 0 : drop.anchor;
+    if (!drop) return;
+    drop.anchor.addClass("is-drop-" + drop.placement);
+    if (!scroll) return;
+    const bounds = scroll.getBoundingClientRect();
+    const delta = y < bounds.top + 44 ? -8 : y > bounds.bottom - 44 ? 8 : 0;
+    if (!delta) return;
+    const previous = scroll.scrollTop;
+    scroll.scrollTop += delta;
+    if (scroll.scrollTop !== previous) frame = win.requestAnimationFrame(() => move(x, y));
+  }
+  return {
+    move,
+    cancel,
+    end(x, y) {
+      const drop = target(x, y);
+      cancel();
+      if (drop) onDrop(drop.id, drop.placement);
+    }
+  };
+}
+
 // src/views/tasks/taskDrag.ts
 function startTaskDrag(start, root, row, task, drop) {
-  var _a;
-  const handle = (_a = start.target.closest(".belki-task-drag-handle")) != null ? _a : row;
+  var _a, _b, _c;
+  const handle = start && ((_a = start.target.closest(".belki-task-drag-handle")) != null ? _a : row);
   const doc = row.ownerDocument;
   const win = doc.defaultView;
   const main = root.querySelector(".belki-main");
@@ -4349,8 +4553,8 @@ function startTaskDrag(start, root, row, task, drop) {
   let highlight = null;
   let insertion = null;
   let frame = 0;
-  let x = start.clientX;
-  let y = start.clientY;
+  let x = (_b = start == null ? void 0 : start.clientX) != null ? _b : 0;
+  let y = (_c = start == null ? void 0 : start.clientY) != null ? _c : 0;
   function begin() {
     const suppressClick = (event) => {
       if (!event.detail) return;
@@ -4386,7 +4590,7 @@ function startTaskDrag(start, root, row, task, drop) {
     highlight = insertion = null;
   }
   function targetAtPointer() {
-    var _a2, _b;
+    var _a2, _b2;
     clearTarget();
     const el = doc.elementFromPoint(x, y);
     let zone = el == null ? void 0 : el.closest(".belki-section[data-due], .belki-drop-days > [data-due], .belki-project-drop-zone");
@@ -4414,7 +4618,7 @@ function startTaskDrag(start, root, row, task, drop) {
     if (rows.indexOf(row) === (before ? others.indexOf(before) : others.length)) return;
     insertion = (_a2 = before != null ? before : others[others.length - 1]) != null ? _a2 : null;
     insertion == null ? void 0 : insertion.addClass(before ? "belki-insert-before" : "belki-insert-after");
-    return { due, orderedIds: rows.map((r) => r.dataset.taskId), beforeId: (_b = before == null ? void 0 : before.dataset.taskId) != null ? _b : null };
+    return { due, orderedIds: rows.map((r) => r.dataset.taskId), beforeId: (_b2 = before == null ? void 0 : before.dataset.taskId) != null ? _b2 : null };
   }
   function update() {
     if (!preview || !days) return;
@@ -4438,35 +4642,46 @@ function startTaskDrag(start, root, row, task, drop) {
     if (controller.signal.aborted) return;
     controller.abort();
     win.cancelAnimationFrame(frame);
-    if (handle.hasPointerCapture(start.pointerId)) handle.releasePointerCapture(start.pointerId);
+    if (start && (handle == null ? void 0 : handle.hasPointerCapture(start.pointerId))) handle.releasePointerCapture(start.pointerId);
     root.removeClass("belki-drag-active");
     row.removeClass("is-dragging");
     clearTarget();
     preview == null ? void 0 : preview.remove();
     days == null ? void 0 : days.remove();
   }
-  handle.setPointerCapture(start.pointerId);
-  handle.addEventListener("pointermove", (e) => {
-    if (e.pointerId !== start.pointerId) return;
-    x = e.clientX;
-    y = e.clientY;
-    if (!preview) {
-      if (Math.hypot(x - start.clientX, y - start.clientY) < 5) return;
-      begin();
+  const drag = {
+    cancel,
+    move(px, py) {
+      if (controller.signal.aborted) return;
+      x = px;
+      y = py;
+      if (!preview) {
+        if (start && Math.hypot(x - start.clientX, y - start.clientY) < 5) return;
+        begin();
+      }
+      win.cancelAnimationFrame(frame);
+      frame = win.requestAnimationFrame(update);
+    },
+    end(px, py) {
+      if (controller.signal.aborted) return;
+      x = px;
+      y = py;
+      const target = preview && targetAtPointer();
+      cancel();
+      if (target) void drop(target);
     }
-    win.cancelAnimationFrame(frame);
-    frame = win.requestAnimationFrame(update);
-  }, options);
-  handle.addEventListener("pointerup", (e) => {
-    if (e.pointerId !== start.pointerId) return;
-    x = e.clientX;
-    y = e.clientY;
-    const target = preview && targetAtPointer();
-    cancel();
-    if (target) void drop(target);
-  }, options);
-  handle.addEventListener("pointercancel", cancel, options);
-  handle.addEventListener("lostpointercapture", cancel, options);
+  };
+  if (start && handle) {
+    handle.setPointerCapture(start.pointerId);
+    handle.addEventListener("pointermove", (e) => {
+      if (e.pointerId === start.pointerId) drag.move(e.clientX, e.clientY);
+    }, options);
+    handle.addEventListener("pointerup", (e) => {
+      if (e.pointerId === start.pointerId) drag.end(e.clientX, e.clientY);
+    }, options);
+    handle.addEventListener("pointercancel", cancel, options);
+    handle.addEventListener("lostpointercapture", cancel, options);
+  }
   win.addEventListener("blur", cancel, options);
   win.addEventListener("resize", cancel, options);
   doc.addEventListener("keydown", (e) => {
@@ -4475,11 +4690,11 @@ function startTaskDrag(start, root, row, task, drop) {
     e.stopPropagation();
     cancel();
   }, { ...options, capture: true });
-  return cancel;
+  return drag;
 }
 
 // src/views/TaskBoardView.ts
-var import_obsidian19 = require("obsidian");
+var import_obsidian21 = require("obsidian");
 
 // src/activityData.ts
 function getActivityDataSignature(allTasks) {
@@ -5105,7 +5320,7 @@ function attachQuickAddAutocomplete(input, getLabels, getProjects) {
 }
 
 // src/ui/components/BelkiIcon.ts
-var import_obsidian11 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 
 // src/ui/icons/belkiIcons.ts
 var BELKI_ICON_MAP = {
@@ -5151,7 +5366,7 @@ function createBelkiIcon(parent, icon, options = {}) {
     cls: classNames("belki-icon", options.className),
     attr: options.ariaLabel ? { "aria-label": options.ariaLabel, role: "img" } : { "aria-hidden": "true" }
   });
-  (0, import_obsidian11.setIcon)(iconEl, resolveBelkiIcon(icon));
+  (0, import_obsidian12.setIcon)(iconEl, resolveBelkiIcon(icon));
   applyIconOptions(iconEl, options);
   return iconEl;
 }
@@ -5285,7 +5500,7 @@ function isImageFile(file) {
 }
 
 // src/views/composer/ComposerDateRepeat.ts
-var import_obsidian13 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 
 // src/views/dateInput.ts
 function renderDateInput(parent, select) {
@@ -5322,7 +5537,7 @@ function renderDateInput(parent, select) {
 }
 
 // src/views/CustomRepeatModal.ts
-var import_obsidian12 = require("obsidian");
+var import_obsidian13 = require("obsidian");
 var FREQ_LABELS = {
   daily: "Day",
   weekly: "Week",
@@ -5339,7 +5554,7 @@ var DISPLAY_DAYS = [
   { label: "Sat", value: 6 },
   { label: "Sun", value: 0 }
 ];
-var CustomRepeatModal = class extends import_obsidian12.Modal {
+var CustomRepeatModal = class extends import_obsidian13.Modal {
   constructor(app, current, onSave) {
     super(app);
     this.onSave = onSave;
@@ -5472,15 +5687,15 @@ var CustomRepeatModal = class extends import_obsidian12.Modal {
     cancelBtn.addEventListener("click", () => this.close());
     saveBtn.addEventListener("click", () => {
       if (this.requiresWeekdays() && getRepeatWeekdays(this.draft).length === 0) {
-        new import_obsidian12.Notice("Choose at least one weekday.");
+        new import_obsidian13.Notice("Choose at least one weekday.");
         return;
       }
       if (this.draft.ends === "onDate" && !this.draft.endsDate) {
-        new import_obsidian12.Notice("Choose an end date.");
+        new import_obsidian13.Notice("Choose an end date.");
         return;
       }
       if (this.draft.ends === "afterOccurrences" && !this.draft.endsCount) {
-        new import_obsidian12.Notice("Enter a positive occurrence count.");
+        new import_obsidian13.Notice("Enter a positive occurrence count.");
         return;
       }
       const v = parseInt(intervalInput.value);
@@ -5563,7 +5778,7 @@ function renderComposerDateRepeat(options) {
       panel.addClass("is-hidden");
       panel.removeClass("is-calendar-open");
     };
-    let canSelectDeadline = !import_obsidian13.Platform.isMobile;
+    let canSelectDeadline = !import_obsidian14.Platform.isMobile;
     const selectDeadline = (value) => {
       if (!canSelectDeadline) {
         return;
@@ -5597,12 +5812,12 @@ function renderComposerDateRepeat(options) {
       const shouldOpen = panel.hasClass("is-hidden");
       options.closePopovers();
       if (shouldOpen) {
-        canSelectDeadline = !import_obsidian13.Platform.isMobile;
+        canSelectDeadline = !import_obsidian14.Platform.isMobile;
         const ownerWindow = btn.ownerDocument.defaultView || window;
         ownerWindow.setTimeout(() => {
           panel.removeClass("is-hidden");
           options.watchPopover(options.deadlineWrap, panel, { preferredSide: options.popoverSide });
-          if (import_obsidian13.Platform.isMobile) {
+          if (import_obsidian14.Platform.isMobile) {
             ownerWindow.setTimeout(() => {
               canSelectDeadline = true;
             }, 250);
@@ -5635,7 +5850,7 @@ function renderComposerDateRepeat(options) {
       createBelkiIcon(clearBtn, "close");
       clearBtn.addEventListener("click", (event) => {
         event.stopPropagation();
-        if (selectedRepeat) new import_obsidian13.Notice("Date and repeat rule removed.");
+        if (selectedRepeat) new import_obsidian14.Notice("Date and repeat rule removed.");
         selectedDue = "";
         options.onPickDue(selectedDue);
         selectedRepeat = void 0;
@@ -6743,11 +6958,11 @@ function shouldUseDesktopFloatingTaskComposer(isMobile) {
 }
 
 // src/views/TaskDetailModal.ts
-var import_obsidian16 = require("obsidian");
+var import_obsidian18 = require("obsidian");
 
 // src/views/ImagePreviewModal.ts
-var import_obsidian14 = require("obsidian");
-var ImagePreviewModal = class extends import_obsidian14.Modal {
+var import_obsidian15 = require("obsidian");
+var ImagePreviewModal = class extends import_obsidian15.Modal {
   constructor(app, file, label) {
     super(app);
     this.file = file;
@@ -7223,22 +7438,35 @@ function stripListMarker(line) {
   return line.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "");
 }
 
+// src/views/task-detail/SubtaskSection.ts
+var import_obsidian17 = require("obsidian");
+
 // src/views/tasks/DeleteTaskConfirmationModal.ts
-var import_obsidian15 = require("obsidian");
+var import_obsidian16 = require("obsidian");
 
 // src/views/tasks/deleteTaskConfirmationText.ts
 function getDirectSubTaskCount(task, tasks) {
   return tasks.filter((candidate) => candidate.parentId === task.id).length;
 }
-function taskDeleteConfirmationDescription(subTaskCount) {
-  if (subTaskCount > 0) {
-    return `This task has ${subTaskCount} sub-task${subTaskCount === 1 ? "" : "s"}. Delete only this task, or delete it together with ${subTaskCount === 1 ? "its sub-task" : "its sub-tasks"}?`;
+function taskDeleteConfirmationDescription(subTaskCount, task) {
+  var _a;
+  const warnings = [];
+  if ((task == null ? void 0 : task.repeat) && !task.completed) {
+    warnings.push("Deleting this series removes all future occurrences and its completion history.");
+  } else if ((_a = task == null ? void 0 : task.completedOccurrences) == null ? void 0 : _a.length) {
+    warnings.push("This also removes the task\u2019s completion history.");
   }
-  return "This task will be permanently deleted from Belki. This action cannot be undone within the plugin.";
+  if (subTaskCount === 1) {
+    warnings.push("Deleting only this task keeps 1 sub-task as a separate task.");
+  } else if (subTaskCount > 1) {
+    warnings.push(`Deleting only this task keeps ${subTaskCount} sub-tasks as separate tasks.`);
+  }
+  warnings.push("You can\u2019t undo this in Belki.");
+  return warnings.join(" ");
 }
 
 // src/views/tasks/DeleteTaskConfirmationModal.ts
-var DeleteTaskConfirmationModal = class extends import_obsidian15.Modal {
+var DeleteTaskConfirmationModal = class extends import_obsidian16.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -7247,56 +7475,60 @@ var DeleteTaskConfirmationModal = class extends import_obsidian15.Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("belki-task-delete-modal");
-    contentEl.createEl("h2", { text: "Delete task?" });
-    const subTaskCount = getDirectSubTaskCount(this.options.task, this.options.tasks);
+    const { task, tasks, onDeleteTaskOnly, onDeleteWithSubtasks } = this.options;
+    const subTaskCount = getDirectSubTaskCount(task, tasks);
+    contentEl.createEl("h2", { text: task.repeat && !task.completed ? "Delete recurring task?" : "Delete task?" });
+    contentEl.createEl("p", { cls: "belki-delete-title", text: task.title });
     contentEl.createEl("p", {
       cls: "belki-modal-desc",
-      text: taskDeleteConfirmationDescription(subTaskCount)
+      text: taskDeleteConfirmationDescription(subTaskCount, task)
     });
+    const error = contentEl.createDiv({ cls: "belki-modal-error", attr: { role: "alert" } });
     const actions = contentEl.createDiv({ cls: "belki-label-prompt-actions" });
     const cancelButton = actions.createEl("button", {
       cls: "belki-button",
       text: "Cancel",
       attr: { type: "button" }
     });
-    cancelButton.addEventListener("click", () => this.close());
-    if (subTaskCount > 0 && this.options.onDeleteWithSubtasks) {
-      const deleteTaskOnlyButton = actions.createEl("button", {
-        cls: "belki-button belki-button-destructive",
-        text: "Delete task only",
+    cancelButton.onclick = () => this.close();
+    const addDeleteButton = (text, remove) => {
+      const button = actions.createEl("button", {
+        cls: "belki-button mod-warning",
+        text,
         attr: { type: "button" }
       });
-      deleteTaskOnlyButton.addEventListener("click", () => {
-        this.disableButtons(actions);
-        void this.options.onDeleteTaskOnly().then(() => this.close());
-      });
-      const deleteWithSubtasksButton = actions.createEl("button", {
-        cls: "belki-button belki-button-destructive",
-        text: "Delete task and sub-tasks",
-        attr: { type: "button" }
-      });
-      deleteWithSubtasksButton.addEventListener("click", () => {
-        var _a, _b;
-        this.disableButtons(actions);
-        void ((_b = (_a = this.options).onDeleteWithSubtasks) == null ? void 0 : _b.call(_a).then(() => this.close()));
-      });
+      button.onclick = async () => {
+        if (button.disabled) return;
+        error.empty();
+        const buttons = actions.querySelectorAll("button");
+        buttons.forEach((action) => {
+          action.disabled = true;
+        });
+        try {
+          await remove();
+        } catch (e) {
+          const message = "Couldn\u2019t delete this task. Check your vault and try again.";
+          if (!contentEl.isConnected) {
+            new import_obsidian16.Notice(message);
+            return;
+          }
+          error.setText(message);
+          buttons.forEach((action) => {
+            action.disabled = false;
+          });
+          cancelButton.focus();
+          return;
+        }
+        this.close();
+      };
+    };
+    if (subTaskCount > 0 && onDeleteWithSubtasks) {
+      addDeleteButton("Delete task only", onDeleteTaskOnly);
+      addDeleteButton("Delete task and sub-tasks", onDeleteWithSubtasks);
     } else {
-      const deleteButton = actions.createEl("button", {
-        cls: "belki-button belki-button-destructive",
-        text: "Delete task",
-        attr: { type: "button" }
-      });
-      deleteButton.addEventListener("click", () => {
-        this.disableButtons(actions);
-        void this.options.onDeleteTaskOnly().then(() => this.close());
-      });
+      addDeleteButton("Delete task", onDeleteTaskOnly);
     }
     cancelButton.focus();
-  }
-  disableButtons(actions) {
-    for (const button of Array.from(actions.querySelectorAll("button"))) {
-      button.disabled = true;
-    }
   }
 };
 
@@ -7331,6 +7563,81 @@ function renderSubtaskSection(parent, options) {
     const done = current.filter((t) => t.completed).length;
     countEl.setText(current.length > 0 ? ` ${done}/${current.length}` : "");
   };
+  const refreshList = () => {
+    renderList();
+    updateHeader();
+    options.onChange();
+  };
+  const reorder = (sourceId, targetId, placement) => {
+    void options.store.reorderSubTask(sourceId, targetId, placement).then(refreshList).catch(() => {
+      new import_obsidian17.Notice("Couldn\u2019t move the sub-task.");
+    });
+  };
+  const bindDesktopDrag = (row, sub) => {
+    const dragHandle = row.createEl("button", {
+      cls: "belki-subtask-drag-handle",
+      attr: {
+        type: "button",
+        draggable: "true",
+        "aria-label": `Reorder ${sub.title}`
+      }
+    });
+    createBelkiIcon(dragHandle, "dragHandle");
+    dragHandle.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    dragHandle.addEventListener("dragstart", (event) => {
+      var _a, _b;
+      event.stopPropagation();
+      draggedSubTaskId = sub.id;
+      row.addClass("is-dragging");
+      const dragImage = createSubTaskDragImage(row);
+      (_a = event.dataTransfer) == null ? void 0 : _a.setData("application/x-belki-subtask-id", sub.id);
+      (_b = event.dataTransfer) == null ? void 0 : _b.setData("text/plain", sub.id);
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setDragImage(dragImage, 20, 18);
+      }
+      window.setTimeout(() => dragImage.remove(), 0);
+    });
+    dragHandle.addEventListener("dragend", () => {
+      draggedSubTaskId = null;
+      clearDropState();
+    });
+    row.addEventListener("dragover", (event) => {
+      if (!draggedSubTaskId || draggedSubTaskId === sub.id) {
+        return;
+      }
+      event.preventDefault();
+      const placement = dropPlacementForEvent(row, event);
+      row.toggleClass("is-drop-before", placement === "before");
+      row.toggleClass("is-drop-after", placement === "after");
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = "move";
+      }
+    });
+    row.addEventListener("dragleave", (event) => {
+      if (event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) {
+        return;
+      }
+      row.removeClass("is-drop-before");
+      row.removeClass("is-drop-after");
+    });
+    row.addEventListener("drop", (event) => {
+      var _a, _b;
+      const taskId = draggedSubTaskId || ((_a = event.dataTransfer) == null ? void 0 : _a.getData("application/x-belki-subtask-id")) || ((_b = event.dataTransfer) == null ? void 0 : _b.getData("text/plain"));
+      if (!taskId || taskId === sub.id) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const placement = dropPlacementForEvent(row, event);
+      draggedSubTaskId = null;
+      clearDropState();
+      reorder(taskId, sub.id, placement);
+    });
+  };
   const renderList = () => {
     list.empty();
     const all = options.store.getTasks().filter((t) => t.parentId === options.parentTask.id);
@@ -7338,128 +7645,88 @@ function renderSubtaskSection(parent, options) {
     current.forEach((sub) => {
       const row = list.createDiv({ cls: "belki-subtask-row" });
       row.dataset.subtaskId = sub.id;
-      const dragHandle = row.createEl("button", {
-        cls: "belki-subtask-drag-handle",
-        attr: {
-          type: "button",
-          draggable: "true",
-          "aria-label": `Reorder ${sub.title}`
-        }
-      });
-      createBelkiIcon(dragHandle, "dragHandle");
-      dragHandle.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-      });
-      dragHandle.addEventListener("dragstart", (event) => {
-        var _a, _b;
-        event.stopPropagation();
-        draggedSubTaskId = sub.id;
-        row.addClass("is-dragging");
-        const dragImage = createSubTaskDragImage(row);
-        (_a = event.dataTransfer) == null ? void 0 : _a.setData("application/x-belki-subtask-id", sub.id);
-        (_b = event.dataTransfer) == null ? void 0 : _b.setData("text/plain", sub.id);
-        if (event.dataTransfer) {
-          event.dataTransfer.effectAllowed = "move";
-          event.dataTransfer.setDragImage(dragImage, 20, 18);
-        }
-        window.setTimeout(() => dragImage.remove(), 0);
-      });
-      dragHandle.addEventListener("dragend", () => {
-        draggedSubTaskId = null;
-        clearDropState();
-      });
-      row.addEventListener("dragover", (event) => {
-        if (!draggedSubTaskId || draggedSubTaskId === sub.id) {
-          return;
-        }
-        event.preventDefault();
-        const placement = dropPlacementForEvent(row, event);
-        row.toggleClass("is-drop-before", placement === "before");
-        row.toggleClass("is-drop-after", placement === "after");
-        if (event.dataTransfer) {
-          event.dataTransfer.dropEffect = "move";
-        }
-      });
-      row.addEventListener("dragleave", (event) => {
-        if (event.relatedTarget instanceof Node && row.contains(event.relatedTarget)) {
-          return;
-        }
-        row.removeClass("is-drop-before");
-        row.removeClass("is-drop-after");
-      });
-      row.addEventListener("drop", (event) => {
-        var _a, _b;
-        const taskId = draggedSubTaskId || ((_a = event.dataTransfer) == null ? void 0 : _a.getData("application/x-belki-subtask-id")) || ((_b = event.dataTransfer) == null ? void 0 : _b.getData("text/plain"));
-        if (!taskId || taskId === sub.id) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        const placement = dropPlacementForEvent(row, event);
-        draggedSubTaskId = null;
-        clearDropState();
-        void options.store.reorderSubTask(taskId, sub.id, placement).then(() => {
-          renderList();
-          options.onChange();
+      if (!import_obsidian17.Platform.isMobile) bindDesktopDrag(row, sub);
+      row.tabIndex = 0;
+      row.setAttr("aria-label", sub.title);
+      row.setAttr("aria-haspopup", "menu");
+      const edit = () => options.openTaskDetail(sub, refreshList);
+      const toggle = () => {
+        void options.store.toggleComplete(sub.id).then(refreshList).catch(() => {
+          new import_obsidian17.Notice("Couldn\u2019t update the sub-task.");
         });
-      });
-      const checkbox = row.createEl("button", {
-        cls: "belki-task-checkbox belki-subtask-checkbox",
-        attr: { type: "button" }
-      });
-      checkbox.toggleClass("is-checked", sub.completed);
-      checkbox.addEventListener("click", () => {
-        void options.store.toggleComplete(sub.id).then(() => {
-          renderList();
-          updateHeader();
-        });
-      });
-      const info = row.createDiv({ cls: "belki-subtask-info" });
-      const titleLine = info.createDiv({ cls: "belki-subtask-title-line" });
-      const titleEl2 = titleLine.createSpan({ cls: `belki-subtask-title${sub.completed ? " is-completed" : ""}`, text: sub.title });
-      titleEl2.addEventListener("click", () => {
-        options.openTaskDetail(sub, () => {
-          renderList();
-          options.onChange();
-        });
-      });
-      const deleteBtn = titleLine.createSpan({
-        cls: "belki-subtask-delete",
-        attr: { role: "button", tabindex: "0", "aria-label": "Delete sub-task" }
-      });
-      createBelkiIcon(deleteBtn, "delete");
-      const confirmDeleteSubTask = () => {
+      };
+      const remove = async (includeSubtasks) => {
+        await options.store.deleteTask(sub.id, { includeSubtasks });
+        refreshList();
+      };
+      const confirmDelete = () => {
         new DeleteTaskConfirmationModal(options.app, {
           task: sub,
           tasks: options.store.getTasks(),
-          onDeleteTaskOnly: async () => {
-            await options.store.deleteTask(sub.id);
-            renderList();
-            updateHeader();
-            options.onChange();
-          },
-          onDeleteWithSubtasks: async () => {
-            await options.store.deleteTask(sub.id, { includeSubtasks: true });
-            renderList();
-            updateHeader();
-            options.onChange();
-          }
+          onDeleteTaskOnly: () => remove(false),
+          onDeleteWithSubtasks: () => remove(true)
         }).open();
       };
-      deleteBtn.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        confirmDeleteSubTask();
-      });
-      deleteBtn.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") {
-          return;
+      const openMenu = (mouse) => {
+        const menu = new import_obsidian17.Menu();
+        menu.addItem((item) => item.setTitle("Edit sub-task").setIcon("pencil").onClick(edit));
+        menu.addItem((item) => item.setTitle(sub.completed ? "Reopen" : "Complete").setIcon(sub.completed ? "circle" : "check-circle").onClick(toggle));
+        menu.addSeparator();
+        menu.addItem((item) => item.setTitle("Delete sub-task").setIcon("trash-2").setWarning(true).onClick(confirmDelete));
+        if (mouse) menu.showAtMouseEvent(mouse);
+        else {
+          const box = row.getBoundingClientRect();
+          menu.showAtPosition({ x: box.left, y: box.bottom }, row.ownerDocument);
         }
+      };
+      bindTaskTouch(row, openMenu, current.length > 1 ? () => beginSubtaskDrag(row, (id, placement) => reorder(sub.id, id, placement)) : void 0);
+      row.addEventListener("contextmenu", (event) => {
+        if (event.defaultPrevented) return;
         event.preventDefault();
         event.stopPropagation();
-        confirmDeleteSubTask();
+        openMenu(event);
       });
+      row.addEventListener("keydown", (event) => {
+        if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
+          event.preventDefault();
+          event.stopPropagation();
+          openMenu();
+        } else if (event.target === row && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          event.stopPropagation();
+          edit();
+        }
+      });
+      row.addEventListener("click", (event) => {
+        if (event.target.closest("button, [role=button]")) return;
+        edit();
+      });
+      const checkbox = row.createEl("button", {
+        cls: "belki-task-checkbox belki-subtask-checkbox",
+        attr: { type: "button", "aria-label": sub.completed ? "Reopen sub-task" : "Complete sub-task" }
+      });
+      checkbox.toggleClass("is-checked", sub.completed);
+      checkbox.addEventListener("click", toggle);
+      const info = row.createDiv({ cls: "belki-subtask-info" });
+      const titleLine = info.createDiv({ cls: "belki-subtask-title-line" });
+      titleLine.createSpan({
+        cls: `belki-subtask-title${sub.completed ? " is-completed" : ""}`,
+        text: sub.title
+      });
+      if (!import_obsidian17.Platform.isMobile) {
+        const deleteBtn = titleLine.createSpan({
+          cls: "belki-subtask-delete",
+          attr: { role: "button", tabindex: "0", "aria-label": "Delete sub-task" }
+        });
+        createBelkiIcon(deleteBtn, "delete");
+        deleteBtn.addEventListener("click", confirmDelete);
+        deleteBtn.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          event.stopPropagation();
+          confirmDelete();
+        });
+      }
       const meta = info.createDiv({ cls: "belki-subtask-meta" });
       if (sub.due) {
         meta.createSpan({ cls: "belki-subtask-due", text: formatDueDateChip(sub.due) });
@@ -7670,7 +7937,7 @@ var DESCRIPTION_FORMAT_ACTIONS = [
   { id: "numbered-list", label: "1.", title: "Numbered list" },
   { id: "link", label: "\u2197", title: "Link" }
 ];
-var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
+var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -7725,7 +7992,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
     this.modalEl.addClass("belki-modal-detail");
     this.containerEl.addClass("belki-modal-detail-container");
     (_a = this.markdownRenderComponent) == null ? void 0 : _a.unload();
-    this.markdownRenderComponent = new import_obsidian16.Component();
+    this.markdownRenderComponent = new import_obsidian18.Component();
     this.markdownRenderComponent.load();
     applyBelkiFontSettings(contentEl, this.options.settings);
     this.modalEl.addEventListener("keydown", this.handleEscape, true);
@@ -7831,7 +8098,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
       }
       const renderTarget = descRendered.createDiv({ cls: "belki-detail-description-content" });
       try {
-        await import_obsidian16.MarkdownRenderer.render(
+        await import_obsidian18.MarkdownRenderer.render(
           this.app,
           markdown,
           renderTarget,
@@ -8008,7 +8275,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
     createBelkiButton(footerActions, { text: "Save", variant: "primary" }).addEventListener("click", () => {
       void this.save();
     });
-    if (!import_obsidian16.Platform.isMobile) {
+    if (!import_obsidian18.Platform.isMobile) {
       titleInput.focus();
     }
   }
@@ -8159,7 +8426,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
     const toolbarWidth = toolbar.offsetWidth;
     const toolbarHeight = toolbar.offsetHeight;
     const textareaRect = textarea.getBoundingClientRect();
-    const anchor = import_obsidian16.Platform.isMobile ? {
+    const anchor = import_obsidian18.Platform.isMobile ? {
       left: textareaRect.left + 8,
       top: textareaRect.top,
       bottom: textareaRect.bottom
@@ -8225,7 +8492,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
         this.draft.due = due;
       },
       onClearDueAndRepeat: () => {
-        if (this.draft.repeat) new import_obsidian16.Notice("Date and repeat rule removed.");
+        if (this.draft.repeat) new import_obsidian18.Notice("Date and repeat rule removed.");
         this.draft.due = void 0;
         this.draft.repeat = void 0;
       },
@@ -8251,7 +8518,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
       list.empty();
       const imagePaths = this.draft.attachments.filter((path) => {
         const file = this.app.vault.getAbstractFileByPath(path);
-        return isImagePath(path) && file instanceof import_obsidian16.TFile;
+        return isImagePath(path) && file instanceof import_obsidian18.TFile;
       });
       if (this.draft.attachments.length === 0) {
         list.createDiv({
@@ -8270,7 +8537,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
         item.setAttr("tabindex", "0");
         const openAttachment = () => {
           const file = this.app.vault.getAbstractFileByPath(path);
-          if (isImagePath(path) && file instanceof import_obsidian16.TFile) {
+          if (isImagePath(path) && file instanceof import_obsidian18.TFile) {
             new ImagePreviewModal(this.app, file, attachmentName(path)).open();
             return;
           }
@@ -8359,7 +8626,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
     });
     for (const path of imagePaths) {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (!(file instanceof import_obsidian16.TFile)) {
+      if (!(file instanceof import_obsidian18.TFile)) {
         continue;
       }
       const preview = gallery.createDiv({ cls: "belki-image-attachment-card" });
@@ -8425,7 +8692,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
   }
   async downloadAttachment(path) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian16.TFile)) {
+    if (!(file instanceof import_obsidian18.TFile)) {
       await this.app.workspace.openLinkText(path, "", false);
       return;
     }
@@ -8720,7 +8987,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian16.Modal {
       const matches = labels.filter((label) => label.includes(query) && !this.draft.labels.includes(label)).slice(0, 8);
       const bindSuggestion = (button, value) => {
         button.addEventListener("pointerdown", (event) => {
-          if (!import_obsidian16.Platform.isMobile) {
+          if (!import_obsidian18.Platform.isMobile) {
             return;
           }
           event.preventDefault();
@@ -8944,8 +9211,8 @@ function compareOptionalDateDesc(a, b) {
 }
 
 // src/views/projects/ProjectModals.ts
-var import_obsidian17 = require("obsidian");
-var RenameProjectModal = class extends import_obsidian17.Modal {
+var import_obsidian19 = require("obsidian");
+var RenameProjectModal = class extends import_obsidian19.Modal {
   constructor(app, currentName, existingProjects, onSubmit) {
     super(app);
     this.currentName = currentName;
@@ -9003,7 +9270,7 @@ var RenameProjectModal = class extends import_obsidian17.Modal {
     input.focus();
   }
 };
-var DeleteProjectModal = class extends import_obsidian17.Modal {
+var DeleteProjectModal = class extends import_obsidian19.Modal {
   constructor(app, projectName, taskCount, onConfirm) {
     super(app);
     this.projectName = projectName;
@@ -9028,7 +9295,7 @@ var DeleteProjectModal = class extends import_obsidian17.Modal {
     });
   }
 };
-var CreateProjectModal = class extends import_obsidian17.Modal {
+var CreateProjectModal = class extends import_obsidian19.Modal {
   constructor(app, existingProjects, onSubmit) {
     super(app);
     this.existingProjects = existingProjects;
@@ -9426,7 +9693,7 @@ function renderLabelActionsButton(parent, label, taskCount, options) {
 }
 
 // src/views/tasks/DuplicateTaskModal.ts
-var import_obsidian18 = require("obsidian");
+var import_obsidian20 = require("obsidian");
 
 // src/views/tasks/duplicateTaskText.ts
 function getDirectSubTasks(task, tasks) {
@@ -9443,7 +9710,7 @@ function duplicateTaskModalDescription(subTaskCount) {
 }
 
 // src/views/tasks/DuplicateTaskModal.ts
-var DuplicateTaskModal = class extends import_obsidian18.Modal {
+var DuplicateTaskModal = class extends import_obsidian20.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -9524,7 +9791,7 @@ function renderTaskActions(options) {
 function renderTaskActionMenu(options) {
   var _a;
   const menu = options.container.createDiv({ cls: "belki-task-action-menu" });
-  menu.toggleClass("is-date-menu", Boolean(options.datesOnly));
+  menu.addClass("is-date-menu");
   menu.addEventListener("click", (event) => event.stopPropagation());
   if (!options.task.completed && options.task.due !== todayIso()) {
     createTaskActionMenuButton(menu, "Move to Today", () => {
@@ -9560,10 +9827,6 @@ function renderTaskActionMenu(options) {
     createTaskActionMenuButton(menu, "Clear date", () => {
       options.onMoveDue(void 0);
     });
-  }
-  if (!options.datesOnly) {
-    createTaskActionMenuButton(menu, "Duplicate task", options.onDuplicate);
-    createTaskActionMenuButton(menu, "Delete task", options.onDelete);
   }
   positionTaskActionMenu(menu, options.trigger);
   return menu;
@@ -10041,7 +10304,7 @@ var SORT_OPTIONS = [
   { mode: "project", label: "Project" },
   { mode: "alphabetical", label: "Alphabetical" }
 ];
-var TaskBoardView = class extends import_obsidian19.ItemView {
+var TaskBoardView = class extends import_obsidian21.ItemView {
   constructor(leaf, store, settings, saveSettings, calendarService, storageInitialization) {
     super(leaf);
     this.store = store;
@@ -10169,7 +10432,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     this.updateSidebarLayout = () => {
       const { containerEl } = this;
       const ownerWindow = containerEl.ownerDocument.defaultView || window;
-      const stacked = import_obsidian19.Platform.isMobile || ownerWindow.innerWidth <= 700;
+      const stacked = import_obsidian21.Platform.isMobile || ownerWindow.innerWidth <= 700;
       const compact = !stacked && containerEl.clientWidth < 680;
       containerEl.toggleClass("belki-compact", compact);
       containerEl.toggleClass("is-sidebar-collapsed", !stacked && (compact || this.settings.sidebarCollapsed));
@@ -10238,18 +10501,19 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     this.render();
   }
   async onClose() {
-    var _a, _b, _c, _d;
-    (_a = this.cancelDrag) == null ? void 0 : _a.call(this);
+    var _a, _b, _c, _d, _e;
+    (_a = this.taskMenu) == null ? void 0 : _a.hide();
+    (_b = this.cancelDrag) == null ? void 0 : _b.call(this);
     this.radar.destroy();
-    (_b = this.composerCleanup) == null ? void 0 : _b.call(this);
+    (_c = this.composerCleanup) == null ? void 0 : _c.call(this);
     this.composerCleanup = null;
     this.removeProjectMenu();
     this.removeLabelMenu();
     this.removeTaskActionMenu();
     this.containerEl.removeEventListener("keydown", this.handleRootKeyDown, true);
     this.containerEl.removeEventListener("click", this.handleRootClick, true);
-    (_c = this.unsubscribe) == null ? void 0 : _c.call(this);
-    (_d = this.unsubscribeCalendar) == null ? void 0 : _d.call(this);
+    (_d = this.unsubscribe) == null ? void 0 : _d.call(this);
+    (_e = this.unsubscribeCalendar) == null ? void 0 : _e.call(this);
   }
   removeProjectMenu() {
     var _a;
@@ -10324,21 +10588,22 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     return this.mode === "daily-note";
   }
   render() {
-    var _a, _b, _c, _d, _e;
-    (_a = this.cancelDrag) == null ? void 0 : _a.call(this);
-    (_b = this.composerCleanup) == null ? void 0 : _b.call(this);
+    var _a, _b, _c, _d, _e, _f;
+    (_a = this.taskMenu) == null ? void 0 : _a.hide();
+    (_b = this.cancelDrag) == null ? void 0 : _b.call(this);
+    (_c = this.composerCleanup) == null ? void 0 : _c.call(this);
     this.composerCleanup = null;
-    (_c = this.bulkRescheduleCleanup) == null ? void 0 : _c.call(this);
+    (_d = this.bulkRescheduleCleanup) == null ? void 0 : _d.call(this);
     this.bulkRescheduleCleanup = null;
     this.removeProjectMenu();
     this.removeLabelMenu();
     this.removeTaskActionMenu();
     const { containerEl } = this;
-    const sidebarScrollLeft = (_e = (_d = containerEl.querySelector(".belki-sidebar")) == null ? void 0 : _d.scrollLeft) != null ? _e : this.sidebarScrollLeft;
+    const sidebarScrollLeft = (_f = (_e = containerEl.querySelector(".belki-sidebar")) == null ? void 0 : _e.scrollLeft) != null ? _f : this.sidebarScrollLeft;
     containerEl.empty();
     containerEl.addClass("belki-root");
     containerEl.addClass("belki-view");
-    containerEl.toggleClass("is-mobile", import_obsidian19.Platform.isMobile);
+    containerEl.toggleClass("is-mobile", import_obsidian21.Platform.isMobile);
     this.updateSidebarLayout();
     applyBelkiFontSettings(containerEl, this.settings);
     containerEl.addEventListener("keydown", this.handleRootKeyDown, true);
@@ -10409,7 +10674,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
       this.sidebarScrollLeft = sidebar.scrollLeft;
     });
     this.renderSidebarHeader(sidebar);
-    if (!import_obsidian19.Platform.isMobile && this.shouldShowContextualAddTask()) {
+    if (!import_obsidian21.Platform.isMobile && this.shouldShowContextualAddTask()) {
       const shortcutHint = this.getQuickAddShortcutHint();
       const accessibleLabel = this.getSidebarAddTaskAccessibleLabel(shortcutHint);
       const sidebarAdd = sidebar.createEl("button", {
@@ -10538,7 +10803,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     );
   }
   getQuickAddShortcutHint() {
-    return getQuickAddTaskHotkeyHint(this.app, import_obsidian19.Platform.isMacOS);
+    return getQuickAddTaskHotkeyHint(this.app, import_obsidian21.Platform.isMacOS);
   }
   getSidebarAddTaskAccessibleLabel(shortcutHint) {
     return shortcutHint ? `Add task (${shortcutHint})` : "Add task";
@@ -10608,8 +10873,8 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     if (iconKey) {
       createBelkiIcon(iconEl, iconKey, { size: 18 });
     }
-    if (!import_obsidian19.Platform.isMobile || mode !== "search") button.createSpan({ cls: "belki-nav-label", text: label });
-    if (!import_obsidian19.Platform.isMobile && count !== void 0) {
+    if (!import_obsidian21.Platform.isMobile || mode !== "search") button.createSpan({ cls: "belki-nav-label", text: label });
+    if (!import_obsidian21.Platform.isMobile && count !== void 0) {
       button.createSpan({ cls: "belki-count", text: String(count) });
     }
     button.addEventListener("click", () => {
@@ -10679,7 +10944,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     }
     const addArea = main.createDiv({ cls: "belki-add-area" });
     const inlineAdd = addArea.createEl("button", { cls: "belki-add-inline" });
-    inlineAdd.toggleClass("is-active", this.composerOpen && !import_obsidian19.Platform.isMobile);
+    inlineAdd.toggleClass("is-active", this.composerOpen && !import_obsidian21.Platform.isMobile);
     createBelkiIcon(inlineAdd, "add", { className: "belki-add-plus", size: 18 });
     inlineAdd.createSpan({ cls: "belki-add-text", text: "Add task" });
     inlineAdd.addEventListener("click", () => {
@@ -10710,7 +10975,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     });
   }
   openContextualTaskComposer(contextOverride = {}) {
-    const activeComposerOpen = import_obsidian19.Platform.isMobile ? this.mobileComposerOpen : this.composerOpen;
+    const activeComposerOpen = import_obsidian21.Platform.isMobile ? this.mobileComposerOpen : this.composerOpen;
     if (activeComposerOpen) {
       this.focusOpenComposerTitle();
       return;
@@ -10726,7 +10991,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     this.searchOpen = false;
     this.searchQuery = "";
     this.composerContext = this.resolveComposerContext(contextOverride);
-    if (import_obsidian19.Platform.isMobile) {
+    if (import_obsidian21.Platform.isMobile) {
       this.mobileComposerReturnScroll = this.getMainScrollSnapshot();
       this.mobileComposerOpen = true;
       this.composerOpen = false;
@@ -10745,7 +11010,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     }
     const ownerWindow = input.ownerDocument.defaultView || window;
     ownerWindow.requestAnimationFrame(() => {
-      input.focus({ preventScroll: !import_obsidian19.Platform.isMobile });
+      input.focus({ preventScroll: !import_obsidian21.Platform.isMobile });
     });
   }
   closeDesktopComposer() {
@@ -10764,7 +11029,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     }
   }
   renderDesktopFloatingComposer(parent) {
-    if (!this.composerOpen || !shouldUseDesktopFloatingTaskComposer(import_obsidian19.Platform.isMobile)) {
+    if (!this.composerOpen || !shouldUseDesktopFloatingTaskComposer(import_obsidian21.Platform.isMobile)) {
       return;
     }
     const floatingCleanup = renderDesktopFloatingTaskComposer(parent, {
@@ -10784,7 +11049,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
       floatingCleanup();
     };
   }
-  renderAddTaskComposer(parent, onClose, presentation = import_obsidian19.Platform.isMobile ? "mobile-screen" : "default", context = this.getCurrentComposerContext()) {
+  renderAddTaskComposer(parent, onClose, presentation = import_obsidian21.Platform.isMobile ? "mobile-screen" : "default", context = this.getCurrentComposerContext()) {
     const composer = new AddTaskComposer();
     this.composerCleanup = composer.render(parent, {
       app: this.app,
@@ -10806,7 +11071,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     });
     const ownerWindow = parent.ownerDocument.defaultView || window;
     ownerWindow.requestAnimationFrame(() => {
-      if (import_obsidian19.Platform.isMobile) {
+      if (import_obsidian21.Platform.isMobile) {
         composer.focusTitleForMobileCapture();
       } else {
         composer.focus({ preventScroll: true });
@@ -11519,11 +11784,11 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     }
     try {
       await this.store.updateTaskDueDates(taskIds, due);
-      new import_obsidian19.Notice(`${taskIds.length} task${taskIds.length === 1 ? "" : "s"} rescheduled to ${label}.`);
+      new import_obsidian21.Notice(`${taskIds.length} task${taskIds.length === 1 ? "" : "s"} rescheduled to ${label}.`);
       this.renderPreservingMainScroll();
     } catch (error) {
       console.warn("[belki] Failed to bulk reschedule overdue tasks.", error);
-      new import_obsidian19.Notice("belki could not reschedule those tasks. Please try again.");
+      new import_obsidian21.Notice("belki could not reschedule those tasks. Please try again.");
     }
   }
   enableProjectDrop(target, project) {
@@ -11573,53 +11838,37 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
       }
       this.openTaskDetail(task);
     });
-    const dragHandle = row.createEl("button", {
-      cls: "belki-task-drag-handle",
-      attr: {
-        type: "button",
-        "aria-label": `Drag ${task.title}`
-      }
-    });
-    createBelkiIcon(dragHandle, "dragHandle");
-    if (task.completed) {
-      dragHandle.addClass("is-disabled");
-      dragHandle.disabled = true;
-    } else {
-      dragHandle.onclick = (event) => {
-        event.stopPropagation();
-        if (event.detail === 0) this.toggleTaskActionMenu(task, dragHandle);
-      };
-      dragHandle.title = "Drag to move or reorder";
-      row.onpointerdown = (event) => {
-        var _a;
-        if (!event.isPrimary || event.button !== 0 || event.ctrlKey || event.metaKey) return;
-        const origin = event.target;
-        if (!dragHandle.contains(origin)) {
-          if (event.pointerType !== "mouse" || origin.closest(
-            "a, button, input, textarea, select, [role=button], [contenteditable=true], .belki-task-label, .belki-task-date, .belki-task-deadline, .belki-task-project"
-          )) return;
-          event.preventDefault();
+    this.bindTaskInteractions(row, task, task.completed ? void 0 : () => this.beginDrag(null, row, task));
+    if (!import_obsidian21.Platform.isMobile) {
+      const dragHandle = row.createEl("button", {
+        cls: "belki-task-drag-handle",
+        attr: {
+          type: "button",
+          "aria-label": `Drag ${task.title}`
         }
-        (_a = this.cancelDrag) == null ? void 0 : _a.call(this);
-        this.cancelDrag = startTaskDrag(event, this.containerEl, row, task, async (target) => {
-          try {
-            if ("project" in target) {
-              await this.store.updateTask(task.id, { project: target.project });
-            } else if ("orderedIds" in target) {
-              if (this.settings.sortMode !== "smart" && target.orderedIds.length) {
-                this.settings.sortMode = "smart";
-                await this.saveSettings();
-                new import_obsidian19.Notice("Switched to Smart sorting to keep your order.");
-              }
-              await this.store.moveTask(task.id, target.due, target.orderedIds, target.beforeId);
-            } else {
-              await this.store.updateTask(task.id, { due: target.due });
-            }
-          } catch (e) {
-            new import_obsidian19.Notice("Couldn\u2019t move the task. Please try again.");
+      });
+      createBelkiIcon(dragHandle, "dragHandle");
+      if (task.completed) {
+        dragHandle.addClass("is-disabled");
+        dragHandle.disabled = true;
+      } else {
+        dragHandle.onclick = (event) => {
+          event.stopPropagation();
+          if (event.detail === 0) this.openTaskMenu(task, dragHandle);
+        };
+        dragHandle.title = "Drag to move or reorder";
+        row.onpointerdown = (event) => {
+          if (!event.isPrimary || event.button !== 0 || event.ctrlKey || event.metaKey) return;
+          const origin = event.target;
+          if (!dragHandle.contains(origin)) {
+            if (event.pointerType !== "mouse" || origin.closest(
+              "a, button, input, textarea, select, [role=button], [contenteditable=true], .belki-task-label, .belki-task-date, .belki-task-deadline, .belki-task-project"
+            )) return;
+            event.preventDefault();
           }
-        });
-      };
+          this.beginDrag(event, row, task);
+        };
+      }
     }
     const checkbox = row.createEl("button", {
       cls: `belki-task-checkbox ${getPriorityClass(task.priority)}`,
@@ -11669,7 +11918,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
         });
         button.onclick = (event) => {
           event.stopPropagation();
-          this.toggleTaskActionMenu(task, button, true);
+          this.toggleTaskDateMenu(task, button);
         };
       }
       if (task.repeat) {
@@ -11734,11 +11983,11 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
       projectChip.createSpan({ cls: "belki-project-dot" }).setCssStyles({ backgroundColor: projectColor.regular });
       projectChip.createSpan({ text: project });
     }
-    renderTaskActions({
+    if (!import_obsidian21.Platform.isMobile) renderTaskActions({
       row,
       task,
       onOpenMenu: (button) => {
-        this.toggleTaskActionMenu(task, button);
+        this.openTaskMenu(task, button);
       }
     });
   }
@@ -11778,6 +12027,9 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     for (const subTask of subTasks) {
       const row = preview.createDiv({ cls: "belki-task-subtask-preview-row" });
       row.dataset.taskId = subTask.id;
+      this.bindTaskInteractions(row, subTask, subTasks.length > 1 ? () => beginSubtaskDrag(row, (id, placement) => {
+        void this.store.reorderSubTask(subTask.id, id, placement).catch(() => new import_obsidian21.Notice("Couldn\u2019t reorder sub-tasks."));
+      }) : void 0);
       row.toggleClass("is-completed", subTask.completed);
       row.addEventListener("click", (event) => {
         if (event.target instanceof HTMLElement && event.target.closest("a")) {
@@ -11855,9 +12107,84 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
       textEl.textContent = `${done}/${total}`;
     }
   }
-  toggleTaskActionMenu(task, trigger, datesOnly = false) {
-    var _a, _b, _c, _d;
-    const wasOpen = this.taskActionsOpenId === task.id && ((_a = this.taskActionMenuEl) == null ? void 0 : _a.hasClass("is-date-menu")) === datesOnly;
+  beginDrag(event, row, task) {
+    var _a;
+    (_a = this.cancelDrag) == null ? void 0 : _a.call(this);
+    const drag = startTaskDrag(event, this.containerEl, row, task, async (target) => {
+      try {
+        if ("project" in target) {
+          await this.store.updateTask(task.id, { project: target.project });
+        } else if ("orderedIds" in target) {
+          if (this.settings.sortMode !== "smart" && target.orderedIds.length) {
+            this.settings.sortMode = "smart";
+            await this.saveSettings();
+            new import_obsidian21.Notice("Switched to Smart sorting to keep your order.");
+          }
+          await this.store.moveTask(task.id, target.due, target.orderedIds, target.beforeId);
+        } else {
+          await this.store.updateTask(task.id, { due: target.due });
+        }
+      } catch (e) {
+        new import_obsidian21.Notice("Couldn\u2019t move the task. Please try again.");
+      }
+    });
+    this.cancelDrag = drag.cancel;
+    return drag;
+  }
+  bindTaskInteractions(row, task, begin) {
+    row.tabIndex = 0;
+    row.setAttribute("aria-label", task.title);
+    row.setAttribute("aria-haspopup", "menu");
+    bindTaskTouch(row, () => this.openTaskMenu(task, row), begin);
+    row.addEventListener("contextmenu", (event) => {
+      if (event.defaultPrevented || event.target.closest("a")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.openTaskMenu(task, row, event);
+    });
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
+        this.openTaskMenu(task, row);
+      } else if (event.target !== row || event.repeat) return;
+      else if (event.key === "Enter") this.openTaskDetail(task);
+      else if (event.key === "Delete") this.openDeleteTaskConfirmation(task);
+      else if (event.key === " ") void this.store.toggleComplete(task.id);
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
+  }
+  openTaskMenu(task, trigger, event) {
+    var _a;
+    (_a = this.taskMenu) == null ? void 0 : _a.hide();
+    this.removeTaskActionMenu();
+    const menu = taskContextMenu(this.app, task, {
+      edit: () => this.openTaskDetail(task),
+      complete: () => {
+        void this.store.toggleComplete(task.id);
+      },
+      schedule: () => this.toggleTaskDateMenu(task, trigger),
+      duplicate: () => this.openDuplicateTaskFlow(task),
+      remove: () => this.openDeleteTaskConfirmation(task),
+      projects: () => this.getActiveProjects(),
+      labels: () => this.getAllLabels(),
+      update: (patch) => {
+        void this.store.updateTask(task.id, patch).catch(() => new import_obsidian21.Notice("Couldn\u2019t update the task."));
+      }
+    });
+    this.taskMenu = menu;
+    menu.onHide(() => {
+      if (this.taskMenu === menu) this.taskMenu = void 0;
+    });
+    if (event) menu.showAtMouseEvent(event);
+    else {
+      const rect = trigger.getBoundingClientRect();
+      menu.showAtPosition({ x: rect.left, y: rect.bottom }, trigger.ownerDocument);
+    }
+  }
+  toggleTaskDateMenu(task, trigger) {
+    var _a, _b, _c;
+    const wasOpen = this.taskActionsOpenId === task.id;
     this.removeTaskActionMenu();
     if (wasOpen) {
       return;
@@ -11870,21 +12197,10 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
       container: ownerDocument.body,
       task,
       trigger,
-      datesOnly,
-      onMoveDue: (due) => {
-        this.moveTaskDue(task, due);
-      },
-      onDuplicate: () => {
-        this.removeTaskActionMenu();
-        this.openDuplicateTaskFlow(task);
-      },
-      onDelete: () => {
-        this.removeTaskActionMenu();
-        this.openDeleteTaskConfirmation(task);
-      }
+      onMoveDue: (due) => this.moveTaskDue(task, due)
     });
     const menu = this.taskActionMenuEl;
-    if (datesOnly && !import_obsidian19.Platform.isMobile) (_b = menu.querySelector("input")) == null ? void 0 : _b.focus({ preventScroll: true });
+    if (!import_obsidian21.Platform.isMobile) (_a = menu.querySelector("input")) == null ? void 0 : _a.focus({ preventScroll: true });
     const onDocumentClick = (event) => {
       const target = event.target;
       if (!(target instanceof ownerWindow.Node)) return;
@@ -11898,8 +12214,8 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
       trigger.focus();
     };
     const reposition = () => positionTaskActionMenu(menu, trigger);
-    (_c = ownerWindow.visualViewport) == null ? void 0 : _c.addEventListener("resize", reposition);
-    (_d = ownerWindow.visualViewport) == null ? void 0 : _d.addEventListener("scroll", reposition);
+    (_b = ownerWindow.visualViewport) == null ? void 0 : _b.addEventListener("resize", reposition);
+    (_c = ownerWindow.visualViewport) == null ? void 0 : _c.addEventListener("scroll", reposition);
     ownerDocument.addEventListener("click", onDocumentClick, true);
     ownerDocument.addEventListener("keydown", onDocumentKeyDown, true);
     this.taskActionMenuCleanup = () => {
@@ -11928,16 +12244,16 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     try {
       const duplicated = await this.store.duplicateTask(task.id, { includeSubtasks });
       if (!duplicated) {
-        new import_obsidian19.Notice("Could not duplicate task");
+        new import_obsidian21.Notice("Could not duplicate task");
         return;
       }
-      new import_obsidian19.Notice(includeSubtasks ? "Task and sub-tasks duplicated" : "Task duplicated");
+      new import_obsidian21.Notice(includeSubtasks ? "Task and sub-tasks duplicated" : "Task duplicated");
     } catch (error) {
       console.error("[belki] Failed to duplicate task.", error, {
         taskId: task.id,
         includeSubtasks
       });
-      new import_obsidian19.Notice("Could not duplicate task");
+      new import_obsidian21.Notice("Could not duplicate task");
     }
   }
   openDeleteTaskConfirmation(task) {
@@ -11954,7 +12270,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
       return;
     }
     this.removeTaskActionMenu();
-    void this.store.updateTask(task.id, { due }).catch(() => new import_obsidian19.Notice("Couldn\u2019t change the due date."));
+    void this.store.updateTask(task.id, { due }).catch(() => new import_obsidian21.Notice("Couldn\u2019t change the due date."));
   }
   openTaskDetail(task) {
     new TaskDetailModal(this.app, {
@@ -12392,7 +12708,7 @@ var TaskBoardView = class extends import_obsidian19.ItemView {
     event.stopImmediatePropagation();
   }
 };
-var LabelPromptModal = class extends import_obsidian19.Modal {
+var LabelPromptModal = class extends import_obsidian21.Modal {
   constructor(app, onSubmit) {
     super(app);
     this.onSubmit = onSubmit;
@@ -12525,8 +12841,8 @@ function searchableText(task) {
 }
 
 // src/views/QuickAddModal.ts
-var import_obsidian20 = require("obsidian");
-var QuickAddModal = class extends import_obsidian20.Modal {
+var import_obsidian22 = require("obsidian");
+var QuickAddModal = class extends import_obsidian22.Modal {
   constructor(app, labels, projects, onSubmit) {
     super(app);
     this.labels = labels;
@@ -12624,10 +12940,10 @@ var QuickAddModal = class extends import_obsidian20.Modal {
 };
 
 // src/views/DailyNoteCompletedBlock.ts
-var import_obsidian21 = require("obsidian");
+var import_obsidian23 = require("obsidian");
 var DATE_OPTION_RE = /(?:^|\n)\s*date\s*:\s*(\d{4}-\d{2}-\d{2})\s*(?:\n|$)/i;
 var DATE_LINE_RE = /^\s*(\d{4}-\d{2}-\d{2})\s*$/m;
-var DailyNoteCompletedBlock = class extends import_obsidian21.MarkdownRenderChild {
+var DailyNoteCompletedBlock = class extends import_obsidian23.MarkdownRenderChild {
   constructor(options) {
     super(options.containerEl);
     this.source = options.source;
@@ -13329,7 +13645,7 @@ function backoffDelayForFailureCount(count) {
 }
 
 // src/calendar/IcalCalendarProvider.ts
-var import_obsidian22 = require("obsidian");
+var import_obsidian24 = require("obsidian");
 
 // node_modules/ical.js/dist/ical.js
 var ical_exports = {};
@@ -20992,7 +21308,7 @@ var IcalCalendarProvider = class {
     const headers = buildIcalRequestHeaders(feed);
     let response;
     try {
-      response = await (0, import_obsidian22.requestUrl)({
+      response = await (0, import_obsidian24.requestUrl)({
         url: feed.url,
         method: "GET",
         headers,
@@ -21101,7 +21417,7 @@ var InitializationGate = class {
 // src/main.ts
 var BELKI_COMPLETED_CODE_BLOCK = "```belki-completed\n```";
 var BELKI_COMPLETED_CODE_BLOCK_RE = /```belki-completed\b[\s\S]*?```/i;
-var BelkiPlugin = class extends import_obsidian23.Plugin {
+var BelkiPlugin = class extends import_obsidian25.Plugin {
   constructor() {
     super(...arguments);
     this.calendarRead = 0;
@@ -21190,7 +21506,7 @@ var BelkiPlugin = class extends import_obsidian23.Plugin {
           ...Object.keys(this.settings.labelColors)
         ]);
         await this.saveSettings();
-        new import_obsidian23.Notice("belki labels normalized.");
+        new import_obsidian25.Notice("belki labels normalized.");
       }
     });
     this.addCommand({
@@ -21199,10 +21515,10 @@ var BelkiPlugin = class extends import_obsidian23.Plugin {
       callback: async () => {
         const migratedCount = await this.store.migrateOldTaskFile();
         if (migratedCount === 0) {
-          new import_obsidian23.Notice("belki found no old tasks to migrate.");
+          new import_obsidian25.Notice("belki found no old tasks to migrate.");
           return;
         }
-        new import_obsidian23.Notice(`belki migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
+        new import_obsidian25.Notice(`belki migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
       }
     });
     this.addSettingTab(new BelkiSettingTab(this.app, this));
@@ -21330,7 +21646,7 @@ var BelkiPlugin = class extends import_obsidian23.Plugin {
       }
       await this.store.reloadFromDisk();
     } catch (error) {
-      new import_obsidian23.Notice("belki could not reload task data.");
+      new import_obsidian25.Notice("belki could not reload task data.");
       console.error(error);
     }
   }
@@ -21436,17 +21752,17 @@ var BelkiPlugin = class extends import_obsidian23.Plugin {
   }
   async openActiveDailyNoteCompletedTasks() {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new import_obsidian23.Notice("belki Daily Notes integration is disabled in settings.");
+      new import_obsidian25.Notice("belki Daily Notes integration is disabled in settings.");
       return;
     }
     const file = this.app.workspace.getActiveFile();
     if (!file) {
-      new import_obsidian23.Notice("Open a daily note first.");
+      new import_obsidian25.Notice("Open a daily note first.");
       return;
     }
     const date = this.dateFromDailyNoteFile(file);
     if (!date) {
-      new import_obsidian23.Notice("belki could not detect a date from the active note.");
+      new import_obsidian25.Notice("belki could not detect a date from the active note.");
       return;
     }
     await this.activateDailyNoteView(date, file.path);
@@ -21455,7 +21771,7 @@ var BelkiPlugin = class extends import_obsidian23.Plugin {
     const activeLeaf = this.app.workspace.getMostRecentLeaf();
     const target = resolveQuickAddCommandTarget({
       activeView: activeLeaf == null ? void 0 : activeLeaf.view,
-      isMobile: import_obsidian23.Platform.isMobile,
+      isMobile: import_obsidian25.Platform.isMobile,
       isTaskBoardView: (view) => view instanceof TaskBoardView
     });
     if (target === "contextual-composer" && (activeLeaf == null ? void 0 : activeLeaf.view) instanceof TaskBoardView) {
@@ -21468,28 +21784,28 @@ var BelkiPlugin = class extends import_obsidian23.Plugin {
     const projects = this.getProjectNames().filter((name) => !this.settings.archivedProjects.includes(name));
     new QuickAddModal(this.app, this.getLabelNames(), projects, async (input) => {
       await this.store.createTask(input);
-      new import_obsidian23.Notice("Task added to " + (input.project || "Inbox"));
+      new import_obsidian25.Notice("Task added to " + (input.project || "Inbox"));
     }).open();
   }
   async insertActiveDailyNoteCompletedBlock() {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new import_obsidian23.Notice("belki Daily Notes integration is disabled in settings.");
+      new import_obsidian25.Notice("belki Daily Notes integration is disabled in settings.");
       return;
     }
     const file = this.app.workspace.getActiveFile();
     if (!file) {
-      new import_obsidian23.Notice("Open a daily note first.");
+      new import_obsidian25.Notice("Open a daily note first.");
       return;
     }
     if (!this.dateFromDailyNoteFile(file)) {
-      new import_obsidian23.Notice("belki could not detect a date from the active note.");
+      new import_obsidian25.Notice("belki could not detect a date from the active note.");
       return;
     }
     const result = await this.ensureDailyNoteCompletedBlock(file);
     if (result === "inserted") {
-      new import_obsidian23.Notice("belki completed tasks block added.");
+      new import_obsidian25.Notice("belki completed tasks block added.");
     } else if (result === "exists") {
-      new import_obsidian23.Notice("This note already has a belki completed tasks block.");
+      new import_obsidian25.Notice("This note already has a belki completed tasks block.");
     }
   }
   async handleDailyNoteFileOpen(file) {
@@ -21567,7 +21883,7 @@ var BelkiPlugin = class extends import_obsidian23.Plugin {
       const contents = file ? await this.app.vault.read(file) : null;
       if (version === this.calendarRead) this.calendarService.updateSnapshot(contents);
     } catch (e) {
-      if (version === this.calendarRead) new import_obsidian23.Notice("Couldn\u2019t load the synced calendar. Keeping the last available events.");
+      if (version === this.calendarRead) new import_obsidian25.Notice("Couldn\u2019t load the synced calendar. Keeping the last available events.");
     }
   }
   refreshIfTaskFile(file) {
@@ -21587,7 +21903,7 @@ var BelkiPlugin = class extends import_obsidian23.Plugin {
         void this.calendarService.refreshStartup();
       } catch (error) {
         this.storeInitializationError = "belki could not initialize task storage.";
-        new import_obsidian23.Notice("belki could not initialize task storage. Open the developer console for details.");
+        new import_obsidian25.Notice("belki could not initialize task storage. Open the developer console for details.");
         console.error("[belki] Failed to initialize task storage.", error, {
           dataFolderPath: this.settings.dataFolderPath,
           tasksFilePath: this.settings.tasksFilePath

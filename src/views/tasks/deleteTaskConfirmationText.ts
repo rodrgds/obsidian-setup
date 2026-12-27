@@ -4,10 +4,18 @@ export function getDirectSubTaskCount(task: BelkiTask, tasks: BelkiTask[]): numb
   return tasks.filter((candidate) => candidate.parentId === task.id).length;
 }
 
-export function taskDeleteConfirmationDescription(subTaskCount: number): string {
-  if (subTaskCount > 0) {
-    return `This task has ${subTaskCount} sub-task${subTaskCount === 1 ? "" : "s"}. Delete only this task, or delete it together with ${subTaskCount === 1 ? "its sub-task" : "its sub-tasks"}?`;
+export function taskDeleteConfirmationDescription(subTaskCount: number, task?: BelkiTask): string {
+  const warnings: string[] = [];
+  if (task?.repeat && !task.completed) {
+    warnings.push("Deleting this series removes all future occurrences and its completion history.");
+  } else if (task?.completedOccurrences?.length) {
+    warnings.push("This also removes the task’s completion history.");
   }
-
-  return "This task will be permanently deleted from Belki. This action cannot be undone within the plugin.";
+  if (subTaskCount === 1) {
+    warnings.push("Deleting only this task keeps 1 sub-task as a separate task.");
+  } else if (subTaskCount > 1) {
+    warnings.push(`Deleting only this task keeps ${subTaskCount} sub-tasks as separate tasks.`);
+  }
+  warnings.push("You can’t undo this in Belki.");
+  return warnings.join(" ");
 }

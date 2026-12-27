@@ -974,18 +974,8 @@
 
 .belki-root.is-mobile .belki-task-row {
   gap: 10px;
-  grid-template-columns: 24px minmax(0, 1fr) 28px;
+  grid-template-columns: 24px minmax(0, 1fr);
   padding: 13px 0;
-}
-
-.belki-root.is-mobile .belki-task-actions {
-  align-self: center;
-  grid-column: 3;
-  grid-row: 1;
-}
-
-.belki-root.is-mobile .belki-task-drag-handle {
-  display: none;
 }
 
 .belki-root.is-mobile .belki-task-checkbox {

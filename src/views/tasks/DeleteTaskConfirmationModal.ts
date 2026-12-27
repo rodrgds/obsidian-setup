@@ -1,5 +1,5 @@
 import type { App } from "obsidian";
-import { Modal } from "obsidian";
+import { Modal, Notice } from "obsidian";
 import type { BelkiTask } from "../../types";
 import {
   getDirectSubTaskCount,
@@ -25,60 +25,57 @@ export class DeleteTaskConfirmationModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("belki-task-delete-modal");
-    contentEl.createEl("h2", { text: "Delete task?" });
-
-    const subTaskCount = getDirectSubTaskCount(this.options.task, this.options.tasks);
+    const { task, tasks, onDeleteTaskOnly, onDeleteWithSubtasks } = this.options;
+    const subTaskCount = getDirectSubTaskCount(task, tasks);
+    contentEl.createEl("h2", { text: task.repeat && !task.completed ? "Delete recurring task?" : "Delete task?" });
+    contentEl.createEl("p", { cls: "belki-delete-title", text: task.title });
     contentEl.createEl("p", {
       cls: "belki-modal-desc",
-      text: taskDeleteConfirmationDescription(subTaskCount)
+      text: taskDeleteConfirmationDescription(subTaskCount, task)
     });
-
+    const error = contentEl.createDiv({ cls: "belki-modal-error", attr: { role: "alert" } });
     const actions = contentEl.createDiv({ cls: "belki-label-prompt-actions" });
     const cancelButton = actions.createEl("button", {
       cls: "belki-button",
       text: "Cancel",
       attr: { type: "button" }
     });
-    cancelButton.addEventListener("click", () => this.close());
+    cancelButton.onclick = () => this.close();
 
-    if (subTaskCount > 0 && this.options.onDeleteWithSubtasks) {
-      const deleteTaskOnlyButton = actions.createEl("button", {
-        cls: "belki-button belki-button-destructive",
-        text: "Delete task only",
+    const addDeleteButton = (text: string, remove: () => Promise<void>) => {
+      const button = actions.createEl("button", {
+        cls: "belki-button mod-warning",
+        text,
         attr: { type: "button" }
       });
-      deleteTaskOnlyButton.addEventListener("click", () => {
-        this.disableButtons(actions);
-        void this.options.onDeleteTaskOnly().then(() => this.close());
-      });
+      button.onclick = async () => {
+        if (button.disabled) return;
+        error.empty();
+        const buttons = actions.querySelectorAll("button");
+        buttons.forEach(action => { action.disabled = true; });
+        try {
+          await remove();
+        } catch {
+          const message = "Couldn’t delete this task. Check your vault and try again.";
+          if (!contentEl.isConnected) {
+            new Notice(message);
+            return;
+          }
+          error.setText(message);
+          buttons.forEach(action => { action.disabled = false; });
+          cancelButton.focus();
+          return;
+        }
+        this.close();
+      };
+    };
 
-      const deleteWithSubtasksButton = actions.createEl("button", {
-        cls: "belki-button belki-button-destructive",
-        text: "Delete task and sub-tasks",
-        attr: { type: "button" }
-      });
-      deleteWithSubtasksButton.addEventListener("click", () => {
-        this.disableButtons(actions);
-        void this.options.onDeleteWithSubtasks?.().then(() => this.close());
-      });
+    if (subTaskCount > 0 && onDeleteWithSubtasks) {
+      addDeleteButton("Delete task only", onDeleteTaskOnly);
+      addDeleteButton("Delete task and sub-tasks", onDeleteWithSubtasks);
     } else {
-      const deleteButton = actions.createEl("button", {
-        cls: "belki-button belki-button-destructive",
-        text: "Delete task",
-        attr: { type: "button" }
-      });
-      deleteButton.addEventListener("click", () => {
-        this.disableButtons(actions);
-        void this.options.onDeleteTaskOnly().then(() => this.close());
-      });
+      addDeleteButton("Delete task", onDeleteTaskOnly);
     }
-
     cancelButton.focus();
-  }
-
-  private disableButtons(actions: HTMLElement): void {
-    for (const button of Array.from(actions.querySelectorAll("button"))) {
-      button.disabled = true;
-    }
   }
 }

@@ -1,0 +1,25 @@
+
+.belki-task-delete-modal .belki-delete-title {
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+  max-height: 25vh;
+  overflow: auto;
+}
+
+.belki-task-delete-modal .belki-label-prompt-actions {
+  flex-wrap: wrap;
+}
+
+.belki-task-delete-modal .belki-label-prompt-actions button {
+  margin: 0;
+  white-space: normal;
+  height: auto;
+  padding-block: 8px;
+}
+
+@media (max-width: 560px), (pointer: coarse) {
+  .belki-task-delete-modal .belki-label-prompt-actions button {
+    flex: 1 0 100%;
+    min-height: 44px;
+  }
+}

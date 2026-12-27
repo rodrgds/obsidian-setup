@@ -9,37 +9,32 @@ import type { BelkiTask } from "../src/types";
 
 test("task delete confirmation copy handles tasks without sub-tasks", () => {
   assert.equal(getDirectSubTaskCount(task("parent"), [task("parent")]), 0);
-  assert.equal(
-    taskDeleteConfirmationDescription(0),
-    "This task will be permanently deleted from Belki. This action cannot be undone within the plugin."
-  );
+  assert.match(taskDeleteConfirmationDescription(0), /undo/i);
 });
 
-test("task delete confirmation copy handles one direct sub-task", () => {
+test("task-only deletion warns that the direct children become independent tasks", () => {
   const parent = task("parent");
-  const tasks = [parent, task("child", { parentId: "parent" })];
-
-  assert.equal(getDirectSubTaskCount(parent, tasks), 1);
-  assert.equal(
-    taskDeleteConfirmationDescription(1),
-    "This task has 1 sub-task. Delete only this task, or delete it together with its sub-task?"
-  );
+  const tasks = [parent, task("child-a", { parentId: "parent" }), task("grandchild", { parentId: "child-a" })];
+  const single = taskDeleteConfirmationDescription(getDirectSubTaskCount(parent, tasks));
+  assert.match(single, /1 sub-task .*separate task/);
+  tasks.push(task("child-b", { parentId: "parent" }));
+  const multiple = taskDeleteConfirmationDescription(getDirectSubTaskCount(parent, tasks));
+  assert.match(multiple, /2 sub-tasks .*separate tasks/);
 });
 
-test("task delete confirmation copy handles multiple direct sub-tasks", () => {
-  const parent = task("parent");
-  const tasks = [
-    parent,
-    task("child-a", { parentId: "parent" }),
-    task("child-b", { parentId: "parent" }),
-    task("grandchild", { parentId: "child-a" })
-  ];
-
-  assert.equal(getDirectSubTaskCount(parent, tasks), 2);
-  assert.equal(
-    taskDeleteConfirmationDescription(2),
-    "This task has 2 sub-tasks. Delete only this task, or delete it together with its sub-tasks?"
-  );
+test("only active series warn about future occurrences, while ended series still lose history", () => {
+  const active = task("series", {
+    repeat: { frequency: "daily", interval: 1, mode: "scheduledDate", ends: "never" },
+    completedOccurrences: ["2026-12-26"]
+  });
+  const series = taskDeleteConfirmationDescription(1, active);
+  assert.match(series, /future/i);
+  assert.match(series, /completion history/i);
+  assert.match(series, /1 sub-task/);
+  const ended = taskDeleteConfirmationDescription(0, { ...active, repeat: undefined, completed: true });
+  assert.doesNotMatch(ended, /future/i);
+  assert.match(ended, /completion history/i);
+  assert.doesNotMatch(taskDeleteConfirmationDescription(0, task("normal")), /future|completion history/i);
 });
 
 test("deleting task only promotes direct sub-tasks to top-level tasks", () => {

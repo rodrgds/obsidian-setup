@@ -15,10 +15,7 @@ interface RenderTaskActionMenuOptions {
   container: HTMLElement;
   task: BelkiTask;
   trigger: HTMLElement;
-  datesOnly?: boolean;
   onMoveDue: (due: string | undefined) => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
 }
 
 export function renderTaskActions(options: RenderTaskActionsOptions): void {
@@ -40,7 +37,7 @@ export function renderTaskActions(options: RenderTaskActionsOptions): void {
 
 export function renderTaskActionMenu(options: RenderTaskActionMenuOptions): HTMLElement {
   const menu = options.container.createDiv({ cls: "belki-task-action-menu" });
-  menu.toggleClass("is-date-menu", Boolean(options.datesOnly));
+  menu.addClass("is-date-menu");
   menu.addEventListener("click", (event) => event.stopPropagation());
 
   if (!options.task.completed && options.task.due !== todayIso()) {
@@ -80,11 +77,6 @@ export function renderTaskActionMenu(options: RenderTaskActionMenuOptions): HTML
     createTaskActionMenuButton(menu, "Clear date", () => {
       options.onMoveDue(undefined);
     });
-  }
-
-  if (!options.datesOnly) {
-    createTaskActionMenuButton(menu, "Duplicate task", options.onDuplicate);
-    createTaskActionMenuButton(menu, "Delete task", options.onDelete);
   }
 
   positionTaskActionMenu(menu, options.trigger);

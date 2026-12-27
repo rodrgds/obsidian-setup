@@ -1,3 +1,4 @@
+import type { TouchDrag } from "./taskTouch";
 import { addDaysIso } from "../../dateUtils";
 import type { BelkiTask } from "../../types";
 
@@ -7,13 +8,13 @@ type Target =
   | { due: string; orderedIds: string[]; beforeId: string | null };
 
 export function startTaskDrag(
-  start: PointerEvent,
+  start: PointerEvent | null,
   root: HTMLElement,
   row: HTMLElement,
   task: BelkiTask,
   drop: (target: Target) => Promise<void>
-): () => void {
-  const handle = (start.target as Element).closest<HTMLElement>(".belki-task-drag-handle") ?? row;
+): TouchDrag {
+  const handle = start && ((start.target as Element).closest<HTMLElement>(".belki-task-drag-handle") ?? row);
   const doc = row.ownerDocument;
   const win = doc.defaultView!;
   const main = root.querySelector<HTMLElement>(".belki-main")!;
@@ -24,8 +25,8 @@ export function startTaskDrag(
   let highlight: HTMLElement | null = null;
   let insertion: HTMLElement | null = null;
   let frame = 0;
-  let x = start.clientX;
-  let y = start.clientY;
+  let x = start?.clientX ?? 0;
+  let y = start?.clientY ?? 0;
 
   function begin() {
     // Pointer capture sends a click back to the source even after a drop or Escape.
@@ -119,7 +120,7 @@ export function startTaskDrag(
     if (controller.signal.aborted) return;
     controller.abort();
     win.cancelAnimationFrame(frame);
-    if (handle.hasPointerCapture(start.pointerId)) handle.releasePointerCapture(start.pointerId);
+    if (start && handle?.hasPointerCapture(start.pointerId)) handle.releasePointerCapture(start.pointerId);
     root.removeClass("belki-drag-active");
     row.removeClass("is-dragging");
     clearTarget();
@@ -127,28 +128,40 @@ export function startTaskDrag(
     days?.remove();
   }
 
-  handle.setPointerCapture(start.pointerId);
-  handle.addEventListener("pointermove", e => {
-    if (e.pointerId !== start.pointerId) return;
-    x = e.clientX;
-    y = e.clientY;
-    if (!preview) {
-      if (Math.hypot(x - start.clientX, y - start.clientY) < 5) return;
-      begin();
+  const drag: TouchDrag = {
+    cancel,
+    move(px, py) {
+      if (controller.signal.aborted) return;
+      x = px;
+      y = py;
+      if (!preview) {
+        if (start && Math.hypot(x - start.clientX, y - start.clientY) < 5) return;
+        begin();
+      }
+      win.cancelAnimationFrame(frame);
+      frame = win.requestAnimationFrame(update);
+    },
+    end(px, py) {
+      if (controller.signal.aborted) return;
+      x = px;
+      y = py;
+      const target = preview && targetAtPointer();
+      cancel();
+      if (target) void drop(target);
     }
-    win.cancelAnimationFrame(frame);
-    frame = win.requestAnimationFrame(update);
-  }, options);
-  handle.addEventListener("pointerup", e => {
-    if (e.pointerId !== start.pointerId) return;
-    x = e.clientX;
-    y = e.clientY;
-    const target = preview && targetAtPointer();
-    cancel();
-    if (target) void drop(target);
-  }, options);
-  handle.addEventListener("pointercancel", cancel, options);
-  handle.addEventListener("lostpointercapture", cancel, options);
+  };
+
+  if (start && handle) {
+    handle.setPointerCapture(start.pointerId);
+    handle.addEventListener("pointermove", e => {
+      if (e.pointerId === start.pointerId) drag.move(e.clientX, e.clientY);
+    }, options);
+    handle.addEventListener("pointerup", e => {
+      if (e.pointerId === start.pointerId) drag.end(e.clientX, e.clientY);
+    }, options);
+    handle.addEventListener("pointercancel", cancel, options);
+    handle.addEventListener("lostpointercapture", cancel, options);
+  }
   win.addEventListener("blur", cancel, options);
   win.addEventListener("resize", cancel, options);
   doc.addEventListener("keydown", e => {
@@ -157,5 +170,5 @@ export function startTaskDrag(
     e.stopPropagation();
     cancel();
   }, { ...options, capture: true });
-  return cancel;
+  return drag;
 }
