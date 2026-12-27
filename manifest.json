@@ -1,7 +1,7 @@
 {
   "id": "belki-today",
   "name": "Belki Today",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "minAppVersion": "1.6.6",
   "description": "One Upcoming list with draggable tasks, natural-language dates, quarterly goals and Radar.",
   "author": "Yasin Aribuga",

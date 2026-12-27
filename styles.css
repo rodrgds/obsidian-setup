@@ -7251,6 +7251,109 @@ button.belki-search-result.is-selected {
   min-height: 32px;
   overflow-wrap: anywhere;
 }
+.belki-issues {
+  margin-top: 20px;
+  min-width: 0;
+}
+
+.belki-issue-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.belki-issue-header h3 {
+  margin: 0;
+  font-size: var(--font-ui-medium);
+}
+
+.belki-issue-header .belki-new-issue {
+  margin-left: auto;
+  font-size: var(--font-ui-small);
+}
+
+.belki-issue-status, .belki-issue-row small, .belki-issue-draft small {
+  display: block;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+}
+
+.belki-issues input[type=search] {
+  margin: 8px 0 4px;
+  width: 100%;
+}
+
+.belki-issues button.belki-issue-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 16px;
+  gap: 10px;
+  align-items: start;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  width: 100%;
+  min-height: 48px;
+  height: auto;
+  line-height: 1.4;
+  padding: 10px 4px;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.belki-issues button.belki-issue-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.belki-issue-row svg {
+  color: var(--text-muted);
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.belki-issue-row > span:first-child svg {
+  color: var(--text-success);
+}
+
+.belki-issue-draft {
+  display: grid;
+  gap: 12px;
+}
+
+.belki-issue-draft input,
+.belki-issue-draft textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.is-mobile .belki-issue-header button {
+  min-height: 40px;
+  min-width: 40px;
+}
+
+.belki-root button.belki-project-heading {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  display: inline-flex;
+  gap: 6px;
+  min-height: 44px;
+  align-items: center;
+  font: inherit;
+  color: inherit;
+}
+
+.belki-project-heading svg {
+  color: var(--text-muted);
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
+}
 .belki-root .belki-task-meta {
   margin-top: 4px;
   column-gap: 8px;

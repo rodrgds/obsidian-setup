@@ -26,6 +26,7 @@ export interface BelkiSettings {
   labelColors: Record<string, string>;
   labelRegistry: string[];
   projectRegistry: string[];
+  github?: { project: string; repo: string };
   sortMode: BelkiSortMode;
   groupBy: "none" | "label" | "priority";
   defaultOverdueRange: OverdueRange;

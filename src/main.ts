@@ -1,3 +1,4 @@
+import { isValidRepository } from "./githubIssues";
 import { QuarterGoals } from "./views/QuarterGoals";
 import { Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import type { MarkdownPostProcessorContext } from "obsidian";
@@ -19,7 +20,7 @@ import {
 import { dedupeLabels, normalizeLabelName } from "./labels";
 import { TaskStore } from "./taskStore";
 import { TaskBoardView, VIEW_TYPE_BELKI } from "./views/TaskBoardView";
-import { cleanProjectName, uniqueRealProjects } from "./projects";
+import { cleanProjectName, normalizeTaskProject, uniqueRealProjects } from "./projects";
 import { QuickAddModal } from "./views/QuickAddModal";
 import { DailyNoteCompletedBlock } from "./views/DailyNoteCompletedBlock";
 import { CalendarService } from "./calendar/CalendarService";
@@ -237,9 +238,13 @@ export default class BelkiPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const data = toPluginData(await this.loadData());
     const saved = data.settings;
+    const project = typeof saved.github?.project === "string" ? normalizeTaskProject(saved.github.project) : undefined;
+    const github = project && saved.github && isValidRepository(saved.github.repo)
+      ? { project, repo: saved.github.repo } : undefined;
     this.settings = {
       ...DEFAULT_SETTINGS,
       ...saved,
+      github,
       dataFolderPath: normalizeDataFolderPath(saved?.dataFolderPath),
       defaultProject: normalizeDefaultProject(saved?.defaultProject),
       icons: {
@@ -261,6 +266,7 @@ export default class BelkiPlugin extends Plugin {
       ]),
       projectRegistry: normalizeProjectRegistry([
         ...(saved?.projectRegistry || []),
+        ...(github ? [github.project] : []),
         ...Object.keys(saved?.projectColors || {})
       ]),
       sortMode: normalizeSortMode(saved?.sortMode),

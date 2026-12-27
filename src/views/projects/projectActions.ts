@@ -1,3 +1,4 @@
+import { Platform, setIcon } from "obsidian";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
 
 interface ProjectActionsMenuOptions {
@@ -12,12 +13,26 @@ interface ProjectActionsMenuOptions {
 }
 
 export function renderProjectActionsMenu(options: ProjectActionsMenuOptions): (() => void) | null {
-  const wrapper = options.header.createDiv({ cls: "belki-project-actions-wrap" });
+  const heading = options.header.querySelector("h2")!;
+  const wrapper = Platform.isMobile ? heading : options.header.createDiv({ cls: "belki-project-actions-wrap" });
   const button = wrapper.createEl("button", {
-    cls: "belki-project-actions-button",
-    attr: { type: "button", "aria-label": "Project actions" }
+    cls: Platform.isMobile ? "belki-project-heading" : "belki-project-actions-button",
+    attr: { type: "button", "aria-label": "Project actions", "aria-expanded": String(options.isOpen) }
   });
-  createBelkiIcon(button, "more");
+  if (Platform.isMobile) {
+    // Keep the project name visible and make it the touch target.
+    const name = heading.firstChild!;
+    button.appendChild(name);
+    button.setAttribute("aria-label", name.textContent + " · Project actions");
+    setIcon(button.createSpan(), "chevron-down");
+  } else {
+    createBelkiIcon(button, "more");
+  }
+  options.header.oncontextmenu = event => {
+    event.preventDefault();
+    event.stopPropagation();
+    options.onToggle();
+  };
 
   button.addEventListener("click", (event) => {
     event.preventDefault();

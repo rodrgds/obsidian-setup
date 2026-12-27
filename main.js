@@ -33,6 +33,87 @@ __export(main_exports, {
 });
 module.exports = __toCommonJS(main_exports);
 
+// src/githubIssues.ts
+function isValidRepository(repo) {
+  return typeof repo === "string" && /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?\/(?!\.{1,2}$)[a-zA-Z0-9_.-]{1,100}$/.test(repo);
+}
+function checkRepository(repo) {
+  if (!isValidRepository(repo)) throw new Error("Enter a GitHub repository as owner/name.");
+}
+function issueUrl(repo, number) {
+  checkRepository(repo);
+  if (!Number.isSafeInteger(number) || number < 1) throw new Error("Invalid GitHub issue number.");
+  return `https://github.com/${repo}/issues/${number}`;
+}
+function newIssueUrl(repo, title, body) {
+  checkRepository(repo);
+  const url = new URL(`https://github.com/${repo}/issues/new`);
+  if (title) url.searchParams.set("title", title);
+  if (body) url.searchParams.set("body", body);
+  return url.href;
+}
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function parseIssue(raw) {
+  if (!isRecord(raw)) return null;
+  const { number, title, author, labels, updatedAt, comments } = raw;
+  if (typeof number !== "number" || !Number.isSafeInteger(number) || number < 1 || typeof title !== "string" || !title.trim() || typeof author !== "string" || !author.trim() || !Array.isArray(labels) || !labels.every((label) => typeof label === "string") || typeof updatedAt !== "string" || !Number.isFinite(Date.parse(updatedAt)) || typeof comments !== "number" || !Number.isSafeInteger(comments) || comments < 0) return null;
+  return { number, title, author, labels, updatedAt, comments };
+}
+function parseCachedIssues(raw) {
+  if (!isRecord(raw) || !Array.isArray(raw.issues)) return null;
+  const { fetchedAt } = raw;
+  if (typeof fetchedAt !== "number" || !Number.isSafeInteger(fetchedAt) || fetchedAt <= 0) return null;
+  const issues = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const row of raw.issues) {
+    const issue = parseIssue(row);
+    if (!issue || seen.has(issue.number)) return null;
+    seen.add(issue.number);
+    issues.push(issue);
+  }
+  return { issues, fetchedAt };
+}
+function checkStatus(status) {
+  if (status === 403 || status === 429) {
+    throw new Error("GitHub limited access. Try again later.");
+  }
+  if (status === 404) throw new Error("GitHub couldn't find this public repository.");
+  if (status !== 200) throw new Error(`GitHub returned an error (${status}). Try again later.`);
+}
+async function fetchOpenIssues(repo, request) {
+  checkRepository(repo);
+  const issues = [];
+  const seen = /* @__PURE__ */ new Set();
+  const endpoint = `https://api.github.com/repos/${repo}/issues?state=open&per_page=100`;
+  const invalid = new Error("GitHub returned invalid issue data. Try again later.");
+  for (let page = 1; ; page++) {
+    const { status, json } = await request(`${endpoint}&page=${page}`);
+    checkStatus(status);
+    if (!Array.isArray(json) || json.length > 100) throw invalid;
+    const before = seen.size;
+    for (const row of json) {
+      if (!isRecord(row) || typeof row.number !== "number" || !Number.isSafeInteger(row.number) || row.number < 1) throw invalid;
+      if (seen.has(row.number)) continue;
+      seen.add(row.number);
+      if ("pull_request" in row) continue;
+      const issue = parseIssue({
+        number: row.number,
+        title: row.title,
+        author: row.user === null ? "ghost" : isRecord(row.user) ? row.user.login : void 0,
+        labels: Array.isArray(row.labels) ? row.labels.map((label) => isRecord(label) ? label.name : label) : void 0,
+        updatedAt: row.updated_at,
+        comments: row.comments
+      });
+      if (!issue) throw invalid;
+      issues.push(issue);
+    }
+    if (json.length < 100) return issues;
+    if (before === seen.size) throw new Error("GitHub repeated an issues page. Try again later.");
+  }
+}
+
 // src/views/QuarterGoals.ts
 var import_obsidian = require("obsidian");
 
@@ -286,7 +367,7 @@ var QuarterGoals = class extends import_obsidian.Modal {
 };
 
 // src/main.ts
-var import_obsidian25 = require("obsidian");
+var import_obsidian27 = require("obsidian");
 
 // src/dailyNotes.ts
 var import_obsidian2 = require("obsidian");
@@ -480,6 +561,28 @@ function stripMarkdownExtension(value) {
 }
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// src/projects.ts
+var INBOX_VIEW_NAME = "Inbox";
+function cleanProjectName(value) {
+  return (value || "").trim().replace(/^>+\s*/, "");
+}
+function isReservedInboxProject(value) {
+  return cleanProjectName(value).toLowerCase() === "inbox";
+}
+function normalizeTaskProject(value) {
+  const project = cleanProjectName(value);
+  if (!project || isReservedInboxProject(project)) {
+    return void 0;
+  }
+  return project;
+}
+function projectDisplayName(value) {
+  return normalizeTaskProject(value) || INBOX_VIEW_NAME;
+}
+function uniqueRealProjects(projects) {
+  return [...new Set(projects.map(normalizeTaskProject).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 }
 
 // src/views/Radar.ts
@@ -849,28 +952,6 @@ function hexToRgb(hex) {
 
 // src/settings.ts
 var import_obsidian4 = require("obsidian");
-
-// src/projects.ts
-var INBOX_VIEW_NAME = "Inbox";
-function cleanProjectName(value) {
-  return (value || "").trim().replace(/^>+\s*/, "");
-}
-function isReservedInboxProject(value) {
-  return cleanProjectName(value).toLowerCase() === "inbox";
-}
-function normalizeTaskProject(value) {
-  const project = cleanProjectName(value);
-  if (!project || isReservedInboxProject(project)) {
-    return void 0;
-  }
-  return project;
-}
-function projectDisplayName(value) {
-  return normalizeTaskProject(value) || INBOX_VIEW_NAME;
-}
-function uniqueRealProjects(projects) {
-  return [...new Set(projects.map(normalizeTaskProject).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-}
 
 // src/calendar/calendarUtils.ts
 var DEFAULT_CALENDAR_COLOR = "var(--belki-accent)";
@@ -1611,6 +1692,7 @@ var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
         await this.plugin.saveSettings();
       });
     });
+    this.renderGitHubSettings();
     this.renderCalendarSettings();
     new import_obsidian6.Setting(containerEl).setName("Fonts").setHeading();
     this.addFontSetting(
@@ -1669,6 +1751,38 @@ var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
         this.renderSettings();
       });
     });
+  }
+  renderGitHubSettings() {
+    var _a, _b, _c, _d;
+    const { settings } = this.plugin;
+    new import_obsidian6.Setting(this.containerEl).setName("GitHub issues").setHeading();
+    let project = (_b = (_a = settings.github) == null ? void 0 : _a.project) != null ? _b : "";
+    let repo = (_d = (_c = settings.github) == null ? void 0 : _c.repo) != null ? _d : "";
+    new import_obsidian6.Setting(this.containerEl).setName("Project").setDesc("New and existing tasks stay private in your vault.").addText((field) => field.setPlaceholder("Project name").setValue(project).onChange((value) => {
+      project = value;
+    }));
+    const connection = new import_obsidian6.Setting(this.containerEl).setName("Public repository").setDesc("Show open issues from everyone. Review and publish new issues on GitHub.").addText((field) => field.setPlaceholder("owner/repository").setValue(repo).onChange((value) => {
+      repo = value;
+    }));
+    const save = async () => {
+      await this.plugin.saveSettings();
+      this.plugin.refreshBelkiViews();
+      this.display();
+    };
+    connection.addButton((button) => button.setButtonText(settings.github ? "Update" : "Connect").onClick(async () => {
+      const name = normalizeTaskProject(project);
+      if (!name || !isValidRepository(repo.trim())) {
+        new import_obsidian6.Notice("Enter a project name and a GitHub repository as owner/name.");
+        return;
+      }
+      settings.github = { project: name, repo: repo.trim() };
+      if (!settings.projectRegistry.includes(name)) settings.projectRegistry.push(name);
+      await save();
+    }));
+    if (settings.github) connection.addButton((button) => button.setButtonText("Disconnect").onClick(async () => {
+      delete settings.github;
+      await save();
+    }));
   }
   renderCalendarSettings() {
     new import_obsidian6.Setting(this.containerEl).setName("Calendar").setHeading();
@@ -4335,6 +4449,208 @@ function cloneTask(task) {
   };
 }
 
+// src/views/GitHubProject.ts
+var import_obsidian11 = require("obsidian");
+
+// src/calendar/externalLinks.ts
+async function openExternalUrl(url) {
+  var _a;
+  const electronRequire = window.require;
+  const electron = electronRequire == null ? void 0 : electronRequire("electron");
+  if ((_a = electron == null ? void 0 : electron.shell) == null ? void 0 : _a.openExternal) {
+    await electron.shell.openExternal(url);
+    return;
+  }
+  window.open(url, "_blank", "noopener");
+}
+
+// src/views/GitHubProject.ts
+var REFRESH_MS2 = 5 * 6e4;
+function openGitHub(url) {
+  void openExternalUrl(url).catch(() => new import_obsidian11.Notice("Couldn\u2019t open GitHub."));
+}
+var IssueDraft = class extends import_obsidian11.Modal {
+  constructor(app, repo, onReview) {
+    super(app);
+    this.repo = repo;
+    this.onReview = onReview;
+  }
+  onOpen() {
+    this.setTitle("New GitHub issue");
+    const form = this.contentEl.createEl("form", { cls: "belki-issue-draft" });
+    form.createDiv({ text: "Public on " + this.repo + " once you submit on GitHub." });
+    const title = form.createEl("input", { attr: {
+      type: "text",
+      required: "",
+      maxlength: "200",
+      placeholder: "Issue title",
+      "aria-label": "Issue title"
+    } });
+    const body = form.createEl("textarea", { attr: {
+      rows: "5",
+      placeholder: "Description (optional)",
+      "aria-label": "Issue description"
+    } });
+    form.createEl("small", { text: "Your draft opens in a GitHub URL and may appear in browser history." });
+    const buttons = form.createDiv({ cls: "modal-button-container" });
+    buttons.createEl("button", { text: "Cancel", attr: { type: "button" } }).onclick = () => this.close();
+    buttons.createEl("button", { text: "Review on GitHub", cls: "mod-cta", attr: { type: "submit" } });
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      if (!title.value.trim()) return title.focus();
+      const url = newIssueUrl(this.repo, title.value.trim(), body.value);
+      if (url.length > 7500) {
+        new import_obsidian11.Notice("Draft too long for a link. Shorten it or finish it on GitHub.");
+        return;
+      }
+      this.onReview();
+      openGitHub(url);
+      this.close();
+    };
+    title.focus();
+  }
+};
+var GitHubProject = class {
+  constructor(app, repo) {
+    this.app = app;
+    this.repo = repo;
+    this.cache = null;
+    this.refreshInProgress = false;
+    this.error = "";
+    this.lastAttempt = 0;
+    this.returning = false;
+    this.query = "";
+    this.limit = 10;
+    this.check = () => {
+      var _a, _b, _c;
+      if (document.hidden || !((_a = this.container) == null ? void 0 : _a.isShown())) return;
+      const age = Date.now() - Math.max(this.lastAttempt, (_c = (_b = this.cache) == null ? void 0 : _b.fetchedAt) != null ? _c : 0);
+      if (this.returning || age >= REFRESH_MS2 || age < 0) void this.refresh();
+    };
+    var _a;
+    this.cache = parseCachedIssues((_a = app.loadLocalStorage) == null ? void 0 : _a.call(app, this.key));
+  }
+  get key() {
+    return "belki:issues:" + this.repo.toLowerCase();
+  }
+  unmount() {
+    window.clearInterval(this.timer);
+    window.removeEventListener("focus", this.check);
+    document.removeEventListener("visibilitychange", this.check);
+    this.container = void 0;
+    this.paint = void 0;
+  }
+  async refresh() {
+    var _a, _b, _c, _d;
+    if (this.refreshInProgress) return;
+    this.refreshInProgress = true;
+    this.returning = false;
+    this.lastAttempt = Date.now();
+    this.error = "";
+    (_a = this.paint) == null ? void 0 : _a.call(this);
+    try {
+      const issues = await fetchOpenIssues(this.repo, async (url) => {
+        const response = await (0, import_obsidian11.requestUrl)({ url, throw: false, headers: { Accept: "application/vnd.github+json" } });
+        return { status: response.status, json: response.status === 200 ? response.json : null };
+      });
+      this.cache = { issues, fetchedAt: Date.now() };
+      try {
+        (_c = (_b = this.app).saveLocalStorage) == null ? void 0 : _c.call(_b, this.key, this.cache);
+      } catch (e) {
+        this.error = "Couldn\u2019t save issues offline.";
+      }
+    } catch (error) {
+      this.error = error instanceof Error && error.message.startsWith("GitHub") ? error.message : "Couldn\u2019t refresh issues. Check your connection.";
+    } finally {
+      this.refreshInProgress = false;
+      (_d = this.paint) == null ? void 0 : _d.call(this);
+    }
+  }
+  render(parent) {
+    this.unmount();
+    const host = this.container = parent.createDiv({ cls: "belki-issues" });
+    const header = host.createDiv({ cls: "belki-issue-header" });
+    const heading = header.createEl("h3");
+    const refresh = header.createEl("button", { cls: "clickable-icon", attr: {
+      "aria-label": "Refresh GitHub issues",
+      title: "Refresh GitHub issues"
+    } });
+    (0, import_obsidian11.setIcon)(refresh, "refresh-cw");
+    refresh.onclick = () => void this.refresh();
+    header.createEl("button", { text: "New GitHub issue", cls: "belki-new-issue" }).onclick = () => new IssueDraft(this.app, this.repo, () => {
+      this.returning = true;
+    }).open();
+    const status = host.createDiv({ cls: "belki-issue-status", attr: { role: "status" } });
+    const search = host.createEl("input", { type: "search", attr: {
+      placeholder: "Filter by title, #number, @author or label",
+      "aria-label": "Filter GitHub issues"
+    } });
+    search.value = this.query;
+    const list = host.createDiv();
+    const showIssues = () => {
+      list.empty();
+      if (!this.cache) return;
+      const term = this.query.trim().toLowerCase();
+      const matches = this.cache.issues.filter((issue) => [issue.title, "#" + issue.number, "@" + issue.author, ...issue.labels].some((field) => field.toLowerCase().includes(term)));
+      if (!matches.length) list.createDiv({
+        cls: "belki-issue-status",
+        text: term ? "No matching issues." : "No open issues."
+      });
+      for (const issue of matches.slice(0, this.limit)) this.issueRow(list, issue);
+      if (matches.length > this.limit) {
+        list.createEl("button", { text: "Show more" }).onclick = () => {
+          this.limit += 10;
+          showIssues();
+        };
+      }
+    };
+    search.oninput = () => {
+      this.query = search.value;
+      this.limit = 10;
+      showIssues();
+    };
+    this.paint = () => {
+      var _a;
+      const count = (_a = this.cache) == null ? void 0 : _a.issues.length;
+      heading.setText("GitHub issues" + (count === void 0 ? "" : " \xB7 " + count));
+      refresh.disabled = this.refreshInProgress;
+      const stamp = this.cache ? new Date(this.cache.fetchedAt).toLocaleString(
+        void 0,
+        { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
+      ) : "";
+      status.setText([
+        this.repo,
+        this.refreshInProgress ? "Refreshing\u2026" : stamp && "Updated " + stamp,
+        this.error
+      ].filter(Boolean).join(" \xB7 "));
+      search.hidden = !this.query && !count;
+      showIssues();
+    };
+    this.paint();
+    this.timer = window.setInterval(this.check, 6e4);
+    window.addEventListener("focus", this.check);
+    document.addEventListener("visibilitychange", this.check);
+    this.check();
+  }
+  issueRow(list, issue) {
+    const row = list.createEl("button", { cls: "belki-issue-row" });
+    (0, import_obsidian11.setIcon)(row.createSpan(), "circle-dot");
+    const content = row.createSpan();
+    content.createSpan({ text: issue.title });
+    content.createEl("small", { text: [
+      "#" + issue.number,
+      "@" + issue.author,
+      ...issue.labels.slice(0, 3),
+      issue.comments ? issue.comments + (issue.comments === 1 ? " comment" : " comments") : ""
+    ].filter(Boolean).join(" \xB7 ") });
+    (0, import_obsidian11.setIcon)(row.createSpan(), "arrow-up-right");
+    row.onclick = () => {
+      this.returning = true;
+      openGitHub(issueUrl(this.repo, issue.number));
+    };
+  }
+};
+
 // src/views/tasks/taskTouch.ts
 var HOLD_MS = 300;
 var SLOP = 8;
@@ -4402,8 +4718,8 @@ function bindTaskTouch(row, openMenu, beginDrag) {
 }
 
 // src/views/tasks/taskContext.ts
-var import_obsidian11 = require("obsidian");
-var TaskChoices = class extends import_obsidian11.SuggestModal {
+var import_obsidian12 = require("obsidian");
+var TaskChoices = class extends import_obsidian12.SuggestModal {
   constructor(app, title, choices, selected, choose, labels = false) {
     super(app);
     this.choices = choices;
@@ -4428,7 +4744,7 @@ var TaskChoices = class extends import_obsidian11.SuggestModal {
   }
 };
 function taskContextMenu(app, task, actions) {
-  const menu = new import_obsidian11.Menu().setUseNativeMenu(false);
+  const menu = new import_obsidian12.Menu().setUseNativeMenu(false);
   const add = (title, icon, act) => menu.addItem((item) => item.setTitle(title).setIcon(icon).onClick(act));
   add("Edit task", "pencil", actions.edit);
   add(task.completed ? "Reopen" : "Complete", task.completed ? "circle" : "check-circle", actions.complete);
@@ -4694,7 +5010,7 @@ function startTaskDrag(start, root, row, task, drop) {
 }
 
 // src/views/TaskBoardView.ts
-var import_obsidian21 = require("obsidian");
+var import_obsidian23 = require("obsidian");
 
 // src/activityData.ts
 function getActivityDataSignature(allTasks) {
@@ -5320,7 +5636,7 @@ function attachQuickAddAutocomplete(input, getLabels, getProjects) {
 }
 
 // src/ui/components/BelkiIcon.ts
-var import_obsidian12 = require("obsidian");
+var import_obsidian13 = require("obsidian");
 
 // src/ui/icons/belkiIcons.ts
 var BELKI_ICON_MAP = {
@@ -5366,7 +5682,7 @@ function createBelkiIcon(parent, icon, options = {}) {
     cls: classNames("belki-icon", options.className),
     attr: options.ariaLabel ? { "aria-label": options.ariaLabel, role: "img" } : { "aria-hidden": "true" }
   });
-  (0, import_obsidian12.setIcon)(iconEl, resolveBelkiIcon(icon));
+  (0, import_obsidian13.setIcon)(iconEl, resolveBelkiIcon(icon));
   applyIconOptions(iconEl, options);
   return iconEl;
 }
@@ -5500,7 +5816,7 @@ function isImageFile(file) {
 }
 
 // src/views/composer/ComposerDateRepeat.ts
-var import_obsidian14 = require("obsidian");
+var import_obsidian15 = require("obsidian");
 
 // src/views/dateInput.ts
 function renderDateInput(parent, select) {
@@ -5537,7 +5853,7 @@ function renderDateInput(parent, select) {
 }
 
 // src/views/CustomRepeatModal.ts
-var import_obsidian13 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 var FREQ_LABELS = {
   daily: "Day",
   weekly: "Week",
@@ -5554,7 +5870,7 @@ var DISPLAY_DAYS = [
   { label: "Sat", value: 6 },
   { label: "Sun", value: 0 }
 ];
-var CustomRepeatModal = class extends import_obsidian13.Modal {
+var CustomRepeatModal = class extends import_obsidian14.Modal {
   constructor(app, current, onSave) {
     super(app);
     this.onSave = onSave;
@@ -5687,15 +6003,15 @@ var CustomRepeatModal = class extends import_obsidian13.Modal {
     cancelBtn.addEventListener("click", () => this.close());
     saveBtn.addEventListener("click", () => {
       if (this.requiresWeekdays() && getRepeatWeekdays(this.draft).length === 0) {
-        new import_obsidian13.Notice("Choose at least one weekday.");
+        new import_obsidian14.Notice("Choose at least one weekday.");
         return;
       }
       if (this.draft.ends === "onDate" && !this.draft.endsDate) {
-        new import_obsidian13.Notice("Choose an end date.");
+        new import_obsidian14.Notice("Choose an end date.");
         return;
       }
       if (this.draft.ends === "afterOccurrences" && !this.draft.endsCount) {
-        new import_obsidian13.Notice("Enter a positive occurrence count.");
+        new import_obsidian14.Notice("Enter a positive occurrence count.");
         return;
       }
       const v = parseInt(intervalInput.value);
@@ -5778,7 +6094,7 @@ function renderComposerDateRepeat(options) {
       panel.addClass("is-hidden");
       panel.removeClass("is-calendar-open");
     };
-    let canSelectDeadline = !import_obsidian14.Platform.isMobile;
+    let canSelectDeadline = !import_obsidian15.Platform.isMobile;
     const selectDeadline = (value) => {
       if (!canSelectDeadline) {
         return;
@@ -5812,12 +6128,12 @@ function renderComposerDateRepeat(options) {
       const shouldOpen = panel.hasClass("is-hidden");
       options.closePopovers();
       if (shouldOpen) {
-        canSelectDeadline = !import_obsidian14.Platform.isMobile;
+        canSelectDeadline = !import_obsidian15.Platform.isMobile;
         const ownerWindow = btn.ownerDocument.defaultView || window;
         ownerWindow.setTimeout(() => {
           panel.removeClass("is-hidden");
           options.watchPopover(options.deadlineWrap, panel, { preferredSide: options.popoverSide });
-          if (import_obsidian14.Platform.isMobile) {
+          if (import_obsidian15.Platform.isMobile) {
             ownerWindow.setTimeout(() => {
               canSelectDeadline = true;
             }, 250);
@@ -5850,7 +6166,7 @@ function renderComposerDateRepeat(options) {
       createBelkiIcon(clearBtn, "close");
       clearBtn.addEventListener("click", (event) => {
         event.stopPropagation();
-        if (selectedRepeat) new import_obsidian14.Notice("Date and repeat rule removed.");
+        if (selectedRepeat) new import_obsidian15.Notice("Date and repeat rule removed.");
         selectedDue = "";
         options.onPickDue(selectedDue);
         selectedRepeat = void 0;
@@ -6958,11 +7274,11 @@ function shouldUseDesktopFloatingTaskComposer(isMobile) {
 }
 
 // src/views/TaskDetailModal.ts
-var import_obsidian18 = require("obsidian");
+var import_obsidian19 = require("obsidian");
 
 // src/views/ImagePreviewModal.ts
-var import_obsidian15 = require("obsidian");
-var ImagePreviewModal = class extends import_obsidian15.Modal {
+var import_obsidian16 = require("obsidian");
+var ImagePreviewModal = class extends import_obsidian16.Modal {
   constructor(app, file, label) {
     super(app);
     this.file = file;
@@ -7439,10 +7755,10 @@ function stripListMarker(line) {
 }
 
 // src/views/task-detail/SubtaskSection.ts
-var import_obsidian17 = require("obsidian");
+var import_obsidian18 = require("obsidian");
 
 // src/views/tasks/DeleteTaskConfirmationModal.ts
-var import_obsidian16 = require("obsidian");
+var import_obsidian17 = require("obsidian");
 
 // src/views/tasks/deleteTaskConfirmationText.ts
 function getDirectSubTaskCount(task, tasks) {
@@ -7466,7 +7782,7 @@ function taskDeleteConfirmationDescription(subTaskCount, task) {
 }
 
 // src/views/tasks/DeleteTaskConfirmationModal.ts
-var DeleteTaskConfirmationModal = class extends import_obsidian16.Modal {
+var DeleteTaskConfirmationModal = class extends import_obsidian17.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -7509,7 +7825,7 @@ var DeleteTaskConfirmationModal = class extends import_obsidian16.Modal {
         } catch (e) {
           const message = "Couldn\u2019t delete this task. Check your vault and try again.";
           if (!contentEl.isConnected) {
-            new import_obsidian16.Notice(message);
+            new import_obsidian17.Notice(message);
             return;
           }
           error.setText(message);
@@ -7570,7 +7886,7 @@ function renderSubtaskSection(parent, options) {
   };
   const reorder = (sourceId, targetId, placement) => {
     void options.store.reorderSubTask(sourceId, targetId, placement).then(refreshList).catch(() => {
-      new import_obsidian17.Notice("Couldn\u2019t move the sub-task.");
+      new import_obsidian18.Notice("Couldn\u2019t move the sub-task.");
     });
   };
   const bindDesktopDrag = (row, sub) => {
@@ -7645,14 +7961,14 @@ function renderSubtaskSection(parent, options) {
     current.forEach((sub) => {
       const row = list.createDiv({ cls: "belki-subtask-row" });
       row.dataset.subtaskId = sub.id;
-      if (!import_obsidian17.Platform.isMobile) bindDesktopDrag(row, sub);
+      if (!import_obsidian18.Platform.isMobile) bindDesktopDrag(row, sub);
       row.tabIndex = 0;
       row.setAttr("aria-label", sub.title);
       row.setAttr("aria-haspopup", "menu");
       const edit = () => options.openTaskDetail(sub, refreshList);
       const toggle = () => {
         void options.store.toggleComplete(sub.id).then(refreshList).catch(() => {
-          new import_obsidian17.Notice("Couldn\u2019t update the sub-task.");
+          new import_obsidian18.Notice("Couldn\u2019t update the sub-task.");
         });
       };
       const remove = async (includeSubtasks) => {
@@ -7668,7 +7984,7 @@ function renderSubtaskSection(parent, options) {
         }).open();
       };
       const openMenu = (mouse) => {
-        const menu = new import_obsidian17.Menu();
+        const menu = new import_obsidian18.Menu();
         menu.addItem((item) => item.setTitle("Edit sub-task").setIcon("pencil").onClick(edit));
         menu.addItem((item) => item.setTitle(sub.completed ? "Reopen" : "Complete").setIcon(sub.completed ? "circle" : "check-circle").onClick(toggle));
         menu.addSeparator();
@@ -7713,7 +8029,7 @@ function renderSubtaskSection(parent, options) {
         cls: `belki-subtask-title${sub.completed ? " is-completed" : ""}`,
         text: sub.title
       });
-      if (!import_obsidian17.Platform.isMobile) {
+      if (!import_obsidian18.Platform.isMobile) {
         const deleteBtn = titleLine.createSpan({
           cls: "belki-subtask-delete",
           attr: { role: "button", tabindex: "0", "aria-label": "Delete sub-task" }
@@ -7937,7 +8253,7 @@ var DESCRIPTION_FORMAT_ACTIONS = [
   { id: "numbered-list", label: "1.", title: "Numbered list" },
   { id: "link", label: "\u2197", title: "Link" }
 ];
-var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
+var TaskDetailModal = class _TaskDetailModal extends import_obsidian19.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -7992,7 +8308,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
     this.modalEl.addClass("belki-modal-detail");
     this.containerEl.addClass("belki-modal-detail-container");
     (_a = this.markdownRenderComponent) == null ? void 0 : _a.unload();
-    this.markdownRenderComponent = new import_obsidian18.Component();
+    this.markdownRenderComponent = new import_obsidian19.Component();
     this.markdownRenderComponent.load();
     applyBelkiFontSettings(contentEl, this.options.settings);
     this.modalEl.addEventListener("keydown", this.handleEscape, true);
@@ -8098,7 +8414,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
       }
       const renderTarget = descRendered.createDiv({ cls: "belki-detail-description-content" });
       try {
-        await import_obsidian18.MarkdownRenderer.render(
+        await import_obsidian19.MarkdownRenderer.render(
           this.app,
           markdown,
           renderTarget,
@@ -8275,7 +8591,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
     createBelkiButton(footerActions, { text: "Save", variant: "primary" }).addEventListener("click", () => {
       void this.save();
     });
-    if (!import_obsidian18.Platform.isMobile) {
+    if (!import_obsidian19.Platform.isMobile) {
       titleInput.focus();
     }
   }
@@ -8426,7 +8742,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
     const toolbarWidth = toolbar.offsetWidth;
     const toolbarHeight = toolbar.offsetHeight;
     const textareaRect = textarea.getBoundingClientRect();
-    const anchor = import_obsidian18.Platform.isMobile ? {
+    const anchor = import_obsidian19.Platform.isMobile ? {
       left: textareaRect.left + 8,
       top: textareaRect.top,
       bottom: textareaRect.bottom
@@ -8492,7 +8808,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
         this.draft.due = due;
       },
       onClearDueAndRepeat: () => {
-        if (this.draft.repeat) new import_obsidian18.Notice("Date and repeat rule removed.");
+        if (this.draft.repeat) new import_obsidian19.Notice("Date and repeat rule removed.");
         this.draft.due = void 0;
         this.draft.repeat = void 0;
       },
@@ -8518,7 +8834,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
       list.empty();
       const imagePaths = this.draft.attachments.filter((path) => {
         const file = this.app.vault.getAbstractFileByPath(path);
-        return isImagePath(path) && file instanceof import_obsidian18.TFile;
+        return isImagePath(path) && file instanceof import_obsidian19.TFile;
       });
       if (this.draft.attachments.length === 0) {
         list.createDiv({
@@ -8537,7 +8853,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
         item.setAttr("tabindex", "0");
         const openAttachment = () => {
           const file = this.app.vault.getAbstractFileByPath(path);
-          if (isImagePath(path) && file instanceof import_obsidian18.TFile) {
+          if (isImagePath(path) && file instanceof import_obsidian19.TFile) {
             new ImagePreviewModal(this.app, file, attachmentName(path)).open();
             return;
           }
@@ -8626,7 +8942,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
     });
     for (const path of imagePaths) {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (!(file instanceof import_obsidian18.TFile)) {
+      if (!(file instanceof import_obsidian19.TFile)) {
         continue;
       }
       const preview = gallery.createDiv({ cls: "belki-image-attachment-card" });
@@ -8692,7 +9008,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
   }
   async downloadAttachment(path) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian18.TFile)) {
+    if (!(file instanceof import_obsidian19.TFile)) {
       await this.app.workspace.openLinkText(path, "", false);
       return;
     }
@@ -8987,7 +9303,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian18.Modal {
       const matches = labels.filter((label) => label.includes(query) && !this.draft.labels.includes(label)).slice(0, 8);
       const bindSuggestion = (button, value) => {
         button.addEventListener("pointerdown", (event) => {
-          if (!import_obsidian18.Platform.isMobile) {
+          if (!import_obsidian19.Platform.isMobile) {
             return;
           }
           event.preventDefault();
@@ -9211,8 +9527,8 @@ function compareOptionalDateDesc(a, b) {
 }
 
 // src/views/projects/ProjectModals.ts
-var import_obsidian19 = require("obsidian");
-var RenameProjectModal = class extends import_obsidian19.Modal {
+var import_obsidian20 = require("obsidian");
+var RenameProjectModal = class extends import_obsidian20.Modal {
   constructor(app, currentName, existingProjects, onSubmit) {
     super(app);
     this.currentName = currentName;
@@ -9270,7 +9586,7 @@ var RenameProjectModal = class extends import_obsidian19.Modal {
     input.focus();
   }
 };
-var DeleteProjectModal = class extends import_obsidian19.Modal {
+var DeleteProjectModal = class extends import_obsidian20.Modal {
   constructor(app, projectName, taskCount, onConfirm) {
     super(app);
     this.projectName = projectName;
@@ -9295,7 +9611,7 @@ var DeleteProjectModal = class extends import_obsidian19.Modal {
     });
   }
 };
-var CreateProjectModal = class extends import_obsidian19.Modal {
+var CreateProjectModal = class extends import_obsidian20.Modal {
   constructor(app, existingProjects, onSubmit) {
     super(app);
     this.existingProjects = existingProjects;
@@ -9422,13 +9738,27 @@ var CreateProjectModal = class extends import_obsidian19.Modal {
 };
 
 // src/views/projects/projectActions.ts
+var import_obsidian21 = require("obsidian");
 function renderProjectActionsMenu(options) {
-  const wrapper = options.header.createDiv({ cls: "belki-project-actions-wrap" });
+  const heading = options.header.querySelector("h2");
+  const wrapper = import_obsidian21.Platform.isMobile ? heading : options.header.createDiv({ cls: "belki-project-actions-wrap" });
   const button = wrapper.createEl("button", {
-    cls: "belki-project-actions-button",
-    attr: { type: "button", "aria-label": "Project actions" }
+    cls: import_obsidian21.Platform.isMobile ? "belki-project-heading" : "belki-project-actions-button",
+    attr: { type: "button", "aria-label": "Project actions", "aria-expanded": String(options.isOpen) }
   });
-  createBelkiIcon(button, "more");
+  if (import_obsidian21.Platform.isMobile) {
+    const name = heading.firstChild;
+    button.appendChild(name);
+    button.setAttribute("aria-label", name.textContent + " \xB7 Project actions");
+    (0, import_obsidian21.setIcon)(button.createSpan(), "chevron-down");
+  } else {
+    createBelkiIcon(button, "more");
+  }
+  options.header.oncontextmenu = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    options.onToggle();
+  };
   button.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -9693,7 +10023,7 @@ function renderLabelActionsButton(parent, label, taskCount, options) {
 }
 
 // src/views/tasks/DuplicateTaskModal.ts
-var import_obsidian20 = require("obsidian");
+var import_obsidian22 = require("obsidian");
 
 // src/views/tasks/duplicateTaskText.ts
 function getDirectSubTasks(task, tasks) {
@@ -9710,7 +10040,7 @@ function duplicateTaskModalDescription(subTaskCount) {
 }
 
 // src/views/tasks/DuplicateTaskModal.ts
-var DuplicateTaskModal = class extends import_obsidian20.Modal {
+var DuplicateTaskModal = class extends import_obsidian22.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -10008,18 +10338,6 @@ function googleCalendarDayUrl(localDate) {
   return `https://calendar.google.com/calendar/u/0/r/day/${year}/${month}/${day}`;
 }
 
-// src/calendar/externalLinks.ts
-async function openExternalUrl(url) {
-  var _a;
-  const electronRequire = window.require;
-  const electron = electronRequire == null ? void 0 : electronRequire("electron");
-  if ((_a = electron == null ? void 0 : electron.shell) == null ? void 0 : _a.openExternal) {
-    await electron.shell.openExternal(url);
-    return;
-  }
-  window.open(url, "_blank", "noopener");
-}
-
 // src/views/calendar/CalendarEventRow.ts
 function renderCalendarEventRow(parent, event, feed) {
   const eventTime = formatCalendarEventTime(event);
@@ -10304,7 +10622,7 @@ var SORT_OPTIONS = [
   { mode: "project", label: "Project" },
   { mode: "alphabetical", label: "Alphabetical" }
 ];
-var TaskBoardView = class extends import_obsidian21.ItemView {
+var TaskBoardView = class extends import_obsidian23.ItemView {
   constructor(leaf, store, settings, saveSettings, calendarService, storageInitialization) {
     super(leaf);
     this.store = store;
@@ -10432,7 +10750,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     this.updateSidebarLayout = () => {
       const { containerEl } = this;
       const ownerWindow = containerEl.ownerDocument.defaultView || window;
-      const stacked = import_obsidian21.Platform.isMobile || ownerWindow.innerWidth <= 700;
+      const stacked = import_obsidian23.Platform.isMobile || ownerWindow.innerWidth <= 700;
       const compact = !stacked && containerEl.clientWidth < 680;
       containerEl.toggleClass("belki-compact", compact);
       containerEl.toggleClass("is-sidebar-collapsed", !stacked && (compact || this.settings.sidebarCollapsed));
@@ -10501,19 +10819,20 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     this.render();
   }
   async onClose() {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d, _e, _f;
     (_a = this.taskMenu) == null ? void 0 : _a.hide();
     (_b = this.cancelDrag) == null ? void 0 : _b.call(this);
     this.radar.destroy();
-    (_c = this.composerCleanup) == null ? void 0 : _c.call(this);
+    (_c = this.github) == null ? void 0 : _c.unmount();
+    (_d = this.composerCleanup) == null ? void 0 : _d.call(this);
     this.composerCleanup = null;
     this.removeProjectMenu();
     this.removeLabelMenu();
     this.removeTaskActionMenu();
     this.containerEl.removeEventListener("keydown", this.handleRootKeyDown, true);
     this.containerEl.removeEventListener("click", this.handleRootClick, true);
-    (_d = this.unsubscribe) == null ? void 0 : _d.call(this);
-    (_e = this.unsubscribeCalendar) == null ? void 0 : _e.call(this);
+    (_e = this.unsubscribe) == null ? void 0 : _e.call(this);
+    (_f = this.unsubscribeCalendar) == null ? void 0 : _f.call(this);
   }
   removeProjectMenu() {
     var _a;
@@ -10588,22 +10907,24 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     return this.mode === "daily-note";
   }
   render() {
-    var _a, _b, _c, _d, _e, _f;
-    (_a = this.taskMenu) == null ? void 0 : _a.hide();
-    (_b = this.cancelDrag) == null ? void 0 : _b.call(this);
-    (_c = this.composerCleanup) == null ? void 0 : _c.call(this);
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+    (_a = this.github) == null ? void 0 : _a.unmount();
+    if (((_b = this.github) == null ? void 0 : _b.repo) !== ((_c = this.settings.github) == null ? void 0 : _c.repo)) this.github = void 0;
+    (_d = this.taskMenu) == null ? void 0 : _d.hide();
+    (_e = this.cancelDrag) == null ? void 0 : _e.call(this);
+    (_f = this.composerCleanup) == null ? void 0 : _f.call(this);
     this.composerCleanup = null;
-    (_d = this.bulkRescheduleCleanup) == null ? void 0 : _d.call(this);
+    (_g = this.bulkRescheduleCleanup) == null ? void 0 : _g.call(this);
     this.bulkRescheduleCleanup = null;
     this.removeProjectMenu();
     this.removeLabelMenu();
     this.removeTaskActionMenu();
     const { containerEl } = this;
-    const sidebarScrollLeft = (_f = (_e = containerEl.querySelector(".belki-sidebar")) == null ? void 0 : _e.scrollLeft) != null ? _f : this.sidebarScrollLeft;
+    const sidebarScrollLeft = (_i = (_h = containerEl.querySelector(".belki-sidebar")) == null ? void 0 : _h.scrollLeft) != null ? _i : this.sidebarScrollLeft;
     containerEl.empty();
     containerEl.addClass("belki-root");
     containerEl.addClass("belki-view");
-    containerEl.toggleClass("is-mobile", import_obsidian21.Platform.isMobile);
+    containerEl.toggleClass("is-mobile", import_obsidian23.Platform.isMobile);
     this.updateSidebarLayout();
     applyBelkiFontSettings(containerEl, this.settings);
     containerEl.addEventListener("keydown", this.handleRootKeyDown, true);
@@ -10668,13 +10989,14 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     });
   }
   renderSidebar(parent) {
+    var _a;
     const sidebar = parent.createEl("aside", { cls: "belki-sidebar" });
     sidebar.scrollLeft = this.sidebarScrollLeft;
     sidebar.addEventListener("scroll", () => {
       this.sidebarScrollLeft = sidebar.scrollLeft;
     });
     this.renderSidebarHeader(sidebar);
-    if (!import_obsidian21.Platform.isMobile && this.shouldShowContextualAddTask()) {
+    if (!import_obsidian23.Platform.isMobile && this.shouldShowContextualAddTask()) {
       const shortcutHint = this.getQuickAddShortcutHint();
       const accessibleLabel = this.getSidebarAddTaskAccessibleLabel(shortcutHint);
       const sidebarAdd = sidebar.createEl("button", {
@@ -10736,13 +11058,15 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     });
     for (const cleanProject of this.getActiveProjects()) {
       const count = activeTopLevel.filter((task) => normalizeTaskProject(task.project) === cleanProject).length;
+      const linked = ((_a = this.settings.github) == null ? void 0 : _a.project) === cleanProject;
+      const label = linked ? cleanProject + " \xB7 GitHub issues and private tasks" : `${cleanProject} (${count})`;
       const button = projectsSection.createEl("button", {
         cls: "belki-project-button",
         attr: {
           type: "button",
-          title: `${cleanProject} (${count})`,
-          "aria-label": `${cleanProject} (${count})`,
-          "data-sidebar-label": `${cleanProject} (${count})`
+          title: label,
+          "aria-label": label,
+          "data-sidebar-label": label
         }
       });
       button.toggleClass(
@@ -10756,7 +11080,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       });
       button.createSpan({ cls: "belki-project-dot" }).setCssStyles({ backgroundColor: color.regular });
       button.createSpan({ cls: "belki-nav-label", text: cleanProject });
-      button.createSpan({ cls: "belki-count", text: String(count) });
+      if (!linked) button.createSpan({ cls: "belki-count", text: String(count) });
       this.enableProjectDrop(button, cleanProject);
       button.addEventListener("click", () => {
         this.mode = "projects";
@@ -10803,7 +11127,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     );
   }
   getQuickAddShortcutHint() {
-    return getQuickAddTaskHotkeyHint(this.app, import_obsidian21.Platform.isMacOS);
+    return getQuickAddTaskHotkeyHint(this.app, import_obsidian23.Platform.isMacOS);
   }
   getSidebarAddTaskAccessibleLabel(shortcutHint) {
     return shortcutHint ? `Add task (${shortcutHint})` : "Add task";
@@ -10873,8 +11197,8 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     if (iconKey) {
       createBelkiIcon(iconEl, iconKey, { size: 18 });
     }
-    if (!import_obsidian21.Platform.isMobile || mode !== "search") button.createSpan({ cls: "belki-nav-label", text: label });
-    if (!import_obsidian21.Platform.isMobile && count !== void 0) {
+    if (!import_obsidian23.Platform.isMobile || mode !== "search") button.createSpan({ cls: "belki-nav-label", text: label });
+    if (!import_obsidian23.Platform.isMobile && count !== void 0) {
       button.createSpan({ cls: "belki-count", text: String(count) });
     }
     button.addEventListener("click", () => {
@@ -10906,7 +11230,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     this.render();
   }
   renderMain(parent) {
-    var _a;
+    var _a, _b;
     const main = parent.createEl("main", { cls: "belki-main" });
     const tasks = this.store.getTasks();
     const visible = this.getVisibleTasks(tasks);
@@ -10914,7 +11238,8 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     const header = main.createDiv({ cls: "belki-main-header" });
     const titleWrap = header.createDiv();
     titleWrap.createEl("h1", { text: this.getTitle() });
-    if (this.mode !== "upcoming") titleWrap.createDiv({
+    const linkedProjects = this.mode === "projects" && this.settings.github && (!this.selectedProject || this.selectedProject === this.settings.github.project);
+    if (this.mode !== "upcoming" && !linkedProjects) titleWrap.createDiv({
       cls: "belki-subtitle",
       text: activityData ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}` : `${visible.length} task${visible.length === 1 ? "" : "s"}`
     });
@@ -10939,12 +11264,12 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     }
     const sections = main.createDiv({ cls: "belki-sections" });
     this.renderTaskSections(sections, tasks);
-    if (!this.shouldShowContextualAddTask()) {
+    if (!this.shouldShowContextualAddTask() || this.mode === "projects" && this.selectedProject === ((_b = this.settings.github) == null ? void 0 : _b.project)) {
       return;
     }
     const addArea = main.createDiv({ cls: "belki-add-area" });
     const inlineAdd = addArea.createEl("button", { cls: "belki-add-inline" });
-    inlineAdd.toggleClass("is-active", this.composerOpen && !import_obsidian21.Platform.isMobile);
+    inlineAdd.toggleClass("is-active", this.composerOpen && !import_obsidian23.Platform.isMobile);
     createBelkiIcon(inlineAdd, "add", { className: "belki-add-plus", size: 18 });
     inlineAdd.createSpan({ cls: "belki-add-text", text: "Add task" });
     inlineAdd.addEventListener("click", () => {
@@ -10975,7 +11300,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     });
   }
   openContextualTaskComposer(contextOverride = {}) {
-    const activeComposerOpen = import_obsidian21.Platform.isMobile ? this.mobileComposerOpen : this.composerOpen;
+    const activeComposerOpen = import_obsidian23.Platform.isMobile ? this.mobileComposerOpen : this.composerOpen;
     if (activeComposerOpen) {
       this.focusOpenComposerTitle();
       return;
@@ -10991,7 +11316,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     this.searchOpen = false;
     this.searchQuery = "";
     this.composerContext = this.resolveComposerContext(contextOverride);
-    if (import_obsidian21.Platform.isMobile) {
+    if (import_obsidian23.Platform.isMobile) {
       this.mobileComposerReturnScroll = this.getMainScrollSnapshot();
       this.mobileComposerOpen = true;
       this.composerOpen = false;
@@ -11010,7 +11335,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     }
     const ownerWindow = input.ownerDocument.defaultView || window;
     ownerWindow.requestAnimationFrame(() => {
-      input.focus({ preventScroll: !import_obsidian21.Platform.isMobile });
+      input.focus({ preventScroll: !import_obsidian23.Platform.isMobile });
     });
   }
   closeDesktopComposer() {
@@ -11029,7 +11354,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     }
   }
   renderDesktopFloatingComposer(parent) {
-    if (!this.composerOpen || !shouldUseDesktopFloatingTaskComposer(import_obsidian21.Platform.isMobile)) {
+    if (!this.composerOpen || !shouldUseDesktopFloatingTaskComposer(import_obsidian23.Platform.isMobile)) {
       return;
     }
     const floatingCleanup = renderDesktopFloatingTaskComposer(parent, {
@@ -11049,7 +11374,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       floatingCleanup();
     };
   }
-  renderAddTaskComposer(parent, onClose, presentation = import_obsidian21.Platform.isMobile ? "mobile-screen" : "default", context = this.getCurrentComposerContext()) {
+  renderAddTaskComposer(parent, onClose, presentation = import_obsidian23.Platform.isMobile ? "mobile-screen" : "default", context = this.getCurrentComposerContext()) {
     const composer = new AddTaskComposer();
     this.composerCleanup = composer.render(parent, {
       app: this.app,
@@ -11071,7 +11396,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     });
     const ownerWindow = parent.ownerDocument.defaultView || window;
     ownerWindow.requestAnimationFrame(() => {
-      if (import_obsidian21.Platform.isMobile) {
+      if (import_obsidian23.Platform.isMobile) {
         composer.focusTitleForMobileCapture();
       } else {
         composer.focus({ preventScroll: true });
@@ -11240,6 +11565,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     }
   }
   renderTaskSections(parent, allTasks) {
+    var _a, _b;
     parent.empty();
     const active = this.getActiveTopLevelTasks(allTasks);
     if (this.mode === "upcoming") {
@@ -11288,23 +11614,35 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
         const projectTasks = this.sortTasks(
           active.filter((task) => normalizeTaskProject(task.project) === project)
         );
+        const linked = ((_a = this.settings.github) == null ? void 0 : _a.project) === project ? this.settings.github : void 0;
+        const heading = linked && this.selectedProject ? "Private tasks" : project;
+        const projectSection = this.createSection(parent, heading, linked && !this.selectedProject ? null : projectTasks.length, (header) => {
+          this.renderProjectActionsButton(header, project);
+        });
+        this.enableProjectDrop(projectSection, project);
+        if (linked && !this.selectedProject && projectTasks.length) {
+          projectSection.createDiv({ cls: "belki-issue-status", text: "Private tasks" });
+        }
         if (this.settings.groupBy === "none") {
-          const section2 = this.createSection(parent, project, projectTasks.length, (header) => {
-            this.renderProjectActionsButton(header, project);
-          });
-          this.enableProjectDrop(section2, project);
-          this.renderTaskList(section2, projectTasks);
+          if (!linked || projectTasks.length) this.renderTaskList(projectSection, projectTasks);
         } else {
-          const projectSection = this.createSection(parent, project, projectTasks.length, (header) => {
-            this.renderProjectActionsButton(header, project);
-          });
-          this.enableProjectDrop(projectSection, project);
           const groups = this.groupTasks(projectTasks);
           for (const [groupName, groupTasks] of groups) {
             const sub = projectSection.createDiv({ cls: "belki-task-group" });
             sub.createDiv({ cls: "belki-task-group-label", text: groupName });
             this.renderTaskList(sub, groupTasks);
           }
+        }
+        if (linked) {
+          const add = projectSection.createEl("button", { cls: "belki-add-inline" });
+          createBelkiIcon(add, "add", { className: "belki-add-plus", size: 18 });
+          add.createSpan({ cls: "belki-add-text", text: "Add private task" });
+          add.onclick = () => {
+            this.selectedProject = project;
+            this.openContextualTaskComposer();
+          };
+          (_b = this.github) != null ? _b : this.github = new GitHubProject(this.app, linked.repo);
+          this.github.render(projectSection);
         }
       }
       return;
@@ -11669,8 +12007,10 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       onRename: () => {
         this.closeProjectActionsMenu();
         new RenameProjectModal(this.app, project, this.getActiveProjects(), async (newName) => {
+          var _a;
           await this.store.renameProject(project, newName);
           if (this.selectedProject === project) this.selectedProject = newName;
+          if (((_a = this.settings.github) == null ? void 0 : _a.project) === project) this.settings.github.project = newName;
           const preservedColor = this.settings.projectColors[project];
           if (preservedColor) {
             this.settings.projectColors[newName] = preservedColor;
@@ -11698,7 +12038,9 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
           (task) => normalizeTaskProject(task.project) === project
         ).length;
         new DeleteProjectModal(this.app, project, taskCount, async () => {
+          var _a;
           await this.store.deleteProject(project);
+          if (((_a = this.settings.github) == null ? void 0 : _a.project) === project) delete this.settings.github;
           delete this.settings.projectColors[project];
           this.settings.projectRegistry = this.settings.projectRegistry.filter((p) => p !== project);
           if (this.selectedProject === project) {
@@ -11784,11 +12126,11 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     }
     try {
       await this.store.updateTaskDueDates(taskIds, due);
-      new import_obsidian21.Notice(`${taskIds.length} task${taskIds.length === 1 ? "" : "s"} rescheduled to ${label}.`);
+      new import_obsidian23.Notice(`${taskIds.length} task${taskIds.length === 1 ? "" : "s"} rescheduled to ${label}.`);
       this.renderPreservingMainScroll();
     } catch (error) {
       console.warn("[belki] Failed to bulk reschedule overdue tasks.", error);
-      new import_obsidian21.Notice("belki could not reschedule those tasks. Please try again.");
+      new import_obsidian23.Notice("belki could not reschedule those tasks. Please try again.");
     }
   }
   enableProjectDrop(target, project) {
@@ -11839,7 +12181,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       this.openTaskDetail(task);
     });
     this.bindTaskInteractions(row, task, task.completed ? void 0 : () => this.beginDrag(null, row, task));
-    if (!import_obsidian21.Platform.isMobile) {
+    if (!import_obsidian23.Platform.isMobile) {
       const dragHandle = row.createEl("button", {
         cls: "belki-task-drag-handle",
         attr: {
@@ -11983,7 +12325,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       projectChip.createSpan({ cls: "belki-project-dot" }).setCssStyles({ backgroundColor: projectColor.regular });
       projectChip.createSpan({ text: project });
     }
-    if (!import_obsidian21.Platform.isMobile) renderTaskActions({
+    if (!import_obsidian23.Platform.isMobile) renderTaskActions({
       row,
       task,
       onOpenMenu: (button) => {
@@ -12028,7 +12370,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       const row = preview.createDiv({ cls: "belki-task-subtask-preview-row" });
       row.dataset.taskId = subTask.id;
       this.bindTaskInteractions(row, subTask, subTasks.length > 1 ? () => beginSubtaskDrag(row, (id, placement) => {
-        void this.store.reorderSubTask(subTask.id, id, placement).catch(() => new import_obsidian21.Notice("Couldn\u2019t reorder sub-tasks."));
+        void this.store.reorderSubTask(subTask.id, id, placement).catch(() => new import_obsidian23.Notice("Couldn\u2019t reorder sub-tasks."));
       }) : void 0);
       row.toggleClass("is-completed", subTask.completed);
       row.addEventListener("click", (event) => {
@@ -12118,14 +12460,14 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
           if (this.settings.sortMode !== "smart" && target.orderedIds.length) {
             this.settings.sortMode = "smart";
             await this.saveSettings();
-            new import_obsidian21.Notice("Switched to Smart sorting to keep your order.");
+            new import_obsidian23.Notice("Switched to Smart sorting to keep your order.");
           }
           await this.store.moveTask(task.id, target.due, target.orderedIds, target.beforeId);
         } else {
           await this.store.updateTask(task.id, { due: target.due });
         }
       } catch (e) {
-        new import_obsidian21.Notice("Couldn\u2019t move the task. Please try again.");
+        new import_obsidian23.Notice("Couldn\u2019t move the task. Please try again.");
       }
     });
     this.cancelDrag = drag.cancel;
@@ -12145,7 +12487,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     row.addEventListener("keydown", (event) => {
       if (event.key === "ContextMenu" || event.shiftKey && event.key === "F10") {
         this.openTaskMenu(task, row);
-      } else if (event.target !== row || event.repeat) return;
+      } else if (event.target !== row || event.repeat || row.matches("button")) return;
       else if (event.key === "Enter") this.openTaskDetail(task);
       else if (event.key === "Delete") this.openDeleteTaskConfirmation(task);
       else if (event.key === " ") void this.store.toggleComplete(task.id);
@@ -12169,7 +12511,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       projects: () => this.getActiveProjects(),
       labels: () => this.getAllLabels(),
       update: (patch) => {
-        void this.store.updateTask(task.id, patch).catch(() => new import_obsidian21.Notice("Couldn\u2019t update the task."));
+        void this.store.updateTask(task.id, patch).catch(() => new import_obsidian23.Notice("Couldn\u2019t update the task."));
       }
     });
     this.taskMenu = menu;
@@ -12200,7 +12542,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       onMoveDue: (due) => this.moveTaskDue(task, due)
     });
     const menu = this.taskActionMenuEl;
-    if (!import_obsidian21.Platform.isMobile) (_a = menu.querySelector("input")) == null ? void 0 : _a.focus({ preventScroll: true });
+    if (!import_obsidian23.Platform.isMobile) (_a = menu.querySelector("input")) == null ? void 0 : _a.focus({ preventScroll: true });
     const onDocumentClick = (event) => {
       const target = event.target;
       if (!(target instanceof ownerWindow.Node)) return;
@@ -12244,16 +12586,16 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     try {
       const duplicated = await this.store.duplicateTask(task.id, { includeSubtasks });
       if (!duplicated) {
-        new import_obsidian21.Notice("Could not duplicate task");
+        new import_obsidian23.Notice("Could not duplicate task");
         return;
       }
-      new import_obsidian21.Notice(includeSubtasks ? "Task and sub-tasks duplicated" : "Task duplicated");
+      new import_obsidian23.Notice(includeSubtasks ? "Task and sub-tasks duplicated" : "Task duplicated");
     } catch (error) {
       console.error("[belki] Failed to duplicate task.", error, {
         taskId: task.id,
         includeSubtasks
       });
-      new import_obsidian21.Notice("Could not duplicate task");
+      new import_obsidian23.Notice("Could not duplicate task");
     }
   }
   openDeleteTaskConfirmation(task) {
@@ -12270,7 +12612,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       return;
     }
     this.removeTaskActionMenu();
-    void this.store.updateTask(task.id, { due }).catch(() => new import_obsidian21.Notice("Couldn\u2019t change the due date."));
+    void this.store.updateTask(task.id, { due }).catch(() => new import_obsidian23.Notice("Couldn\u2019t change the due date."));
   }
   openTaskDetail(task) {
     new TaskDetailModal(this.app, {
@@ -12567,6 +12909,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
       }
       for (const [index, task] of matches.entries()) {
         const result = results.createEl("button", { cls: "belki-search-result" });
+        this.bindTaskInteractions(result, task);
         result.toggleClass("is-selected", index === selectedIndex);
         result.createDiv({ cls: "belki-search-title", text: task.title });
         if (task.description) {
@@ -12708,7 +13051,7 @@ var TaskBoardView = class extends import_obsidian21.ItemView {
     event.stopImmediatePropagation();
   }
 };
-var LabelPromptModal = class extends import_obsidian21.Modal {
+var LabelPromptModal = class extends import_obsidian23.Modal {
   constructor(app, onSubmit) {
     super(app);
     this.onSubmit = onSubmit;
@@ -12841,8 +13184,8 @@ function searchableText(task) {
 }
 
 // src/views/QuickAddModal.ts
-var import_obsidian22 = require("obsidian");
-var QuickAddModal = class extends import_obsidian22.Modal {
+var import_obsidian24 = require("obsidian");
+var QuickAddModal = class extends import_obsidian24.Modal {
   constructor(app, labels, projects, onSubmit) {
     super(app);
     this.labels = labels;
@@ -12940,10 +13283,10 @@ var QuickAddModal = class extends import_obsidian22.Modal {
 };
 
 // src/views/DailyNoteCompletedBlock.ts
-var import_obsidian23 = require("obsidian");
+var import_obsidian25 = require("obsidian");
 var DATE_OPTION_RE = /(?:^|\n)\s*date\s*:\s*(\d{4}-\d{2}-\d{2})\s*(?:\n|$)/i;
 var DATE_LINE_RE = /^\s*(\d{4}-\d{2}-\d{2})\s*$/m;
-var DailyNoteCompletedBlock = class extends import_obsidian23.MarkdownRenderChild {
+var DailyNoteCompletedBlock = class extends import_obsidian25.MarkdownRenderChild {
   constructor(options) {
     super(options.containerEl);
     this.source = options.source;
@@ -13645,7 +13988,7 @@ function backoffDelayForFailureCount(count) {
 }
 
 // src/calendar/IcalCalendarProvider.ts
-var import_obsidian24 = require("obsidian");
+var import_obsidian26 = require("obsidian");
 
 // node_modules/ical.js/dist/ical.js
 var ical_exports = {};
@@ -21308,7 +21651,7 @@ var IcalCalendarProvider = class {
     const headers = buildIcalRequestHeaders(feed);
     let response;
     try {
-      response = await (0, import_obsidian24.requestUrl)({
+      response = await (0, import_obsidian26.requestUrl)({
         url: feed.url,
         method: "GET",
         headers,
@@ -21417,7 +21760,7 @@ var InitializationGate = class {
 // src/main.ts
 var BELKI_COMPLETED_CODE_BLOCK = "```belki-completed\n```";
 var BELKI_COMPLETED_CODE_BLOCK_RE = /```belki-completed\b[\s\S]*?```/i;
-var BelkiPlugin = class extends import_obsidian25.Plugin {
+var BelkiPlugin = class extends import_obsidian27.Plugin {
   constructor() {
     super(...arguments);
     this.calendarRead = 0;
@@ -21506,7 +21849,7 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
           ...Object.keys(this.settings.labelColors)
         ]);
         await this.saveSettings();
-        new import_obsidian25.Notice("belki labels normalized.");
+        new import_obsidian27.Notice("belki labels normalized.");
       }
     });
     this.addCommand({
@@ -21515,10 +21858,10 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
       callback: async () => {
         const migratedCount = await this.store.migrateOldTaskFile();
         if (migratedCount === 0) {
-          new import_obsidian25.Notice("belki found no old tasks to migrate.");
+          new import_obsidian27.Notice("belki found no old tasks to migrate.");
           return;
         }
-        new import_obsidian25.Notice(`belki migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
+        new import_obsidian27.Notice(`belki migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
       }
     });
     this.addSettingTab(new BelkiSettingTab(this.app, this));
@@ -21590,12 +21933,15 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
     (_a = this.calendarService) == null ? void 0 : _a.dispose();
   }
   async loadSettings() {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
     const data = toPluginData(await this.loadData());
     const saved = data.settings;
+    const project = typeof ((_a = saved.github) == null ? void 0 : _a.project) === "string" ? normalizeTaskProject(saved.github.project) : void 0;
+    const github = project && saved.github && isValidRepository(saved.github.repo) ? { project, repo: saved.github.repo } : void 0;
     this.settings = {
       ...DEFAULT_SETTINGS,
       ...saved,
+      github,
       dataFolderPath: normalizeDataFolderPath(saved == null ? void 0 : saved.dataFolderPath),
       defaultProject: normalizeDefaultProject(saved == null ? void 0 : saved.defaultProject),
       icons: {
@@ -21617,6 +21963,7 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
       ]),
       projectRegistry: normalizeProjectRegistry([
         ...(saved == null ? void 0 : saved.projectRegistry) || [],
+        ...github ? [github.project] : [],
         ...Object.keys((saved == null ? void 0 : saved.projectColors) || {})
       ]),
       sortMode: normalizeSortMode(saved == null ? void 0 : saved.sortMode),
@@ -21625,9 +21972,9 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
       taskTitleFont: normalizeFontOption(saved == null ? void 0 : saved.taskTitleFont),
       taskDescriptionFont: normalizeFontOption(saved == null ? void 0 : saved.taskDescriptionFont),
       labelFont: normalizeFontOption(saved == null ? void 0 : saved.labelFont),
-      sidebarCollapsed: (_a = saved == null ? void 0 : saved.sidebarCollapsed) != null ? _a : DEFAULT_SETTINGS.sidebarCollapsed,
-      dailyNotesIntegrationEnabled: (_b = saved == null ? void 0 : saved.dailyNotesIntegrationEnabled) != null ? _b : DEFAULT_SETTINGS.dailyNotesIntegrationEnabled,
-      dailyNotesAutoInsertCompletedBlock: (_c = saved == null ? void 0 : saved.dailyNotesAutoInsertCompletedBlock) != null ? _c : DEFAULT_SETTINGS.dailyNotesAutoInsertCompletedBlock,
+      sidebarCollapsed: (_b = saved == null ? void 0 : saved.sidebarCollapsed) != null ? _b : DEFAULT_SETTINGS.sidebarCollapsed,
+      dailyNotesIntegrationEnabled: (_c = saved == null ? void 0 : saved.dailyNotesIntegrationEnabled) != null ? _c : DEFAULT_SETTINGS.dailyNotesIntegrationEnabled,
+      dailyNotesAutoInsertCompletedBlock: (_d = saved == null ? void 0 : saved.dailyNotesAutoInsertCompletedBlock) != null ? _d : DEFAULT_SETTINGS.dailyNotesAutoInsertCompletedBlock,
       dailyNoteDateFormat: normalizeDailyNoteDateFormat(saved == null ? void 0 : saved.dailyNoteDateFormat),
       ...normalizeCalendarSettings(saved)
     };
@@ -21646,7 +21993,7 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
       }
       await this.store.reloadFromDisk();
     } catch (error) {
-      new import_obsidian25.Notice("belki could not reload task data.");
+      new import_obsidian27.Notice("belki could not reload task data.");
       console.error(error);
     }
   }
@@ -21752,17 +22099,17 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
   }
   async openActiveDailyNoteCompletedTasks() {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new import_obsidian25.Notice("belki Daily Notes integration is disabled in settings.");
+      new import_obsidian27.Notice("belki Daily Notes integration is disabled in settings.");
       return;
     }
     const file = this.app.workspace.getActiveFile();
     if (!file) {
-      new import_obsidian25.Notice("Open a daily note first.");
+      new import_obsidian27.Notice("Open a daily note first.");
       return;
     }
     const date = this.dateFromDailyNoteFile(file);
     if (!date) {
-      new import_obsidian25.Notice("belki could not detect a date from the active note.");
+      new import_obsidian27.Notice("belki could not detect a date from the active note.");
       return;
     }
     await this.activateDailyNoteView(date, file.path);
@@ -21771,7 +22118,7 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
     const activeLeaf = this.app.workspace.getMostRecentLeaf();
     const target = resolveQuickAddCommandTarget({
       activeView: activeLeaf == null ? void 0 : activeLeaf.view,
-      isMobile: import_obsidian25.Platform.isMobile,
+      isMobile: import_obsidian27.Platform.isMobile,
       isTaskBoardView: (view) => view instanceof TaskBoardView
     });
     if (target === "contextual-composer" && (activeLeaf == null ? void 0 : activeLeaf.view) instanceof TaskBoardView) {
@@ -21784,28 +22131,28 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
     const projects = this.getProjectNames().filter((name) => !this.settings.archivedProjects.includes(name));
     new QuickAddModal(this.app, this.getLabelNames(), projects, async (input) => {
       await this.store.createTask(input);
-      new import_obsidian25.Notice("Task added to " + (input.project || "Inbox"));
+      new import_obsidian27.Notice("Task added to " + (input.project || "Inbox"));
     }).open();
   }
   async insertActiveDailyNoteCompletedBlock() {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new import_obsidian25.Notice("belki Daily Notes integration is disabled in settings.");
+      new import_obsidian27.Notice("belki Daily Notes integration is disabled in settings.");
       return;
     }
     const file = this.app.workspace.getActiveFile();
     if (!file) {
-      new import_obsidian25.Notice("Open a daily note first.");
+      new import_obsidian27.Notice("Open a daily note first.");
       return;
     }
     if (!this.dateFromDailyNoteFile(file)) {
-      new import_obsidian25.Notice("belki could not detect a date from the active note.");
+      new import_obsidian27.Notice("belki could not detect a date from the active note.");
       return;
     }
     const result = await this.ensureDailyNoteCompletedBlock(file);
     if (result === "inserted") {
-      new import_obsidian25.Notice("belki completed tasks block added.");
+      new import_obsidian27.Notice("belki completed tasks block added.");
     } else if (result === "exists") {
-      new import_obsidian25.Notice("This note already has a belki completed tasks block.");
+      new import_obsidian27.Notice("This note already has a belki completed tasks block.");
     }
   }
   async handleDailyNoteFileOpen(file) {
@@ -21883,7 +22230,7 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
       const contents = file ? await this.app.vault.read(file) : null;
       if (version === this.calendarRead) this.calendarService.updateSnapshot(contents);
     } catch (e) {
-      if (version === this.calendarRead) new import_obsidian25.Notice("Couldn\u2019t load the synced calendar. Keeping the last available events.");
+      if (version === this.calendarRead) new import_obsidian27.Notice("Couldn\u2019t load the synced calendar. Keeping the last available events.");
     }
   }
   refreshIfTaskFile(file) {
@@ -21903,7 +22250,7 @@ var BelkiPlugin = class extends import_obsidian25.Plugin {
         void this.calendarService.refreshStartup();
       } catch (error) {
         this.storeInitializationError = "belki could not initialize task storage.";
-        new import_obsidian25.Notice("belki could not initialize task storage. Open the developer console for details.");
+        new import_obsidian27.Notice("belki could not initialize task storage. Open the developer console for details.");
         console.error("[belki] Failed to initialize task storage.", error, {
           dataFolderPath: this.settings.dataFolderPath,
           tasksFilePath: this.settings.tasksFilePath

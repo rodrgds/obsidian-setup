@@ -21,9 +21,11 @@
 
 Belki Today is a fork of [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. It opens on **Upcoming**, with overdue tasks, today and future dates in one list.
 
-- Drag a task by its title on desktop or by the dotted handle on touch screens. Drop it above or below another task to set the order, or on a day to reschedule. A strip with the next seven dates appears while dragging, including empty days.
+- On desktop, right-click a task or press Shift+F10 for actions. Drag by the title to move it. On mobile, hold a task for 300 ms, then drag to move it or release in place for actions. Drop it above or below another task to set the order, or on a day to reschedule. A strip with the next seven dates appears while dragging, including empty days.
 - End a title with a date like `Call Ana tomorrow` or `Comprar pão daqui a 3 dias`. Check the suggested date before saving. Click the due date on a task to reschedule it. Type a date like `next Friday` or `amanhã` in the date picker.
 - Add `#home` or `//"House projects"` in the title. Remove a label with its ×, or open Labels to pick several. Press Tab to accept a suggestion.
+- **GitHub issues** can appear alongside private tasks in one project. In Settings → Belki Today → GitHub issues, enter a project name and a public repository as `owner/repo`. Open **Projects** to see open issues from all authors, filter by title, number, author or label, and open an issue on GitHub. Belki checks for updates about every five minutes while visible. Each device caches the last successful list. No GitHub token is required.
+- **Add private task** saves to the vault. **New GitHub issue** starts a separate, blank draft. **Review on GitHub** opens the draft in your browser, where you can edit it and submit it publicly. Draft text is sent in the URL and may appear in browser history. The plugin never copies private tasks to GitHub. Edit or close public issues directly on GitHub.
 - **Calendar** shows read-only events in small rows above tasks. Tap a synced event to see the full title and source. [Run calendar sync on one machine](scripts/calendar/README.md) to share the schedule through your vault.
 - **Quarterly goals** shows progress from the Markdown checkboxes in `quarters/YYYY-QN.md`, for example `quarters/2027-Q1.md`. Tap to switch quarters, add or check off goals, or open the note. Looking ahead never creates an empty note.
 - **Radar** appears once you configure a feed in Settings → Belki Today. It accepts a JSON array or an object with `generatedAt` and `items`. Each item has a title and can include an ID (`id`), severity (`info`, `warning`, `critical`), detail, URL (`url`) and `since` timestamp. The feed refreshes every five minutes while visible. You can snooze items until tomorrow. Feed settings including the optional bearer token stay in local Obsidian storage on each device. Use HTTPS or a literal Tailscale IP on a connected tailnet. Radar requires Obsidian 1.8.7 or later.
@@ -127,7 +129,7 @@ The screenshots and linked guides below refer to upstream belki. Use the install
 - Full-screen mobile task composer.
 - Mobile task detail screen with back navigation.
 - Mobile-friendly date picker and repeat controls.
-- Task action menu includes Move to Today, Move to Tomorrow, Pick date, Clear date, Duplicate task, and Delete task.
+- The task menu includes editing, completion, dates, priority, labels, project moves, duplication and confirmed deletion.
 - Mobile keeps the global Quick Add flow rather than using the desktop floating composer.
 
 ### Optional Integrations

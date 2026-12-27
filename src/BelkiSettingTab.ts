@@ -1,3 +1,5 @@
+import { isValidRepository } from "./githubIssues";
+import { normalizeTaskProject } from "./projects";
 import { Radar } from "./views/Radar";
 import { App, Modal, Notice, Plugin, PluginSettingTab, Setting } from "obsidian";
 import type { SettingDefinitionItem } from "obsidian";
@@ -195,6 +197,7 @@ export class BelkiSettingTab extends PluginSettingTab {
           });
       });
 
+    this.renderGitHubSettings();
     this.renderCalendarSettings();
 
     new Setting(containerEl).setName("Fonts").setHeading();
@@ -272,6 +275,38 @@ export class BelkiSettingTab extends PluginSettingTab {
             this.renderSettings();
           });
       });
+  }
+
+  private renderGitHubSettings(): void {
+    const { settings } = this.plugin;
+    new Setting(this.containerEl).setName("GitHub issues").setHeading();
+    let project = settings.github?.project ?? "";
+    let repo = settings.github?.repo ?? "";
+    new Setting(this.containerEl).setName("Project")
+      .setDesc("New and existing tasks stay private in your vault.")
+      .addText(field => field.setPlaceholder("Project name").setValue(project).onChange(value => { project = value; }));
+    const connection = new Setting(this.containerEl).setName("Public repository")
+      .setDesc("Show open issues from everyone. Review and publish new issues on GitHub.")
+      .addText(field => field.setPlaceholder("owner/repository").setValue(repo).onChange(value => { repo = value; }));
+    const save = async () => {
+      await this.plugin.saveSettings();
+      this.plugin.refreshBelkiViews();
+      this.display();
+    };
+    connection.addButton(button => button.setButtonText(settings.github ? "Update" : "Connect").onClick(async () => {
+      const name = normalizeTaskProject(project);
+      if (!name || !isValidRepository(repo.trim())) {
+        new Notice("Enter a project name and a GitHub repository as owner/name.");
+        return;
+      }
+      settings.github = { project: name, repo: repo.trim() };
+      if (!settings.projectRegistry.includes(name)) settings.projectRegistry.push(name);
+      await save();
+    }));
+    if (settings.github) connection.addButton(button => button.setButtonText("Disconnect").onClick(async () => {
+      delete settings.github;
+      await save();
+    }));
   }
 
   private renderCalendarSettings(): void {

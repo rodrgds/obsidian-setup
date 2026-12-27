@@ -1,3 +1,4 @@
+import { GitHubProject } from "./GitHubProject";
 import { bindTaskTouch, type TouchDrag } from "./tasks/taskTouch";
 import { taskContextMenu } from "./tasks/taskContext";
 import { beginSubtaskDrag } from "./tasks/subtaskDrag";
@@ -114,6 +115,7 @@ const SORT_OPTIONS: Array<{ mode: BelkiSortMode; label: string }> = [
 
 export class TaskBoardView extends ItemView {
   private radar: Radar;
+  private github?: GitHubProject;
   private progress?: HTMLButtonElement;
   private mode: BoardViewMode = "upcoming";
   private selectedProject: string | null = null;
@@ -340,6 +342,7 @@ export class TaskBoardView extends ItemView {
     this.taskMenu?.hide();
     this.cancelDrag?.();
     this.radar.destroy();
+    this.github?.unmount();
     this.composerCleanup?.();
     this.composerCleanup = null;
     this.removeProjectMenu();
@@ -430,6 +433,8 @@ export class TaskBoardView extends ItemView {
   }
 
   private render(): void {
+    this.github?.unmount();
+    if (this.github?.repo !== this.settings.github?.repo) this.github = undefined;
     this.taskMenu?.hide();
     this.cancelDrag?.();
     this.composerCleanup?.();
@@ -605,13 +610,15 @@ export class TaskBoardView extends ItemView {
 
     for (const cleanProject of this.getActiveProjects()) {
       const count = activeTopLevel.filter((task) => normalizeTaskProject(task.project) === cleanProject).length;
+      const linked = this.settings.github?.project === cleanProject;
+      const label = linked ? cleanProject + " · GitHub issues and private tasks" : `${cleanProject} (${count})`;
       const button = projectsSection.createEl("button", {
         cls: "belki-project-button",
         attr: {
           type: "button",
-          title: `${cleanProject} (${count})`,
-          "aria-label": `${cleanProject} (${count})`,
-          "data-sidebar-label": `${cleanProject} (${count})`
+          title: label,
+          "aria-label": label,
+          "data-sidebar-label": label
         }
       });
       button.toggleClass(
@@ -627,7 +634,7 @@ export class TaskBoardView extends ItemView {
         .createSpan({ cls: "belki-project-dot" })
         .setCssStyles({ backgroundColor: color.regular });
       button.createSpan({ cls: "belki-nav-label", text: cleanProject });
-      button.createSpan({ cls: "belki-count", text: String(count) });
+      if (!linked) button.createSpan({ cls: "belki-count", text: String(count) });
       this.enableProjectDrop(button, cleanProject);
       button.addEventListener("click", () => {
         this.mode = "projects";
@@ -812,7 +819,9 @@ export class TaskBoardView extends ItemView {
     const header = main.createDiv({ cls: "belki-main-header" });
     const titleWrap = header.createDiv();
     titleWrap.createEl("h1", { text: this.getTitle() });
-    if (this.mode !== "upcoming") titleWrap.createDiv({
+    const linkedProjects = this.mode === "projects" && this.settings.github &&
+      (!this.selectedProject || this.selectedProject === this.settings.github.project);
+    if (this.mode !== "upcoming" && !linkedProjects) titleWrap.createDiv({
       cls: "belki-subtitle",
       text: activityData
         ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}`
@@ -844,7 +853,8 @@ export class TaskBoardView extends ItemView {
 
     this.renderTaskSections(sections, tasks);
 
-    if (!this.shouldShowContextualAddTask()) {
+    if (!this.shouldShowContextualAddTask() ||
+        (this.mode === "projects" && this.selectedProject === this.settings.github?.project)) {
       return;
     }
 
@@ -1242,25 +1252,35 @@ export class TaskBoardView extends ItemView {
           active.filter((task) => normalizeTaskProject(task.project) === project)
         );
 
+        const linked = this.settings.github?.project === project ? this.settings.github : undefined;
+        const heading = linked && this.selectedProject ? "Private tasks" : project;
+        const projectSection = this.createSection(parent, heading, linked && !this.selectedProject ? null : projectTasks.length, header => {
+          this.renderProjectActionsButton(header, project);
+        });
+        this.enableProjectDrop(projectSection, project);
+        if (linked && !this.selectedProject && projectTasks.length) {
+          projectSection.createDiv({ cls: "belki-issue-status", text: "Private tasks" });
+        }
         if (this.settings.groupBy === "none") {
-          const section = this.createSection(parent, project, projectTasks.length, (header) => {
-            this.renderProjectActionsButton(header, project);
-          });
-          this.enableProjectDrop(section, project);
-          this.renderTaskList(section, projectTasks);
+          if (!linked || projectTasks.length) this.renderTaskList(projectSection, projectTasks);
         } else {
-          // Project header (no task count — shown per-group below)
-          const projectSection = this.createSection(parent, project, projectTasks.length, (header) => {
-            this.renderProjectActionsButton(header, project);
-          });
-          this.enableProjectDrop(projectSection, project);
-
           const groups = this.groupTasks(projectTasks);
           for (const [groupName, groupTasks] of groups) {
             const sub = projectSection.createDiv({ cls: "belki-task-group" });
             sub.createDiv({ cls: "belki-task-group-label", text: groupName });
             this.renderTaskList(sub, groupTasks);
           }
+        }
+        if (linked) {
+          const add = projectSection.createEl("button", { cls: "belki-add-inline" });
+          createBelkiIcon(add, "add", { className: "belki-add-plus", size: 18 });
+          add.createSpan({ cls: "belki-add-text", text: "Add private task" });
+          add.onclick = () => {
+            this.selectedProject = project;
+            this.openContextualTaskComposer();
+          };
+          this.github ??= new GitHubProject(this.app, linked.repo);
+          this.github.render(projectSection);
         }
       }
       return;
@@ -1693,6 +1713,7 @@ export class TaskBoardView extends ItemView {
         new RenameProjectModal(this.app, project, this.getActiveProjects(), async (newName) => {
           await this.store.renameProject(project, newName);
           if (this.selectedProject === project) this.selectedProject = newName;
+          if (this.settings.github?.project === project) this.settings.github.project = newName;
           const preservedColor = this.settings.projectColors[project];
           if (preservedColor) {
             this.settings.projectColors[newName] = preservedColor;
@@ -1721,6 +1742,7 @@ export class TaskBoardView extends ItemView {
         ).length;
         new DeleteProjectModal(this.app, project, taskCount, async () => {
           await this.store.deleteProject(project);
+          if (this.settings.github?.project === project) delete this.settings.github;
           delete this.settings.projectColors[project];
           this.settings.projectRegistry = this.settings.projectRegistry.filter((p) => p !== project);
           if (this.selectedProject === project) {
@@ -2214,7 +2236,7 @@ export class TaskBoardView extends ItemView {
     row.addEventListener("keydown", event => {
       if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
         this.openTaskMenu(task, row);
-      } else if (event.target !== row || event.repeat) return;
+      } else if (event.target !== row || event.repeat || row.matches("button")) return;
       else if (event.key === "Enter") this.openTaskDetail(task);
       else if (event.key === "Delete") this.openDeleteTaskConfirmation(task);
       else if (event.key === " ") void this.store.toggleComplete(task.id);
@@ -2695,6 +2717,7 @@ export class TaskBoardView extends ItemView {
 
       for (const [index, task] of matches.entries()) {
         const result = results.createEl("button", { cls: "belki-search-result" });
+        this.bindTaskInteractions(result, task);
         result.toggleClass("is-selected", index === selectedIndex);
         result.createDiv({ cls: "belki-search-title", text: task.title });
         if (task.description) {
