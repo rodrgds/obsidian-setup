@@ -13,9 +13,12 @@ export function renderCalendarEventRow(
   const eventTime = formatCalendarEventTime(event);
   const destination = resolveCalendarEventDestination(event, feed);
   const accessibilityLabel = calendarEventAccessibilityLabel(event, eventTime);
+  const synced = event.feedId.startsWith("vault:");
   const row = parent.createDiv({
-    cls: `belki-calendar-event-row${destination ? " is-clickable" : ""}`,
-    attr: destination
+    cls: `belki-calendar-event-row${destination || synced ? " is-clickable" : ""}`,
+    attr: synced ? {
+      role: "button", tabindex: "0", "aria-expanded": "false", "aria-label": accessibilityLabel
+    } : destination
       ? {
           role: "button",
           tabindex: "0",
@@ -42,7 +45,21 @@ export function renderCalendarEventRow(
     text: event.title
   });
 
-  if (destination) {
+  if (synced) {
+    const details = row.createSpan({ cls: "belki-event-details", text: event.calendarName });
+    details.hidden = true;
+    const toggle = () => {
+      details.hidden = !details.hidden;
+      row.setAttr("aria-expanded", String(!details.hidden));
+    };
+    row.onclick = toggle;
+    row.onkeydown = e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+    };
+  } else if (destination) {
     createBelkiIcon(row, "external-link", {
       className: "belki-calendar-event-link-icon",
       size: 14

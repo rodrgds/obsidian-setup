@@ -1,0 +1,25 @@
+name: belki-calendar
+services:
+  sync:
+    image: node:22-bookworm-slim@sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
+    command: ["node", "/app/sync.cjs"]
+    restart: unless-stopped
+    user: "${SYNC_USER:?specify uid:gid}"
+    environment:
+      TZ: "${TZ:-Europe/Lisbon}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 64
+    volumes:
+      - ./sync.cjs:/app/sync.cjs:ro
+      - config:/config:ro
+      - ${CALENDAR_DIR:?set the output directory}:/output
+    logging:
+      driver: json-file
+      options: { max-size: "2m", max-file: "2" }
+volumes:
+  config:
+    external: true
+    name: belki-calendar-config

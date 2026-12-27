@@ -95,13 +95,10 @@
 }
 
 .belki-calendar-event-strip {
-  background: color-mix(in srgb, var(--belki-muted) 5%, transparent);
-  border: 1px solid var(--belki-border-soft);
-  border-radius: 8px;
   display: grid;
   gap: 4px;
-  margin: 8px 0 8px 0;
-  padding: 6px;
+  margin: 6px 0;
+  padding: 0;
   position: relative;
 }
 

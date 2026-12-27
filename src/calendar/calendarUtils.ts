@@ -145,7 +145,8 @@ export function formatCalendarEventTime(event: CalendarEvent): string {
 
   const formatter = new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
-    minute: "2-digit"
+    minute: "2-digit",
+    hourCycle: "h23"
   });
   const startText = formatter.format(start);
 
@@ -153,7 +154,7 @@ export function formatCalendarEventTime(event: CalendarEvent): string {
     return startText;
   }
 
-  return `${startText}-${formatter.format(end)}`;
+  return `${startText}–${formatter.format(end)}`;
 }
 
 export function filterVisibleCalendars(

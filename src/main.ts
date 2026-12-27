@@ -39,6 +39,7 @@ export default class BelkiPlugin extends Plugin {
   settings: BelkiSettings;
   store: TaskStore;
   calendarService: CalendarService;
+  private calendarRead = 0;
   private reloadDebounceTimer: number | null = null;
   private storeInitializationGate = new InitializationGate();
   private storeInitializationError: string | null = null;
@@ -166,6 +167,7 @@ export default class BelkiPlugin extends Plugin {
 
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
+        if (file.path === this.calendarPath || oldPath === this.calendarPath) void this.loadVaultCalendar();
         if (
           this.store.isTaskStorageFile(oldPath) ||
           this.store.isTaskStorageFile(file.path)
@@ -177,6 +179,7 @@ export default class BelkiPlugin extends Plugin {
 
     this.registerEvent(
       this.app.vault.on("delete", (file) => {
+        if (file.path === this.calendarPath) void this.loadVaultCalendar();
         if (this.store.isTaskStorageFile(file.path)) {
           this.scheduleReload();
         }
@@ -568,7 +571,24 @@ export default class BelkiPlugin extends Plugin {
     }, 300);
   }
 
+  private get calendarPath(): string {
+    return this.settings.dataFolderPath + "/Calendar/events.json";
+  }
+
+  private async loadVaultCalendar(): Promise<void> {
+    const version = ++this.calendarRead;
+    const file = this.app.vault.getFileByPath(this.calendarPath);
+    try {
+      if (file && file.stat.size > 2_000_000) throw new Error("Oversized calendar");
+      const contents = file ? await this.app.vault.read(file) : null;
+      if (version === this.calendarRead) this.calendarService.updateSnapshot(contents);
+    } catch {
+      if (version === this.calendarRead) new Notice("Couldn’t load the synced calendar. Keeping the last available events.");
+    }
+  }
+
   private refreshIfTaskFile(file: TAbstractFile): void {
+    if (file.path === this.calendarPath && this.storeInitialized) void this.loadVaultCalendar();
     if (!this.store.isTaskStorageFile(file.path)) return;
     if (this.store.isCurrentlyWriting(file.path)) return;
     this.scheduleReload();
@@ -582,6 +602,7 @@ export default class BelkiPlugin extends Plugin {
       try {
         await this.store.load();
         this.storeInitialized = true;
+        void this.loadVaultCalendar();
         void this.calendarService.refreshStartup();
       } catch (error) {
         this.storeInitializationError = "belki could not initialize task storage.";

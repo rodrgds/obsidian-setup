@@ -307,7 +307,10 @@ export class TaskBoardView extends ItemView {
       this.renderPreservingMainScroll();
     });
     this.unsubscribeCalendar = this.calendarService.subscribe(() => {
-      this.renderPreservingMainScroll();
+      // A background sync must not replace an in-progress draft.
+      if (this.mode === "upcoming" && !this.composerOpen && !this.mobileComposerOpen && !this.searchOpen) {
+        this.renderPreservingMainScroll();
+      }
     });
     const ownerWindow = this.containerEl.ownerDocument.defaultView || window;
     this.registerDomEvent(ownerWindow, "focus", () => this.refreshSidebarAddTaskShortcut());
@@ -819,6 +822,10 @@ export class TaskBoardView extends ItemView {
       this.progress.onclick = () => new QuarterGoals(this.app).open();
       void showProgress(this.app, this.progress);
       this.radar.render(strip);
+      const synced = this.calendarService.syncedCalendar;
+      if (synced && synced.day < yesterdayIso()) {
+        strip.createSpan({ cls: "belki-calendar-stale", text: "Calendar last synced " + formatShortDate(synced.day) });
+      }
     }
 
     const storageError = this.storageInitialization?.getError();

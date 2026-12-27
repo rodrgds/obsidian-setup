@@ -1241,3 +1241,29 @@ function flushAsyncWork(): Promise<void> {
     setImmediate(resolve);
   });
 }
+
+test("vault events survive offline refresh and are replaced, never appended, on sync", async () => {
+  const service = new CalendarService({
+    settings: { ...testSettings(), icalCalendarFeeds: [] },
+    provider: new FakeIcalProvider(),
+    saveSettings: async () => {},
+    onChanged: () => {}
+  });
+  const day = "2026-03-10";
+  const event = { title: "Out of office", calendarName: "Team", start: day, end: "2026-03-12",
+    allDay: true, url: "https://example.org", calendarColor: "untrusted" };
+  const publish = (events: unknown[]) => service.updateSnapshot(JSON.stringify({version: 1, day, events}));
+  publish([event]);
+  await service.refreshStartup();
+  assert.deepEqual(service.getEventDatesInRange(service.getTaskViewCalendarRange(day)), [day, "2026-03-11"]);
+  const row = service.getEventsForDate(day)[0];
+  assert.equal(row.url, undefined);
+  assert.notEqual(row.calendarColor, "untrusted");
+  assert.throws(() => publish([{...event, start: "invalid"}]));
+  assert.equal(service.getEventsForDate(day).length, 1);
+  publish([{ ...event, title: "Updated" }]);
+  assert.deepEqual(service.getEventsForDate(day).map(e => e.title), ["Updated"]);
+  service.updateSnapshot(null);
+  assert.deepEqual(service.getEventsForDate(day), []);
+  service.dispose();
+});

@@ -287,6 +287,12 @@ export class BelkiSettingTab extends PluginSettingTab {
     });
 
     const service = this.plugin.calendarService;
+    const synced = service.syncedCalendar;
+    if (synced) {
+      new Setting(this.containerEl)
+        .setName("Synced through this vault")
+        .setDesc([synced.names.join(", "), "Updated " + synced.day].filter(Boolean).join(" · "));
+    }
     const state = service.getConnectionState();
 
     new Setting(this.containerEl)
@@ -324,6 +330,7 @@ export class BelkiSettingTab extends PluginSettingTab {
     }
 
     const calendars = service.getCalendars();
+    if (!calendars.length && synced) return;
     if (calendars.length === 0) {
       this.containerEl.createDiv({
         cls: "setting-item-description",

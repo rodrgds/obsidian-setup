@@ -1,3 +1,4 @@
+import { parseCalendarSnapshot, type CalendarSnapshot } from "./vaultCalendar";
 import type { BelkiSettings } from "../settings";
 import { todayIso } from "../dateUtils";
 import type {
@@ -117,19 +118,24 @@ export class CalendarService {
     return this.dataVersion;
   }
 
-  getEventsForDate(date: string): CalendarEvent[] {
-    if (!this.shouldShowEvents()) {
-      return [];
-    }
+  private snapshot?: CalendarSnapshot;
 
+  get syncedCalendar() {
+    return this.snapshot;
+  }
+
+  updateSnapshot(raw: string | null): void {
+    if (this.disposed || (raw === null && !this.snapshot)) return;
+    this.snapshot = raw === null ? undefined : parseCalendarSnapshot(raw);
+    this.rebuildEventsByDate();
+    this.notifyViews();
+  }
+
+  getEventsForDate(date: string): CalendarEvent[] {
     return [...(this.eventsByDate.get(date) || [])].sort(compareCalendarEvents);
   }
 
   getEventDatesInRange(range: CalendarFetchRange): string[] {
-    if (!this.shouldShowEvents()) {
-      return [];
-    }
-
     return [...this.eventsByDate.keys()]
       .filter((date) => date >= range.startDate && date < range.endDate)
       .sort();
@@ -348,7 +354,7 @@ export class CalendarService {
 
     this.lastRange = range;
     if (!this.shouldShowEvents()) {
-      this.eventsByDate.clear();
+      this.rebuildEventsByDate();
       this.partialErrors = [];
       this.error = undefined;
       this.notifyViews();
@@ -469,7 +475,7 @@ export class CalendarService {
 
   private rebuildEventsByDate(): void {
     const enabledFeedIds = new Set(this.getFeeds().filter((feed) => feed.enabled).map((feed) => feed.id));
-    const events: CalendarEvent[] = [];
+    const events: CalendarEvent[] = [...(this.snapshot?.events || [])];
     for (const [feedId, feedEvents] of this.eventsByFeed) {
       if (enabledFeedIds.has(feedId)) {
         events.push(...feedEvents);
