@@ -497,7 +497,8 @@
 
 .is-mobile .sectioned-sidebar-view .setup-calendar {
   --calendar-row: 40px;
-  padding-bottom: max(8px, var(--safe-area-inset-bottom, 0px));
+  /* Obsidian's mobile drawer already reserves the bottom safe area. */
+  padding-bottom: 4px;
 }
 
 .is-mobile .setup-calendar-paging button {
