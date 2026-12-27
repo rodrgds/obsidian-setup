@@ -259,7 +259,7 @@ export class AddTaskComposer {
 
     const readTitle = () => {
       const parsed = resolveTaskTitle(this.titleInput?.value || "", titleDate, options.projects);
-      dateRepeat.updateTitleDue(parsed.due);
+      dateRepeat.updateTitleDue(parsed.due, parsed.repeat);
       labels.updateTitleLabels(parsed.labels);
       projects.updateTitleProject(parsed.project);
       return parsed.title;

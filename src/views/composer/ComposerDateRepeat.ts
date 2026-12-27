@@ -32,7 +32,7 @@ export interface ComposerDateRepeatController {
   close: () => void;
   isOpen: () => boolean;
   getSelectedDue: () => string;
-  updateTitleDue: (value?: string) => void;
+  updateTitleDue: (value?: string, repeat?: RepeatRule) => void;
   getSelectedDeadline: () => string;
   getSelectedRepeat: () => RepeatRule | undefined;
 }
@@ -42,6 +42,7 @@ export function renderComposerDateRepeat(
 ): ComposerDateRepeatController {
   let selectedDue = options.defaultDue || "";
   let selectedRepeat: RepeatRule | undefined;
+  let manualRepeat = false;
   let selectedDeadline = "";
   let closeDueDatePopover: () => void = () => undefined;
   let closeDeadlinePanel: () => void = () => undefined;
@@ -170,6 +171,7 @@ export function renderComposerDateRepeat(
         if (selectedRepeat) new Notice("Date and repeat rule removed.");
         selectedDue = "";
         options.onPickDue(selectedDue);
+        manualRepeat = false;
         selectedRepeat = undefined;
         closeDueDatePopover();
         renderDueDateButton();
@@ -231,6 +233,7 @@ export function renderComposerDateRepeat(
       btn.addEventListener("click", (event) => {
         event.stopPropagation();
         if (!selectedDue) selectedDue = todayIso();
+        manualRepeat = true;
         selectedRepeat = repeatRulesEqual(preset.rule, selectedRepeat) ? undefined : preset.rule;
         closeDueDatePopover();
         options.clearOutsideListener();
@@ -249,6 +252,7 @@ export function renderComposerDateRepeat(
       options.clearOutsideListener();
       new CustomRepeatModal(options.app, selectedRepeat, (rule) => {
         if (!selectedDue) selectedDue = todayIso();
+        manualRepeat = true;
         selectedRepeat = rule;
         renderDueDateButton();
         renderRepeatChip();
@@ -293,6 +297,7 @@ export function renderComposerDateRepeat(
     createBelkiIcon(clearRepeat, "close");
     clearRepeat.addEventListener("click", (event) => {
       event.stopPropagation();
+      manualRepeat = true;
       selectedRepeat = undefined;
       renderRepeatChip();
       renderDueDateButton();
@@ -309,7 +314,11 @@ export function renderComposerDateRepeat(
       Boolean(options.deadlineWrap.querySelector(".belki-composer-popover:not(.is-hidden)")) ||
       Boolean(options.dueDateWrap.querySelector(".belki-date-popover:not(.is-hidden)")),
     getSelectedDue: () => selectedDue,
-    updateTitleDue: (value) => {
+    updateTitleDue: (value, repeat) => {
+      if (!manualRepeat && !repeatRulesEqual(selectedRepeat, repeat)) {
+        selectedRepeat = repeat;
+        renderRepeatChip();
+      }
       const due = (value ?? options.defaultDue) || (selectedRepeat ? todayIso() : "");
       if (due === selectedDue) return;
       selectedDue = due;

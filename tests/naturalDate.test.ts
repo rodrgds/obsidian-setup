@@ -47,7 +47,7 @@ test("quick-add tokens surrounding date expressions stay independent", () => {
 });
 
 test("a title must remain and unrecognized times, repeat phrases and links survive", () => {
-  for (const title of ["Tomorrow", "next Friday", "Every Monday", "Pay rent every Friday", "Review [[Monday]]", "Call tomorrow 9am", "Check July", "Do it tomorrow please", "Inbox #tomorrow", "Read https://example.org/today"]) {
+  for (const title of ["Tomorrow", "next Friday", "Every Monday", "Pay rent every other Friday", "Review [[Monday]]", "Call tomorrow 9am", "Check July", "Do it tomorrow please", "Inbox #tomorrow", "Read https://example.org/today"]) {
     assert.deepEqual(parseTaskDate(title, today), { title });
   }
 });
@@ -61,4 +61,24 @@ test("picker overrides a suggestion and clearing keeps the phrase literal", () =
   draft.pick("");
   assert.deepEqual(draft.resolve(raw, today), { title: raw, due: "" });
   assert.deepEqual(draft.resolve("Call Mum Friday", today), { title: "Call Mum", due: "2027-01-01" });
+});
+
+test("repeat suggestions work with labels, weekdays, intervals and a literal opt-out", () => {
+  const { title } = parseQuickAddTokens("Climb every mon, wed, fri #gym //training");
+  const draft = new TitleDate();
+  const result = draft.resolve(title, today);
+  assert.equal(result.title, "Climb");
+  assert.equal(result.due, "2026-12-28");
+  assert.deepEqual(result.repeat?.weekdays, [1, 3, 5]);
+  draft.pick("");
+  assert.equal(draft.resolve(title, today).title, title);
+  assert.equal(draft.resolve(title, today).repeat, undefined);
+  assert.equal(parseTaskDate("Water plants every! 3 days", today).repeat?.mode, "completedDate");
+  assert.equal(parseTaskDate("Water plants every! 3 days", today).repeat?.interval, 3);
+  assert.equal(parseTaskDate("Ler todas as sextas-feiras", today).due, "2027-01-01");
+  assert.equal(parseTaskDate("Ler a cada 2 semanas", today).title, "Ler");
+  assert.equal(parseTaskDate("Plan every weekday", today).due, "2026-12-28");
+  assert.equal(parseTaskDate("Rent every 1st", today).due, "2027-01-01");
+  assert.equal(parseTaskDate("Rent every 31st", "2027-02-01").due, "2027-02-28");
+  assert.equal(parseTaskDate("Call every Tuesday at 4", today).due, undefined);
 });

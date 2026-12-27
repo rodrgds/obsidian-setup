@@ -136,6 +136,10 @@ export function serializeRepeat(rule: RepeatRule): string {
 }
 
 export function getRepeatLabel(rule: RepeatRule): string {
+  if (rule.mode === "completedDate") {
+    const unit = { daily: "day", weekdays: "weekday", weekly: "week", monthly: "month", yearly: "year" }[rule.frequency];
+    return rule.interval + " " + unit + (rule.interval === 1 ? "" : "s") + " after completion";
+  }
   const normalized = normalizeRepeatRule(rule);
   const i = normalized.interval ?? 1;
   switch (normalized.frequency) {
@@ -174,6 +178,10 @@ export function getRepeatLabel(rule: RepeatRule): string {
 }
 
 export function getRepeatChipLabel(rule: RepeatRule): string {
+  if (rule.mode === "completedDate") {
+    const unit = { daily: "d", weekdays: " workdays", weekly: "w", monthly: "mo", yearly: "y" }[rule.frequency];
+    return "After " + rule.interval + (rule.interval === 1 && rule.frequency === "weekdays" ? " workday" : unit);
+  }
   const normalized = normalizeRepeatRule(rule);
   const i = normalized.interval ?? 1;
 
@@ -271,14 +279,16 @@ export function nextOccurrence(rule: RepeatRule, fromDate: string): string {
       const scheduled = normalized.mode === "scheduledDate";
       const targetDay = scheduled ? normalized.dayOfMonth ?? day : day;
       const targetMonth = scheduled ? normalized.month ?? month : month;
-      // Move from day one so a short target month cannot overflow into the next.
-      if (normalized.frequency === "monthly") {
-        date.setMonth(month - 1 + interval, 1);
-      } else {
-        date.setFullYear(year + interval, targetMonth - 1, 1);
-      }
-      const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
-      date.setDate(Math.min(targetDay, lastDay));
+      // A one-off date move can put the next anchored date in this same
+      // month or year. Clamp first so Feb 28 never repeats on Feb 28.
+      const place = (offset: number) => {
+        date.setFullYear(year + (normalized.frequency === "yearly" ? offset : 0),
+          normalized.frequency === "monthly" ? month - 1 + offset : targetMonth - 1, 1);
+        const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+        date.setDate(Math.min(targetDay, lastDay));
+      };
+      place(interval - 1);
+      if (toIsoDate(date) <= fromDate || !scheduled) place(interval);
       break;
     }
   }

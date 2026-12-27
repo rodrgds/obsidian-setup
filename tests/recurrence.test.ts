@@ -86,3 +86,9 @@ test("custom monthly rules retain their day and completion limit through Markdow
   assert.equal(task.completedDate, "2027-03-31");
   assert.equal(buildActivityData([task]).allTimeCount, 3);
 });
+
+test("moving an anchored calendar task across a month or year keeps the next future date", () => {
+  assert.equal(nextOccurrence({ ...daily, frequency: "yearly", month: 12, dayOfMonth: 10 }, "2027-01-15"), "2027-12-10");
+  assert.equal(nextOccurrence({ ...daily, frequency: "monthly", dayOfMonth: 28 }, "2027-01-02"), "2027-01-28");
+  assert.equal(nextOccurrence({ ...daily, frequency: "monthly", dayOfMonth: 31 }, "2027-02-28"), "2027-03-31");
+});

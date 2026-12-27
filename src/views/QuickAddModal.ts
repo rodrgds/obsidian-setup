@@ -1,3 +1,4 @@
+import { getRepeatLabel } from "../repeatUtils";
 import { App, Modal } from "obsidian";
 import { formatDueDateChip } from "../dateUtils";
 import { displayLabel } from "../labels";
@@ -68,22 +69,23 @@ export class QuickAddModal extends Modal {
       };
     };
     const preview = () => {
-      const { title, due, project, labels } = read();
+      const { title, due, repeat, project, labels } = read();
       addButton.disabled = saving || !title;
       chips.empty();
       if (due) chip(formatDueDateChip(due), () => date.pick(""));
+      if (repeat) chip(getRepeatLabel(repeat), () => date.pick(""));
       if (project) chip("//" + project, () => { input.value = removeTitleProject(input.value); });
       for (const label of labels) {
         chip(displayLabel(label), () => { input.value = removeTitleLabel(input.value, label); });
       }
     };
     const submit = async () => {
-      const { title, due, project, labels } = read();
+      const { title, due, repeat, project, labels } = read();
       if (!title || saving) return;
       saving = true;
       addButton.disabled = true;
       try {
-        await this.onSubmit({ title, due: due || undefined, project: normalizeTaskProject(project), labels });
+        await this.onSubmit({ title, due: due || undefined, repeat, project: normalizeTaskProject(project), labels });
         this.close();
       } finally {
         saving = false;

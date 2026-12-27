@@ -1,3 +1,5 @@
+import type { RepeatRule } from "./types";
+import { normalizeRepeatRule } from "./repeatUtils";
 import { todayIso, toIsoDate } from "./dateUtils";
 
 const weekdays = [
@@ -74,8 +76,58 @@ export function parseNaturalDate(text: string, today = todayIso()): string | und
   if (month) return calendarDay(Number(named[1] || named[4]), month, named[5] ? Number(named[5]) : undefined, today);
 }
 
+interface TaskDate {
+  title: string;
+  due?: string;
+  repeat?: RepeatRule;
+}
+
+function recurringTitle(title: string, today: string): TaskDate | undefined {
+  const match = /^(.+?)\s+(every!?|each|(?:a )?cada|todos os|todas as)\s+(.+)$/i.exec(title.trim());
+  if (!match) return;
+  const phrase = match[3].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const mode = match[2].endsWith("!") ? "completedDate" : "scheduledDate";
+  const date = new Date(today + "T12:00:00");
+  const rule: RepeatRule = { frequency: "daily", interval: 1, mode, ends: "never" };
+  const quantity = /^(?:([1-9]\d{0,2}) )?(days?|dias?|weekdays?|dias? uteis|weeks?|semanas?|months?|mes|meses|years?|anos?)$/.exec(phrase);
+  const monthly = /^(?:month on (?:the )?)?([1-9]|[12]\d|3[01])(?:st|nd|rd|th)$/.exec(phrase);
+  if (quantity) {
+    rule.interval = Number(quantity[1] || 1);
+    const unit = quantity[2];
+    if (/weekday|uteis/.test(unit)) {
+      rule.frequency = "weekdays";
+      if (date.getDay() % 6 === 0) date.setDate(date.getDate() + (date.getDay() === 6 ? 2 : 1));
+    } else if (/^(week|semana)/.test(unit)) rule.frequency = "weekly";
+    else if (/^m/.test(unit)) rule.frequency = "monthly";
+    else if (/^(year|ano)/.test(unit)) rule.frequency = "yearly";
+    if (mode === "scheduledDate") {
+      if (rule.frequency === "monthly" || rule.frequency === "yearly") rule.dayOfMonth = date.getDate();
+      if (rule.frequency === "yearly") rule.month = date.getMonth() + 1;
+    }
+  } else if (mode === "completedDate") return;
+  else if (monthly) {
+    rule.frequency = "monthly";
+    const day = rule.dayOfMonth = Number(monthly[1]);
+    if (date.getDate() > day) date.setMonth(date.getMonth() + 1, 1);
+    date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
+  } else {
+    const days = phrase.split(/\s*(?:,\s*(?:and )?| and | e )\s*/).map(word =>
+      weekdays.findIndex(names => names.includes(word.replace(/s?-feiras?$/, "").replace(/s$/, ""))));
+    if (days.some(day => day < 0)) return;
+    rule.frequency = "weekly";
+    rule.weekdays = days;
+    const distance = Math.min(...days.map(day => (day - date.getDay() + 7) % 7));
+    date.setDate(date.getDate() + distance);
+  }
+  return { title: match[1], due: toIsoDate(date), repeat: normalizeRepeatRule(rule) };
+}
+
 /** Only consume a trailing phrase when there is a separate task title. */
-export function parseTaskDate(title: string, today = todayIso()): { title: string; due?: string } {
+export function parseTaskDate(title: string, today = todayIso()): TaskDate {
+  const recurring = recurringTitle(title, today);
+  if (recurring) return recurring;
+  // Never peel a bare weekday off a schedule we don't understand.
+  if (/\b(?:every!?|each|cada|todas as|todos os)\s+(?:other\s+)?\S+$/i.test(title.trim())) return { title };
   const words = title.trim().split(/\s+/);
   // Longest supported phrase is "para 2 de janeiro de 2027".
   for (let i = Math.max(0, words.length - 6); i < words.length; i++) {
@@ -98,11 +150,11 @@ export class TitleDate {
     if (!due) this.ignored = this.suggestion;
   }
 
-  resolve(title: string, today = todayIso()): { title: string; due?: string } {
+  resolve(title: string, today = todayIso()): TaskDate {
     const parsed = parseTaskDate(title, today);
     this.suggestion = parsed.due;
     if (this.ignored !== parsed.due) this.ignored = undefined;
     if (this.ignored || !parsed.due) return { title, due: this.picked };
-    return { title: parsed.title, due: this.picked || parsed.due };
+    return { ...parsed, due: this.picked || parsed.due };
   }
 }
