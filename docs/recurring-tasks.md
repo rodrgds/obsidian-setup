@@ -5,7 +5,7 @@ Type a schedule at the end of the task title in Quick Add or the task composer. 
 | Type | Result |
 | --- | --- |
 | `Practice every day` | Daily, starting today |
-| `Climb every mon, wed, fri #gym` | The next matching weekday, including today |
+| `Climb every mon, wed, fri #Personal @gym` | The next matching weekday, including today |
 | `Water plants every! 3 days` | Three days after each completion |
 | `Call every weekday` | Monday through Friday |
 | `Pay rent every 1st` | The first of each month |

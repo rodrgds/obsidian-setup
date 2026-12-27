@@ -1,5 +1,4 @@
 export type BelkiIconName =
-  | "activity"
   | "add"
   | "archive"
   | "attachment"
@@ -34,7 +33,6 @@ export type BelkiIconName =
 export type BelkiIconInput = BelkiIconName | (string & {});
 
 export const BELKI_ICON_MAP: Record<BelkiIconName, string> = {
-  activity: "chart-no-axes-column",
   add: "plus",
   archive: "archive",
   attachment: "paperclip",

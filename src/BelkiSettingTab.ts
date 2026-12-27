@@ -515,7 +515,7 @@ export class BelkiSettingTab extends PluginSettingTab {
       .setName("Add label")
       .setDesc("Create a label without assigning it to a task yet.")
       .addText((text) => {
-        text.setPlaceholder("#label").onChange((value) => {
+        text.setPlaceholder("@label").onChange((value) => {
           pendingLabel = value;
         });
       })

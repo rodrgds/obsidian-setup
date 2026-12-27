@@ -478,3 +478,38 @@
   background: var(--belki-hover);
   color: var(--belki-text);
 }
+
+.belki-project-dot.has-icon,
+.belki-root.is-sidebar-collapsed .belki-project-dot.has-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: middle;
+}
+.belki-project-dot.has-icon :is(svg,img) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.belki-project-dot.has-icon img {
+  border-radius: 22%;
+}
+.belki-main-header h1 .belki-project-dot {
+  margin-inline-end: 0.4em;
+  vertical-align: middle;
+}
+.belki-main-header h1 .belki-project-dot.has-icon {
+  width: 0.95em;
+  height: 0.95em;
+  vertical-align: -0.1em;
+}
+.belki-section-header h2 > .belki-project-dot {
+  margin-inline-end: 0.4em;
+}
+.belki-project-heading .belki-project-dot svg {
+  color: inherit;
+}

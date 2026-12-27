@@ -1,3 +1,5 @@
+import type { BelkiSettings } from "../settings";
+import { taskSuggestions } from "./taskSuggestions";
 import { attachWikilinkAutocomplete } from "./wikilinkAutocomplete";
 import { getRepeatLabel } from "../repeatUtils";
 import { App, Modal } from "obsidian";
@@ -7,7 +9,6 @@ import { TitleDate } from "../naturalDate";
 import { normalizeTaskProject } from "../projects";
 import type { CreateTaskInput } from "../types";
 import {
-  attachQuickAddAutocomplete,
   removeTitleLabel,
   removeTitleProject,
   resolveTaskTitle
@@ -21,6 +22,7 @@ export class QuickAddModal extends Modal {
     app: App,
     private labels: string[],
     private projects: string[],
+    private settings: BelkiSettings,
     private onSubmit: (input: CreateTaskInput) => Promise<void>,
     private defaultDue?: string
   ) {
@@ -38,12 +40,12 @@ export class QuickAddModal extends Modal {
       attr: {
         type: "text",
         "aria-label": "Task title",
-        placeholder: "Call Alex tomorrow #home",
+        placeholder: "Call Alex tomorrow #Personal @home",
         enterkeyhint: "done"
       }
     });
     this.closeTitleLinks = attachWikilinkAutocomplete(input, this.app);
-    this.closeDropdown = attachQuickAddAutocomplete(input, () => this.labels, () => this.projects);
+    this.closeDropdown = taskSuggestions(input, this.app, this.labels, this.projects, this.settings);
     const chips = contentEl.createDiv({ cls: "belki-quick-preview", attr: { "aria-live": "polite" } });
     const actions = contentEl.createDiv({ cls: "belki-quick-add-actions" });
     actions.createEl("button", {
@@ -81,7 +83,7 @@ export class QuickAddModal extends Modal {
       chips.empty();
       if (due) chip(formatDueDateChip(due), () => { this.defaultDue = undefined; date.pick(""); });
       if (repeat) chip(getRepeatLabel(repeat), () => { this.defaultDue = undefined; date.pick(""); });
-      if (project) chip("//" + project, () => { input.value = removeTitleProject(input.value); });
+      if (project) chip("#" + project, () => { input.value = removeTitleProject(input.value); });
       for (const label of labels) {
         chip(displayLabel(label), () => { input.value = removeTitleLabel(input.value, label); });
       }

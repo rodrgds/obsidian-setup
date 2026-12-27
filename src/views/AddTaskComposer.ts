@@ -1,3 +1,4 @@
+import { taskSuggestions } from "./taskSuggestions";
 import { App, Notice, Platform } from "obsidian";
 import { CreateTaskInput, PRIORITIES, Priority } from "../types";
 import { TitleDate } from "../naturalDate";
@@ -8,7 +9,7 @@ import {
   hasVisiblePriority
 } from "../priority";
 import { attachWikilinkAutocomplete } from "./wikilinkAutocomplete";
-import { attachQuickAddAutocomplete, removeTitleLabel, resolveTaskTitle } from "./quickAddAutocomplete";
+import { removeTitleLabel, resolveTaskTitle } from "./quickAddAutocomplete";
 import { createBelkiActionRow, createBelkiButton } from "../ui";
 import { createBelkiIcon } from "../ui/components/BelkiIcon";
 import { renderComposerAttachments } from "./composer/ComposerAttachments";
@@ -25,6 +26,7 @@ export interface ComposerOptions {
   labels: string[];
   labelColors: Record<string, string>;
   projectColors: Record<string, string>;
+  projectIcons?: Record<string, string>;
   defaultProject: string;
   defaultDue?: string;
   onCancel: () => void;
@@ -45,7 +47,7 @@ export class AddTaskComposer {
     this.titleInput = form.createEl("textarea", {
       cls: "belki-composer-title",
       attr: {
-        placeholder: isMobileSheet ? "Task name" : "Call Alex tomorrow #home",
+        placeholder: isMobileSheet ? "Task name" : "Call Alex tomorrow #Personal @home",
         enterkeyhint: "send",
         "aria-label": "Task title",
         rows: "1"
@@ -98,11 +100,7 @@ export class AddTaskComposer {
 
     const closeTitleLinks = attachWikilinkAutocomplete(this.titleInput, options.app);
     const closeWikilinkDropdown = attachWikilinkAutocomplete(descriptionInput, options.app);
-    const closeQuickAddDropdown = attachQuickAddAutocomplete(
-      this.titleInput,
-      () => options.labels,
-      () => options.projects
-    );
+    const closeQuickAddDropdown = taskSuggestions(this.titleInput, options.app, options.labels, options.projects, options);
     this.titleInput.addEventListener("keydown", (event) => {
       if (
         event.defaultPrevented ||
@@ -293,6 +291,7 @@ export class AddTaskComposer {
       footer: isMobileSheet ? chipRow : footer,
       projects: options.projects,
       projectColors: options.projectColors,
+      projectIcons: options.projectIcons,
       defaultProject: options.defaultProject,
       closePopovers: closeComposerPopovers,
       clearOutsideListener,

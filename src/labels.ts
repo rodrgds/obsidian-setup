@@ -1,7 +1,7 @@
 export function normalizeLabelName(label: string): string {
   return label
     .trim()
-    .replace(/^#+\s*/, "")
+    .replace(/^[#@]+\s*/, "")
     .toLocaleLowerCase("tr")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
@@ -10,7 +10,7 @@ export function normalizeLabelName(label: string): string {
 
 export function displayLabel(label: string): string {
   const normalized = normalizeLabelName(label);
-  return normalized ? `#${normalized}` : "#";
+  return normalized ? `@${normalized}` : "@";
 }
 
 export function dedupeLabels(labels: string[]): string[] {

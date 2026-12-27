@@ -1,3 +1,4 @@
+import { projectMark } from "../ui/projectMark";
 import { MarkdownRenderChild } from "obsidian";
 import type { App } from "obsidian";
 import { getLabelColor, getProjectColor } from "../colors";
@@ -121,15 +122,13 @@ export class DailyNoteCompletedBlock extends MarkdownRenderChild {
       const color = getProjectColor(project, this.settings.projectColors);
       const chip = meta.createSpan({ cls: "belki-daily-codeblock-chip" });
       chip.setCssStyles({ backgroundColor: color.light });
-      chip.createSpan({ cls: "belki-project-dot" }).setCssStyles({
-        backgroundColor: color.regular
-      });
+      projectMark(chip.createSpan({ cls: "belki-project-dot" }), color.regular, this.settings.projectIcons?.[project]);
       chip.createSpan({ text: project });
     }
 
     if (hasVisiblePriority(task.priority)) {
       meta.createSpan({
-        cls: `belki-daily-codeblock-chip belki-activity-priority ${getPriorityClass(task.priority)}`,
+        cls: `belki-daily-codeblock-chip belki-daily-feed-priority ${getPriorityClass(task.priority)}`,
         text: getPriorityDisplayLabel(task.priority)
       });
     }

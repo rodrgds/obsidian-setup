@@ -8,7 +8,7 @@ No. Tasks & Goals is a Todoist-**inspired** task manager. It does not connect to
 
 ## Where are my tasks stored?
 
-Inside your Obsidian vault, in the Tasks & Goals data folder (`_belki_files/` by default). See [Markdown storage](markdown-storage.md).
+In daily notes and `inbox/Tasks.md`. See [Markdown storage](markdown-storage.md).
 
 ---
 
@@ -34,7 +34,7 @@ Yes, because they are real vault files. If you do not want them to appear in sea
 
 ## Can I use Tasks & Goals alongside other task plugins?
 
-The plugin stores tasks in its configured data folder and goals in `quarters/`. It does not scan your entire vault. It should coexist with other plugins as long as they do not use the same file paths.
+The plugin stores tasks in daily notes and the Inbox and goals in `quarters/`. It does not scan your entire vault. It should coexist with other plugins as long as they do not use the same file paths.
 
 ---
 
@@ -46,7 +46,7 @@ Yes. Tasks & Goals is designed to work on both desktop and mobile. See [Mobile](
 
 ## Does Tasks & Goals track productivity or send analytics?
 
-No. The Activity view is calculated locally from completed tasks in your configured Tasks & Goals data folder. Tasks & Goals does not send analytics or telemetry.
+No. Tasks & Goals does not send analytics or telemetry.
 
 ---
 

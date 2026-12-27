@@ -112,7 +112,9 @@ export class Radar {
     this.button.dataset.level = items[0]?.severity === "critical" ? "critical"
       : this.error || stale ? "warning" : items[0]?.severity ?? "info";
     setIcon(this.button.createSpan(), "radar");
-    this.button.createSpan({ text: "Radar · " + status });
+    this.button.setAttribute("aria-label", "Radar · " + status);
+    this.button.createSpan({ cls: "belki-radar-name", text: "Radar ·" });
+    this.button.createSpan({ text: status });
     const body = this.modal?.contentEl;
     if (!body) return;
 

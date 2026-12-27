@@ -1,3 +1,4 @@
+import { projectMark } from "../ui/projectMark";
 import { openMobileTaskSheet } from "./MobileTaskSheet";
 import { startTaskSwipe } from "./tasks/taskSwipe";
 import { APP_ICON } from "../ui/appIcon";
@@ -11,13 +12,6 @@ import { startTaskDrag } from "./tasks/taskDrag";
 import { QuarterGoals, quarterPath, showProgress } from "./QuarterGoals";
 import { Radar } from "./Radar";
 import { App, ItemView, Menu, Modal, Notice, Platform, WorkspaceLeaf } from "obsidian";
-import {
-  ActivityData,
-  buildActivityData,
-  formatActivityDate,
-  formatActivityDayHeading,
-  getActivityDataSignature
-} from "../activityData";
 import { getLabelColor, getProjectColor } from "../colors";
 import {
   compareIsoDates,
@@ -135,8 +129,6 @@ export class TaskBoardView extends ItemView {
   private activeLabel: string | null = null;
   private dailyNoteDate: string | null = null;
   private dailyNoteSourcePath: string | null = null;
-  private activitySelectedDate: string | null = null;
-  private activityCache: { signature: string; data: ActivityData } | null = null;
   private taskMenu?: Menu;
   private cancelDrag?: () => void;
   private sortPopoverOpen = false;
@@ -574,7 +566,6 @@ export class TaskBoardView extends ItemView {
     this.renderNavButton(nav, "Upcoming", "upcoming", this.getUpcomingTasks(activeTopLevel).length, "upcoming");
     this.renderNavButton(nav, "Filters & Labels", "filters", undefined, "filters");
     this.renderNavButton(nav, "Projects", "projects", undefined, "projects");
-    this.renderNavButton(nav, "Activity", "activity", undefined, "activity");
 
     const projectsSection = sidebar.createDiv({ cls: "belki-sidebar-section" });
     const projectsHeadingRow = projectsSection.createDiv({ cls: "belki-sidebar-heading-row" });
@@ -624,9 +615,7 @@ export class TaskBoardView extends ItemView {
         "--belki-project-bg": color.light,
         "--belki-project-color": color.regular
       });
-      button
-        .createSpan({ cls: "belki-project-dot" })
-        .setCssStyles({ backgroundColor: color.regular });
+      projectMark(button.createSpan({ cls: "belki-project-dot" }), color.regular, this.settings.projectIcons?.[cleanProject]);
       button.createSpan({ cls: "belki-nav-label", text: cleanProject });
       if (!linked) button.createSpan({ cls: "belki-count", text: String(count) });
       this.enableProjectDrop(button, cleanProject);
@@ -802,30 +791,33 @@ export class TaskBoardView extends ItemView {
     const main = parent.createEl("main", { cls: "belki-main" });
     const tasks = this.store.getTasks();
     const visible = this.getVisibleTasks(tasks);
-    const activityData = this.mode === "activity" ? this.getActivityData(tasks) : null;
 
     const header = main.createDiv({ cls: "belki-main-header" });
     const titleWrap = header.createDiv();
-    titleWrap.createEl("h1", { text: this.getTitle() });
+    const heading = titleWrap.createEl("h1");
+    if (this.mode === "projects" && this.selectedProject) {
+      const project = this.selectedProject;
+      projectMark(heading.createSpan({ cls: "belki-project-dot" }),
+        getProjectColor(project, this.settings.projectColors).regular, this.settings.projectIcons?.[project]);
+    }
+    heading.appendText(this.getTitle());
     const linkedProjects = this.mode === "projects" && this.settings.github &&
       (!this.selectedProject || this.selectedProject === this.settings.github.project);
     if (this.mode !== "upcoming" && !linkedProjects) titleWrap.createDiv({
       cls: "belki-subtitle",
-      text: activityData
-        ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}`
-        : `${visible.length} task${visible.length === 1 ? "" : "s"}`
+      text: `${visible.length} task${visible.length === 1 ? "" : "s"}`
     });
     if (this.mode === "upcoming") {
-      this.progress = header.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
+      const tools = header.createDiv({ cls: "belki-upcoming-tools" });
+      this.radar.render(tools);
+      this.progress = tools.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
       this.progress.onclick = () => new QuarterGoals(this.app).open();
       void showProgress(this.app, this.progress);
-      const strip = main.createDiv({ cls: "belki-upcoming-tools" });
-      this.radar.render(strip);
       const synced = this.calendarService.syncedCalendar;
       if (synced && synced.day < yesterdayIso()) {
-        strip.createSpan({ cls: "belki-calendar-stale", text: "Calendar last synced " + formatShortDate(synced.day) });
+        titleWrap.createDiv({ cls: "belki-calendar-stale", text: "Calendar last synced " + formatShortDate(synced.day) });
       }
-    } else if (this.mode !== "activity" && this.mode !== "daily-note") {
+    } else if (this.mode !== "daily-note") {
       this.renderSortingControl(header);
     }
 
@@ -887,6 +879,7 @@ export class TaskBoardView extends ItemView {
         labels: this.getAllLabels(),
         labelColors: this.settings.labelColors,
         projectColors: this.settings.projectColors,
+        projectIcons: this.settings.projectIcons,
         onEnsureLabel: label => this.ensureLabelColor(label),
         onSubmit: input => this.createTaskFromComposer(input),
         onClose: () => { this.sheet = undefined; }
@@ -960,6 +953,7 @@ export class TaskBoardView extends ItemView {
       labels: this.getAllLabels(),
       labelColors: this.settings.labelColors,
       projectColors: this.settings.projectColors,
+      projectIcons: this.settings.projectIcons,
       defaultProject: context.defaultProject,
       defaultDue: context.defaultDue,
       onCancel: onClose,
@@ -1188,6 +1182,12 @@ export class TaskBoardView extends ItemView {
         const heading = linked && this.selectedProject ? "Private tasks" : project;
         const projectSection = this.createSection(parent, heading, linked && !this.selectedProject ? null : projectTasks.length, header => {
           this.renderProjectActionsButton(header, project);
+          if (!this.selectedProject) {
+            const title = header.querySelector<HTMLElement>(".belki-project-heading") ?? header.querySelector("h2")!;
+            const mark = title.createSpan({ cls: "belki-project-dot" });
+            projectMark(mark, getProjectColor(project, this.settings.projectColors).regular, this.settings.projectIcons?.[project]);
+            title.prepend(mark);
+          }
         });
         this.enableProjectDrop(projectSection, project);
         if (linked && !this.selectedProject && projectTasks.length) {
@@ -1225,11 +1225,6 @@ export class TaskBoardView extends ItemView {
 
     if (this.mode === "filters") {
       this.renderFiltersAndLabels(parent, allTasks);
-      return;
-    }
-
-    if (this.mode === "activity") {
-      this.renderActivityView(parent, allTasks);
       return;
     }
 
@@ -1283,76 +1278,6 @@ export class TaskBoardView extends ItemView {
     }
   }
 
-  private renderActivityView(parent: HTMLElement, allTasks: BelkiTask[]): void {
-    const data = this.getActivityData(allTasks);
-    const selectedDate = this.activitySelectedDate || data.defaultSelectedDate || todayIso();
-    const selectedTasks = data.byDate.get(selectedDate) || [];
-
-    const activity = parent.createDiv({ cls: "belki-activity" });
-
-    if (data.allTimeCount === 0) {
-      activity.createDiv({
-        cls: "belki-activity-empty",
-        text: "No completed tasks yet. Complete a task and your activity will appear here."
-      });
-      return;
-    }
-
-    const dashboard = activity.createDiv({ cls: "belki-activity-dashboard" });
-    const dashboardTop = dashboard.createDiv({ cls: "belki-activity-dashboard-top" });
-    dashboardTop.createSpan({ cls: "belki-activity-tab is-active", text: "Overview" });
-
-    const summary = dashboard.createDiv({ cls: "belki-activity-summary" });
-    this.renderActivitySummaryCard(summary, "Today", data.todayCount);
-    this.renderActivitySummaryCard(summary, "Yesterday", data.yesterdayCount);
-    this.renderActivitySummaryCard(summary, "This week", data.weekCount);
-    this.renderActivitySummaryCard(summary, "This month", data.monthCount);
-    this.renderActivitySummaryCard(summary, "All time", data.allTimeCount);
-    this.renderActivitySummaryCard(summary, "Current streak", `${data.currentStreak}d`);
-
-    const heatmapSection = dashboard.createDiv({ cls: "belki-activity-panel" });
-    const heatmapHeader = heatmapSection.createDiv({ cls: "belki-activity-panel-header" });
-    heatmapHeader.createEl("h2", { text: "Completed tasks" });
-    heatmapHeader.createSpan({ text: "Last 26 weeks" });
-
-    const heatmapScroller = heatmapSection.createDiv({ cls: "belki-activity-heatmap-scroll" });
-    const heatmap = heatmapScroller.createDiv({ cls: "belki-activity-heatmap" });
-    for (const day of data.heatmapDays) {
-      const cell = heatmap.createEl("button", {
-        cls: `belki-activity-day level-${day.level}`,
-        attr: {
-          type: "button",
-          title: `${formatActivityDate(day.date)} · ${day.count} completed`,
-          "aria-label": `${formatActivityDate(day.date)}: ${day.count} completed tasks`
-        }
-      });
-      cell.toggleClass("is-selected", day.date === selectedDate);
-      cell.addEventListener("click", () => {
-        this.activitySelectedDate = day.date;
-        this.renderPreservingMainScroll();
-      });
-    }
-
-    const feed = activity.createDiv({ cls: "belki-activity-feed" });
-    const feedHeader = feed.createDiv({ cls: "belki-activity-feed-header" });
-    feedHeader.createEl("h2", {
-      text: formatActivityDayHeading(selectedDate, selectedTasks.length)
-    });
-
-    if (selectedTasks.length === 0) {
-      feed.createDiv({
-        cls: "belki-empty belki-empty-small",
-        text: "No tasks completed on this day."
-      });
-      return;
-    }
-
-    const list = feed.createDiv({ cls: "belki-activity-list" });
-    for (const task of selectedTasks) {
-      this.renderActivityFeedRow(list, task);
-    }
-  }
-
   private renderDailyNoteView(parent: HTMLElement): void {
     const date = this.dailyNoteDate;
     const daily = parent.createDiv({ cls: "belki-daily-note" });
@@ -1369,7 +1294,7 @@ export class TaskBoardView extends ItemView {
     const panel = daily.createDiv({ cls: "belki-daily-note-panel" });
     const header = panel.createDiv({ cls: "belki-daily-note-header" });
     header.createEl("h2", {
-      text: formatActivityDayHeading(date, tasks.length)
+      text: formatGroupHeader(date)
     });
     header.createSpan({
       text: tasks.length === 1 ? "1 completed task" : `${tasks.length} completed tasks`
@@ -1390,27 +1315,14 @@ export class TaskBoardView extends ItemView {
       return;
     }
 
-    const list = panel.createDiv({ cls: "belki-activity-list" });
+    const list = panel.createDiv({ cls: "belki-daily-feed-list" });
     for (const task of tasks) {
-      this.renderActivityFeedRow(list, task);
+      this.renderDailyTask(list, task);
     }
   }
 
-  private renderActivitySummaryCard(
-    parent: HTMLElement,
-    label: string,
-    value: number | string
-  ): void {
-    const card = parent.createDiv({ cls: "belki-activity-card" });
-    card.createDiv({ cls: "belki-activity-card-count", text: String(value) });
-    card.createDiv({
-      cls: "belki-activity-card-label",
-      text: label
-    });
-  }
-
-  private renderActivityFeedRow(parent: HTMLElement, task: BelkiTask): void {
-    const row = parent.createDiv({ cls: "belki-activity-row" });
+  private renderDailyTask(parent: HTMLElement, task: BelkiTask): void {
+    const row = parent.createDiv({ cls: "belki-daily-feed-row" });
     row.setAttr("role", "button");
     row.setAttr("tabindex", "0");
     row.addEventListener("click", (event) => {
@@ -1429,34 +1341,32 @@ export class TaskBoardView extends ItemView {
       }
     });
 
-    const title = row.createDiv({ cls: "belki-activity-row-title" });
+    const title = row.createDiv({ cls: "belki-daily-feed-row-title" });
     title.createSpan({ text: "You completed " });
-    renderLinkedText(task.title, title.createSpan({ cls: "belki-activity-task-title" }), {
+    renderLinkedText(task.title, title.createSpan({ cls: "belki-daily-feed-task-title" }), {
       app: this.app,
       sourcePath: task.sourcePath
     });
 
-    const meta = row.createDiv({ cls: "belki-activity-row-meta" });
+    const meta = row.createDiv({ cls: "belki-daily-feed-row-meta" });
     const project = normalizeTaskProject(task.project);
     if (project) {
       const projectColor = getProjectColor(project, this.settings.projectColors);
-      const projectChip = meta.createSpan({ cls: "belki-activity-project-chip" });
+      const projectChip = meta.createSpan({ cls: "belki-daily-feed-project-chip" });
       projectChip.setCssStyles({ backgroundColor: projectColor.light });
-      projectChip
-        .createSpan({ cls: "belki-project-dot" })
-        .setCssStyles({ backgroundColor: projectColor.regular });
+      projectMark(projectChip.createSpan({ cls: "belki-project-dot" }), projectColor.regular, this.settings.projectIcons?.[project]);
       projectChip.createSpan({ text: project });
     }
 
     if (hasVisiblePriority(task.priority)) {
       meta.createSpan({
-        cls: `belki-activity-priority ${getPriorityClass(task.priority)}`,
+        cls: `belki-daily-feed-priority ${getPriorityClass(task.priority)}`,
         text: getPriorityDisplayLabel(task.priority)
       });
     }
 
     for (const label of task.labels) {
-      const chip = meta.createSpan({ cls: "belki-activity-label", text: displayLabel(label) });
+      const chip = meta.createSpan({ cls: "belki-daily-feed-label", text: displayLabel(label) });
       const labelColor = getLabelColor(label, this.settings.labelColors);
       chip.setCssStyles({
         borderColor: labelColor.light,
@@ -1467,17 +1377,6 @@ export class TaskBoardView extends ItemView {
     if (meta.childElementCount === 0) {
       meta.createSpan({ text: "Completed" });
     }
-  }
-
-  private getActivityData(allTasks: BelkiTask[]): ActivityData {
-    const signature = getActivityDataSignature(allTasks);
-    if (this.activityCache?.signature === signature) {
-      return this.activityCache.data;
-    }
-
-    const data = buildActivityData(allTasks);
-    this.activityCache = { signature, data };
-    return data;
   }
 
   private renderFiltersAndLabels(parent: HTMLElement, allTasks: BelkiTask[]): void {
@@ -1646,6 +1545,11 @@ export class TaskBoardView extends ItemView {
           await this.store.renameProject(project, newName);
           if (this.selectedProject === project) this.selectedProject = newName;
           if (this.settings.github?.project === project) this.settings.github.project = newName;
+          const icons = this.settings.projectIcons;
+          if (icons && Object.hasOwn(icons, project)) {
+            icons[newName] = icons[project];
+            delete icons[project];
+          }
           const preservedColor = this.settings.projectColors[project];
           if (preservedColor) {
             this.settings.projectColors[newName] = preservedColor;
@@ -1676,6 +1580,7 @@ export class TaskBoardView extends ItemView {
           await this.store.deleteProject(project);
           if (this.settings.github?.project === project) delete this.settings.github;
           delete this.settings.projectColors[project];
+          delete this.settings.projectIcons?.[project];
           this.settings.projectRegistry = this.settings.projectRegistry.filter((p) => p !== project);
           if (this.selectedProject === project) {
             this.selectedProject = null;
@@ -1987,9 +1892,7 @@ export class TaskBoardView extends ItemView {
         this.render();
       };
       projectChip.setCssStyles({ backgroundColor: projectColor.light });
-      projectChip
-        .createSpan({ cls: "belki-project-dot" })
-        .setCssStyles({ backgroundColor: projectColor.regular });
+      projectMark(projectChip.createSpan({ cls: "belki-project-dot" }), projectColor.regular, this.settings.projectIcons?.[project]);
       projectChip.createSpan({ text: project });
     }
 
@@ -2195,6 +2098,7 @@ export class TaskBoardView extends ItemView {
       duplicate: () => this.openDuplicateTaskFlow(task),
       remove: () => this.openDeleteTaskConfirmation(task),
       projects: () => this.getActiveProjects(),
+      projectStyle: this.settings,
       labels: () => this.getAllLabels(),
       update: patch => {
         void this.store.updateTask(task.id, patch).catch(() => new Notice("Couldn’t update the task."));
@@ -2382,10 +2286,6 @@ export class TaskBoardView extends ItemView {
       return this.getCompletedDisplayTasks(tasks);
     }
 
-    if (this.mode === "activity") {
-      return [];
-    }
-
     if (this.mode === "daily-note") {
       return this.dailyNoteDate
         ? this.store.getCompletedTasksForDate(this.dailyNoteDate)
@@ -2512,9 +2412,6 @@ export class TaskBoardView extends ItemView {
     }
     if (this.mode === "completed") {
       return "Completed";
-    }
-    if (this.mode === "activity") {
-      return "Activity";
     }
     if (this.mode === "daily-note") {
       return "Daily Note";
@@ -2873,7 +2770,7 @@ class LabelPromptModal extends Modal {
       cls: "belki-label-prompt-input",
       attr: {
         type: "text",
-        placeholder: "#label"
+        placeholder: "@label"
       }
     });
 

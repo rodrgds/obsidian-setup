@@ -33,7 +33,7 @@ test("link text cannot create a schedule, labels or projects while typing", () =
 
 test("punctuation and markdown around links survive task controls", () => {
   const title = "Read ([[One  day #team //notes]]), [[two every week]]!";
-  const parsed = resolveTaskTitle(title + " every Friday #go //Writing", new TitleDate(), []);
+  const parsed = resolveTaskTitle(title + " every Friday @go #Writing", new TitleDate(), []);
   assert.equal(parsed.title, title);
   assert.equal(parsed.repeat?.frequency, "weekly");
   assert.deepEqual(parsed.labels, ["go"]);

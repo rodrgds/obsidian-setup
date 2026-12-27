@@ -6,7 +6,7 @@ Open Settings → Obsidian Setup → Tasks to configure the plugin.
 
 ## Data folder
 
-**Data folder path** — the vault folder where Tasks & Goals stores task data. Default: `_belki_files`.
+**Data folder** holds task metadata, attachments and calendar snapshots. It defaults to `_setup`.
 
 Changing this after you have existing tasks will not move your data. Move the folder manually and update this setting to match.
 
@@ -16,7 +16,9 @@ Changing this after you have existing tasks will not move your data. Move the fo
 
 Assign a color to each project. The color appears as a dot in the sidebar and on task cards.
 
-Projects can also receive a color when they are created. Auto colors are generated from the project name; explicit color overrides are stored in settings.
+New projects get a color based on their name unless you choose one.
+
+For a custom mark, map a project name to an Obsidian icon name or a base64 PNG, WebP or SVG data URL in `settings.projectIcons` in the plugin’s data.json. For example, `{"School":"graduation-cap"}`. The marks travel with the vault settings and work offline.
 
 ---
 
@@ -47,7 +49,7 @@ Sets the default sort order for task lists. This can also be changed per-session
 
 ## Daily Notes
 
-**Enable Daily Notes integration** allows Tasks & Goals to show completed tasks for the active daily note date.
+**Show completion reports** allows Tasks & Goals to show completed tasks for the active daily note date.
 
 **Daily note date format** controls how Tasks & Goals matches a note path to a date. Default: `YYYY-MM-DD`.
 

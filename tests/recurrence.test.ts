@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
-import { buildActivityData, getActivityDataSignature } from "../src/activityData";
 import { parseTasks } from "../src/parser";
 import { applyRepeatCompletion, getRepeatLabel, nextOccurrence, normalizeRepeatRule } from "../src/repeatUtils";
 import { serializeTasks } from "../src/serializer";
@@ -26,17 +25,6 @@ test("weekday intervals count workdays across weekends", () => {
 
 test("the default After 1 option ends after one completion", () => {
   assert.equal(normalizeRepeatRule({ ...daily, ends: "afterOccurrences" }).endsCount, 1);
-});
-
-test("activity counts recurring completions and links back to the current task", () => {
-  const [task] = parseTasks("- [ ] Read\n  due:: 2027-01-04\n  completedOccurrences:: 2027-01-02, 2027-01-03");
-  const activity = buildActivityData([task]);
-  assert.equal(activity.allTimeCount, 2);
-  assert.equal(activity.byDate.get("2027-01-02")?.[0], task);
-  const completed = { ...task, completed: true, completedDate: "2027-01-04",
-    completedOccurrences: [...task.completedOccurrences!, "2027-01-04"] };
-  assert.equal(buildActivityData([completed]).allTimeCount, 3);
-  assert.notEqual(getActivityDataSignature([task]), getActivityDataSignature([completed]));
 });
 
 test("late completions preserve the scheduled cadence or start from completion, as selected", () => {
@@ -84,7 +72,7 @@ test("custom monthly rules retain their day and completion limit through Markdow
   assert.equal(task.completed, true);
   assert.equal(task.repeat, undefined);
   assert.equal(task.completedDate, "2027-03-31");
-  assert.equal(buildActivityData([task]).allTimeCount, 3);
+  assert.deepEqual(task.completedOccurrences, ["2027-01-31", "2027-02-28", "2027-03-31"]);
 });
 
 test("moving an anchored calendar task across a month or year keeps the next future date", () => {

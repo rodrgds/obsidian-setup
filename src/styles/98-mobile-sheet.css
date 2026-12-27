@@ -215,7 +215,12 @@
   width: 32px;
 }
 
+.belki-task-sheet .belki-composer-chip-row > :is(.belki-date-picker-wrap, .belki-repeat-chip-wrap) {
+  order: -2;
+}
+
 .belki-task-sheet .belki-composer-project {
+  order: -1;
   width: auto;
   flex-wrap: nowrap;
 }
@@ -266,8 +271,4 @@
 
 body:has(.belki-task-sheet) > .belki-wikilink-dropdown {
   z-index: calc(var(--layer-modal) + 1);
-}
-
-body:has(.belki-task-sheet) > .belki-wikilink-dropdown[style*="top:"] {
-  transform: translateY(calc(-100% - 72px));
 }

@@ -100,7 +100,6 @@ export type BoardViewMode =
   | "inbox"
   | "upcoming"
   | "projects"
-  | "activity"
   | "completed"
   | "search"
   | "filters"

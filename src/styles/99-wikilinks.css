@@ -1,8 +1,3 @@
-/* Note suggestions measure the visible keyboard viewport themselves. */
-body:has(.belki-task-sheet) > .belki-wikilink-dropdown.setup-note-suggestions {
-  transform: none;
-}
-
 .setup-note-suggestions {
   overscroll-behavior: contain;
   border-radius: 12px;

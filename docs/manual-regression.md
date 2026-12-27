@@ -5,7 +5,7 @@ Use this checklist before a release or after changes that touch navigation, task
 ## Startup and navigation
 
 1. Load Tasks & Goals in a test vault and confirm the plugin opens without console errors.
-2. Navigate Inbox, Upcoming, Projects, Filters & Labels, Activity, Completed, and Search.
+2. Navigate Inbox, Upcoming, Projects, Filters & Labels, Completed, and Search.
 3. Confirm sidebar counters match the visible task lists.
 4. Collapse and expand the desktop sidebar.
 5. Reload Obsidian and confirm the collapsed state persists.
@@ -29,7 +29,7 @@ Use this checklist before a release or after changes that touch navigation, task
 14. Assign a custom shortcut in Obsidian Settings -> Hotkeys.
 15. Confirm the sidebar Add Task button shows the custom shortcut after returning to Tasks & Goals.
 16. Remove the custom shortcut and confirm the sidebar hint updates or hides as expected.
-17. Confirm mobile keeps the full-screen composer and global Quick Add behavior.
+17. Confirm mobile opens the compact sheet, using the active daily note’s date when applicable.
 
 ## Calendar subscriptions
 

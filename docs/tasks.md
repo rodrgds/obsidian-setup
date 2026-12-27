@@ -14,7 +14,7 @@ The quick-add composer lets you set:
 - Description
 - Attachments
 
-You can also type `#label` or `//project` directly in the title field. Tasks & Goals parses these tokens and applies them automatically when you save.
+You can also type `@label` or `#project` directly in the title field. Tasks & Goals parses these tokens and applies them automatically when you save.
 
 ---
 

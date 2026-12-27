@@ -18,7 +18,6 @@ Tasks & Goals is a calm Todoist-like task manager for Obsidian. Your tasks are s
 | [Labels and priorities](labels-and-priorities.md) | Labeling tasks and setting priority |
 | [Sorting and filtering](sorting-and-filtering.md) | Sorting, grouping, and filtering views |
 | [Attachments](attachments.md) | Adding files and images to tasks |
-| [Activity](activity.md) | Completed task history and stats |
 | [Daily Notes](daily-notes.md) | Show completed tasks in a Tasks & Goals panel or daily-note code block |
 | [Calendar Subscriptions](calendar-subscriptions.md) | Read-only inline iCal events in Upcoming |
 | [Mobile](mobile.md) | Using Tasks & Goals on mobile |

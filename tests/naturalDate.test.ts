@@ -37,7 +37,7 @@ test("specific dates accept calendar names and day-first numbers without overflo
 });
 
 test("quick-add tokens surrounding date expressions stay independent", () => {
-  const tokens = parseQuickAddTokens("Call Mum #home next Friday //family");
+  const tokens = parseQuickAddTokens("Call Mum @home next Friday #family");
   assert.deepEqual(parseTaskDate(tokens.title, today), { title: "Call Mum", due: "2027-01-01" });
   assert.equal(tokens.project, "family");
   assert.deepEqual(tokens.labels, ["home"]);
@@ -64,7 +64,7 @@ test("picker overrides a suggestion and clearing keeps the phrase literal", () =
 });
 
 test("repeat suggestions work with labels, weekdays, intervals and a literal opt-out", () => {
-  const { title } = parseQuickAddTokens("Climb every mon, wed, fri #gym //training");
+  const { title } = parseQuickAddTokens("Climb every mon, wed, fri @gym #training");
   const draft = new TitleDate();
   const result = draft.resolve(title, today);
   assert.equal(result.title, "Climb");

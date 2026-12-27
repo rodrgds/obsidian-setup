@@ -1,3 +1,4 @@
+import { projectMark } from "../../ui/projectMark";
 import { getProjectColor } from "../../colors";
 import type { BelkiColorPair } from "../../colors";
 import { normalizeTaskProject, uniqueRealProjects } from "../../projects";
@@ -12,6 +13,7 @@ export interface ComposerProjectsOptions {
   footer: HTMLElement;
   projects: string[];
   projectColors: Record<string, string>;
+  projectIcons?: Record<string, string>;
   defaultProject: string;
   closePopovers: () => void;
   clearOutsideListener: () => void;
@@ -43,6 +45,7 @@ export function renderComposerProjects(
     }
   });
   const projectDot = projectPicker.createSpan({ cls: "belki-project-dot belki-composer-project-dot" });
+  const projectIcons = options.projectIcons;
   const projectLabel = projectPicker.createSpan({ cls: "belki-project-trigger-label" });
   const projectMenu = createFragment().createDiv({
     cls: "belki-project-menu",
@@ -99,7 +102,7 @@ export function renderComposerProjects(
     const project = normalizeTaskProject(displayValue) || "";
     projectLabel.setText(project || "Inbox");
     if (!project) {
-      projectDot.setCssStyles({ backgroundColor: "var(--belki-faint)" });
+      projectMark(projectDot, "var(--belki-faint)");
       projectPicker.setCssStyles({
         backgroundColor: "var(--belki-hover)",
         borderColor: "var(--belki-border)"
@@ -108,7 +111,7 @@ export function renderComposerProjects(
     }
 
     const color = getProjectColor(project, options.projectColors);
-    projectDot.setCssStyles({ backgroundColor: color.regular });
+    projectMark(projectDot, color.regular, projectIcons?.[project]);
     projectPicker.setCssStyles({
       backgroundColor: color.light,
       borderColor: color.light
@@ -188,9 +191,7 @@ export function renderComposerProjects(
       text: selectedProjectValue === value ? "\u2713" : ""
     });
     if (projectColor) {
-      option
-        .createSpan({ cls: "belki-project-dot" })
-        .setCssStyles({ backgroundColor: projectColor.regular });
+      projectMark(option.createSpan({ cls: "belki-project-dot" }), projectColor.regular, projectIcons?.[value]);
     }
     option.createSpan({ cls: "belki-project-option-label", text: label });
     option.addEventListener("click", (event) => {

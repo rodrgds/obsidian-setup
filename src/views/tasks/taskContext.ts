@@ -1,3 +1,6 @@
+import { getProjectColor } from "../../colors";
+import { projectMark } from "../../ui/projectMark";
+import type { BelkiSettings } from "../../settings";
 import { App, Menu, SuggestModal } from "obsidian";
 import { normalizeLabelName } from "../../labels";
 import type { BelkiTask, Priority } from "../../types";
@@ -9,7 +12,8 @@ class TaskChoices extends SuggestModal<string> {
     private choices: string[],
     private selected: string[],
     private choose: (value: string) => void,
-    private labels = false
+    private labels = false,
+    private style?: Pick<BelkiSettings, "projectIcons" | "projectColors">
   ) {
     super(app);
     this.setPlaceholder(title);
@@ -24,8 +28,13 @@ class TaskChoices extends SuggestModal<string> {
 
   renderSuggestion(value: string, el: HTMLElement): void {
     const checked = this.selected.includes(value);
-    const label = this.labels ? "#" + value : value;
-    el.setText((checked ? "✓ " : "") + label);
+    const label = this.labels ? "@" + value : value;
+    if (this.style && value !== "Inbox") {
+      projectMark(el.createSpan({ cls: "belki-project-dot" }),
+        getProjectColor(value, this.style.projectColors).regular, this.style.projectIcons?.[value]);
+      el.appendText(" ");
+    }
+    el.appendText((checked ? "✓ " : "") + label);
   }
 
   onChooseSuggestion(value: string): void {
@@ -40,6 +49,7 @@ interface TaskActions {
   duplicate(): void;
   remove(): void;
   projects(): string[];
+  projectStyle: Pick<BelkiSettings, "projectIcons" | "projectColors">;
   labels(): string[];
   update(patch: Partial<Pick<BelkiTask, "priority" | "project" | "labels">>): void;
 }
@@ -67,7 +77,7 @@ export function taskContextMenu(app: App, task: BelkiTask, actions: TaskActions)
     if (!task.parentId) {
       add("Move to project", "folder-input", () => {
         new TaskChoices(app, "Move to project", ["Inbox", ...actions.projects()], [task.project || "Inbox"],
-          project => actions.update({ project: project === "Inbox" ? undefined : project })).open();
+          project => actions.update({ project: project === "Inbox" ? undefined : project }), false, actions.projectStyle).open();
       });
     }
   }

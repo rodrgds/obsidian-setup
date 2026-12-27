@@ -1,3 +1,5 @@
+import { taskSuggestions } from "./taskSuggestions";
+import { projectMark } from "../ui/projectMark";
 import { bindSheetDrag } from "./sheetDrag";
 import { App, Component, MarkdownRenderer, Menu, Modal, Notice, Platform, TFile } from "obsidian";
 import { getLabelColor, getProjectColor } from "../colors";
@@ -18,7 +20,7 @@ import {
 import { normalizeTaskProject, uniqueRealProjects } from "../projects";
 import { createBelkiIcon } from "../ui/components/BelkiIcon";
 import { attachWikilinkAutocomplete } from "./wikilinkAutocomplete";
-import { attachQuickAddAutocomplete, parseQuickAddTokens } from "./quickAddAutocomplete";
+import { parseQuickAddTokens } from "./quickAddAutocomplete";
 import { createBelkiActionRow, createBelkiButton } from "../ui";
 import { renderTaskDetailDateRepeatFields } from "./task-detail/dateRepeatFields";
 import { formatDescriptionMarkdown } from "./task-detail/descriptionFormatting";
@@ -212,11 +214,7 @@ export class TaskDetailModal extends Modal {
     });
 
     this.closeTitleLinks = attachWikilinkAutocomplete(titleInput, this.app, this.draft.sourcePath);
-    this.closeQuickAddDropdown = attachQuickAddAutocomplete(
-      titleInput,
-      () => this.options.labels,
-      () => this.options.projects
-    );
+    this.closeQuickAddDropdown = taskSuggestions(titleInput, this.app, this.options.labels, this.options.projects, this.options.settings);
 
     titleInput.addEventListener("blur", () => {
       const parsed = parseQuickAddTokens(titleInput.value);
@@ -226,8 +224,11 @@ export class TaskDetailModal extends Modal {
         if (parsed.labels.length > 0) {
           this.draft.labels = dedupeLabels([...this.draft.labels, ...parsed.labels]);
         }
-        if (parsed.project && !this.draft.project) {
-          this.draft.project = parsed.project;
+        if (parsed.project) {
+          const project = parsed.project;
+          this.draft.project = normalizeTaskProject(
+            this.options.projects.find(name => name.toLowerCase() === project.toLowerCase()) ?? project
+          );
         }
         if (this.sideEl) {
           this.sideEl.empty();
@@ -1022,6 +1023,7 @@ export class TaskDetailModal extends Modal {
     const projectDot = projectPicker.createSpan({
       cls: "belki-project-dot belki-detail-project-dot"
     });
+    const projectIcons = this.options.settings.projectIcons;
     const projectLabel = projectPicker.createSpan({ cls: "belki-project-trigger-label" });
     if (Platform.isMobile) createBelkiIcon(projectPicker, "expand");
     const projectMenu = field.createDiv({
@@ -1139,9 +1141,7 @@ export class TaskDetailModal extends Modal {
         text: selected ? "\u2713" : ""
       });
       if (projectColor) {
-        option
-          .createSpan({ cls: "belki-project-dot" })
-          .setCssStyles({ backgroundColor: projectColor.regular });
+        projectMark(option.createSpan({ cls: "belki-project-dot" }), projectColor.regular, projectIcons?.[value]);
       }
       option.createSpan({ cls: "belki-project-option-label", text: label });
       option.addEventListener("click", (event) => {
@@ -1155,7 +1155,7 @@ export class TaskDetailModal extends Modal {
       const project = normalizeTaskProject(this.draft.project);
       projectLabel.setText(project || (Platform.isMobile ? "Inbox" : "No project"));
       if (!project) {
-        projectDot.setCssStyles({ backgroundColor: "var(--belki-faint)" });
+        projectMark(projectDot, "var(--belki-faint)");
         projectPicker.setCssStyles({
           backgroundColor: "var(--belki-hover)",
           borderColor: "var(--belki-border)"
@@ -1164,7 +1164,7 @@ export class TaskDetailModal extends Modal {
       }
 
       const color = getProjectColor(project, this.options.settings.projectColors);
-      projectDot.setCssStyles({ backgroundColor: color.regular });
+      projectMark(projectDot, color.regular, projectIcons?.[project]);
       projectPicker.setCssStyles({
         backgroundColor: color.light,
         borderColor: color.light
@@ -1256,7 +1256,7 @@ export class TaskDetailModal extends Modal {
       cls: "belki-detail-input",
       attr: {
         type: "text",
-        placeholder: "#label"
+        placeholder: "@label"
       }
     });
     const suggestions = field.createDiv({ cls: "belki-label-suggestions" });

@@ -23,6 +23,7 @@ export interface BelkiSettings {
   defaultProject: string;
   icons: BelkiIconSettings;
   projectColors: Record<string, string>;
+  projectIcons?: Record<string, string>;
   labelColors: Record<string, string>;
   labelRegistry: string[];
   projectRegistry: string[];
@@ -51,7 +52,6 @@ export interface BelkiIconSettings {
   upcoming: string;
   filters: string;
   projects: string;
-  activity: string;
   completed: string;
 }
 
@@ -66,7 +66,6 @@ export const DEFAULT_SETTINGS: BelkiSettings = {
     upcoming: "upcoming",
     filters: "filters",
     projects: "projects",
-    activity: "activity",
     completed: "completed"
   },
   projectColors: {},

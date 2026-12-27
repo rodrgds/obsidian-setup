@@ -541,6 +541,7 @@ export default class BelkiPlugin extends Plugin {
         labels: this.getLabelNames(),
         labelColors: this.settings.labelColors,
         projectColors: this.settings.projectColors,
+        projectIcons: this.settings.projectIcons,
         onEnsureLabel: label => {
           if (this.settings.labelRegistry.includes(label)) return;
           this.settings.labelRegistry = dedupeLabels([...this.settings.labelRegistry, label]);
@@ -560,7 +561,7 @@ export default class BelkiPlugin extends Plugin {
 
   private openQuickAddModal(): void {
     const projects = this.getProjectNames().filter(name => !this.settings.archivedProjects.includes(name));
-    new QuickAddModal(this.app, this.getLabelNames(), projects, async input => {
+    new QuickAddModal(this.app, this.getLabelNames(), projects, this.settings, async input => {
       await this.store.createTask(input);
       new Notice("Task added to " + (input.project || "Inbox"));
     }, this.store.dateForNote(this.app.workspace.getActiveFile()?.path ?? "")).open();
@@ -730,6 +731,7 @@ export default class BelkiPlugin extends Plugin {
     this.modules = data.modules;
     this.appearance?.onExternalSettingsChange({ minimal: data.modules.minimal, animations: data.modules.animations });
     await this.navigation?.onExternalSettingsChange();
+    this.refreshBelkiViews();
   }
 
   private saveModule(key: keyof ModuleData, value: Record<string, unknown>): Promise<void> {

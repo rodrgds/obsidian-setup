@@ -13,53 +13,6 @@
   margin-bottom: 8px;
 }
 
-.belki-root.is-mobile .belki-activity {
-  gap: 16px;
-}
-
-.belki-root.is-mobile .belki-activity-dashboard {
-  border-radius: 12px;
-  gap: 11px;
-  padding: 14px;
-}
-
-.belki-root.is-mobile .belki-activity-dashboard-top {
-  align-items: center;
-}
-
-.belki-root.is-mobile .belki-activity-summary {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.belki-root.is-mobile .belki-activity-card {
-  padding: 11px;
-}
-
-.belki-root.is-mobile .belki-activity-card-count {
-  font-size: 20px;
-}
-
-.belki-root.is-mobile .belki-activity-heatmap-scroll {
-  margin-right: 0;
-  padding-right: 0;
-}
-
-.belki-root.is-mobile .belki-activity-day {
-  height: auto;
-  width: 100%;
-}
-
-.theme-light .belki-root.is-mobile .belki-activity-day.level-0 {
-  background: #e7e7e4;
-  box-shadow: inset 0 0 0 1px rgba(55, 53, 47, 0.12);
-}
-
-.belki-root.is-mobile .belki-activity-heatmap {
-  gap: 2px;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-template-rows: repeat(7, minmax(0, 1fr));
-}
-
 @media (max-width: 700px) {
   .belki-root {
     height: 100%;

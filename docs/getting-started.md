@@ -9,7 +9,7 @@ Follow the [installation steps](../README.md#installation) for Obsidian Setup. O
 3. Optionally set a project, due date, priority, or labels from the composer.
 4. Press Enter or click **Add task**.
 
-You can also run `Obsidian Setup: Quick Add Task` from the command palette or press `Cmd/Ctrl + Shift + A`. When Tasks & Goals is the active desktop view, the shortcut opens the contextual `+ Add task` composer with the current view defaults. Everywhere else, it opens the global Quick Add modal and adds the task to Inbox. Custom Obsidian hotkeys override this default shortcut.
+You can also run `Obsidian Setup: Quick Add Task` from the command palette or press `Cmd/Ctrl + Shift + A`. When Tasks & Goals is the active desktop view, the shortcut opens the contextual `+ Add task` composer with the current view defaults. In a daily note it uses that date. Elsewhere it defaults to Inbox. Type `[[` to link another note. Custom Obsidian hotkeys override this default shortcut.
 
 On desktop, the sidebar **Add Task** button shows the currently assigned shortcut when one exists. If you remove the hotkey in Obsidian settings, the hint is hidden.
 
@@ -17,10 +17,10 @@ On desktop, the sidebar **Add Task** button shows the currently assigned shortcu
 
 | Type | Effect |
 |---|---|
-| `#label` | Adds a label to the task |
-| `//project` | Assigns the task to a project |
+| `@label` | Adds a label to the task |
+| `#project` | Assigns the task to a project |
 
-For example, `Write report #work //"Client Work" tomorrow` adds a task to Client Work with the work label and a suggested date.
+For example, `Write report @work #"Client Work" tomorrow` adds a task to Client Work with the work label and a suggested date.
 
 ---
 
@@ -32,13 +32,12 @@ For example, `Write report #work //"Client Work" tomorrow` adds a task to Client
 | **Upcoming** | Overdue tasks, today, future tasks and read-only calendar events grouped by date |
 | **Projects** | All projects or a single project |
 | **Filters & Labels** | Browse by priority, date, or label |
-| **Activity** | Completed task stats and history |
 | **Completed** | Done tasks grouped by completion date |
 
 ---
 
 ## Where are my tasks stored?
 
-Tasks & Goals stores tasks as Markdown files inside your vault. The default location is `_belki_files/`. You can change this in Settings.
+Tasks are checkboxes in [daily notes and the Inbox](markdown-storage.md).
 
 See [Markdown storage](markdown-storage.md) for details.
