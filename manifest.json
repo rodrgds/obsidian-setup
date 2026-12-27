@@ -1,7 +1,7 @@
 {
   "id": "belki-today",
   "name": "Obsidian Setup",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minAppVersion": "1.14.0",
   "description": "A sidebar calendar, tasks, quarterly goals, website tools and a built-in Minimal theme.",
   "author": "Rodrigo Dias and Yasin Aribuga",
