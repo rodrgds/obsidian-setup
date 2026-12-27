@@ -123,7 +123,6 @@ export class TaskBoardView extends ItemView {
   private composerOpen = false;
   private composerContext: AddTaskComposerContext | null = null;
   private sheet?: ReturnType<typeof openMobileTaskSheet>;
-  private pendingDeletes = new Map<string, () => void>();
   private highlightedTaskId: string | null = null;
   private activeFilter: string | null = null;
   private activeLabel: string | null = null;
@@ -329,7 +328,6 @@ export class TaskBoardView extends ItemView {
 
   async onClose(): Promise<void> {
     this.sheet?.close();
-    for (const cancel of this.pendingDeletes.values()) cancel();
     this.taskMenu?.hide();
     this.cancelDrag?.();
     this.radar.destroy();
@@ -1660,16 +1658,15 @@ export class TaskBoardView extends ItemView {
     this.bulkRescheduleCleanup = renderBulkReschedulePopover({
       parent,
       count: visibleOverdueTasks.length,
-      onSelectDue: (due, label) => {
-        void this.bulkRescheduleVisibleOverdueTasks(visibleOverdueTasks, due, label);
+      onSelectDue: (due) => {
+        void this.bulkRescheduleVisibleOverdueTasks(visibleOverdueTasks, due);
       }
     });
   }
 
   private async bulkRescheduleVisibleOverdueTasks(
     visibleOverdueTasks: BelkiTask[],
-    due: string,
-    label: string
+    due: string
   ): Promise<void> {
     const taskIds = visibleOverdueTasks.map((task) => task.id);
     if (taskIds.length === 0) {
@@ -1679,7 +1676,6 @@ export class TaskBoardView extends ItemView {
 
     try {
       await this.store.updateTaskDueDates(taskIds, due);
-      new Notice(`${taskIds.length} task${taskIds.length === 1 ? "" : "s"} rescheduled to ${label}.`);
       this.renderPreservingMainScroll();
     } catch (error) {
       console.warn("[belki] Failed to bulk reschedule overdue tasks.", error);
@@ -1720,7 +1716,6 @@ export class TaskBoardView extends ItemView {
   }
 
   private renderTaskItem(parent: HTMLElement, task: BelkiTask, subTasks: BelkiTask[]): void {
-    if (this.pendingDeletes.has(task.id)) return;
     const item = parent.createDiv({ cls: "belki-task-item" });
     item.toggleClass("has-subtasks", subTasks.length > 0);
     item.toggleClass("is-subtasks-expanded", this.expandedSubtaskPreviewIds.has(task.id));
@@ -2064,9 +2059,7 @@ export class TaskBoardView extends ItemView {
     row.setAttribute("aria-label", task.title);
     row.setAttribute("aria-haspopup", "menu");
     const swipe = Platform.isMobile && row.hasClass("belki-task-row")
-      ? (x: number) => startTaskSwipe(row, x, task.completed,
-          () => { void this.store.toggleComplete(task.id).catch(() => new Notice("Couldn’t update task.")); },
-          () => this.swipeDelete(task))
+      ? (x: number) => startTaskSwipe(row, x, () => this.swipeDelete(task))
       : undefined;
     bindTaskTouch(row, () => this.openTaskMenu(task, row), begin, swipe);
     row.addEventListener("contextmenu", event => {
@@ -2184,7 +2177,6 @@ export class TaskBoardView extends ItemView {
         return;
       }
 
-      new Notice(includeSubtasks ? "Task and sub-tasks duplicated" : "Task duplicated");
     } catch (error) {
       console.error("[belki] Failed to duplicate task.", error, {
         taskId: task.id,
@@ -2195,46 +2187,12 @@ export class TaskBoardView extends ItemView {
   }
 
   private swipeDelete(task: BelkiTask): void {
-    if (this.pendingDeletes.has(task.id)) return;
     const children = () => this.store.getTasks().some(t => t.parentId === task.id);
     if (task.repeat || task.completedOccurrences?.length || children()) {
       return this.openDeleteTaskConfirmation(task);
     }
 
-    // Keep the original Markdown intact until Undo expires. Don't remove a
-    // task that another device changed while the notice was visible.
-    const fragment = document.createDocumentFragment();
-    fragment.createSpan({ text: "Task deleted" });
-    const undo = fragment.createEl("button", { text: "Undo", cls: "setup-undo-delete" });
-    const notice = new Notice(fragment, 6500);
-    const timer = window.setTimeout(async () => {
-      this.pendingDeletes.delete(task.id);
-      undo.disabled = true;
-      const current = this.store.getTasks().find(t => t.id === task.id);
-      if (!current || children() || JSON.stringify(current) !== JSON.stringify(task)) {
-        if (current) new Notice("Task changed. Kept the latest version.");
-        this.renderPreservingMainScroll();
-        return;
-      }
-      try {
-        await this.store.deleteTask(task.id);
-      } catch {
-        new Notice("Couldn’t delete task.");
-        this.renderPreservingMainScroll();
-      }
-    }, 6000);
-    const cancel = () => {
-      window.clearTimeout(timer);
-      this.pendingDeletes.delete(task.id);
-      notice.hide();
-    };
-    this.pendingDeletes.set(task.id, cancel);
-    undo.onclick = event => {
-      event.stopPropagation();
-      cancel();
-      this.renderPreservingMainScroll();
-    };
-    this.renderPreservingMainScroll();
+    void this.store.deleteTask(task.id).catch(() => new Notice("Couldn’t delete task."));
   }
 
   private openDeleteTaskConfirmation(task: BelkiTask): void {

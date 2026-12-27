@@ -96,3 +96,18 @@ test("a missing note or an unexpected creation does not get overwritten", async 
   assert.deepEqual([...disk], [["new.md", "another device"]]);
   assert.equal(writing.size, 0);
 });
+
+test("undo restores the exact note, repeat history and next date together", async () => {
+  const { disk, save } = fixture({ "day.md": "- [ ] Run #gym", "index.json": "before", "next.md": "Journal" });
+  const undo = await save({ "day.md": "- [x] Run #gym", "index.json": "after", "next.md": "Journal + Run" });
+  await undo();
+  assert.deepEqual(Object.fromEntries(disk), { "day.md": "- [ ] Run #gym", "index.json": "before", "next.md": "Journal" });
+});
+
+test("undo never overwrites a newer edit, including on another device", async () => {
+  const { disk, save } = fixture({ "day.md": "Task", "next.md": "Journal" });
+  const undo = await save({ "day.md": "", "next.md": "Task" });
+  disk.set("next.md", "Task and new writing");
+  await assert.rejects(undo(), /next\.md/);
+  assert.deepEqual(Object.fromEntries(disk), { "day.md": "", "next.md": "Task and new writing" });
+});

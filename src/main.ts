@@ -1,3 +1,4 @@
+import { offerUndo } from "./ui/undo";
 import { taskMarkers } from "./storage/taskMarkers";
 import { installMobileCapture } from "./views/mobileCapture";
 import { openMobileTaskSheet } from "./views/MobileTaskSheet";
@@ -67,7 +68,7 @@ export default class BelkiPlugin extends Plugin {
     this.register(() => removeIcon(APP_ICON));
     await this.loadSettings();
 
-    this.store = new TaskStore(this.app, this.settings);
+    this.store = new TaskStore(this.app, this.settings, offerUndo);
     this.registerEditorExtension(taskMarkers(path => this.store.isTaskStorageFile(path)));
     this.calendarService = new CalendarService({
       settings: this.settings,
@@ -550,7 +551,6 @@ export default class BelkiPlugin extends Plugin {
         onSubmit: async input => {
           if (!this.storeInitialized) await this.initializeStore();
           await this.store.createTask(input);
-          new Notice("Task added to " + (input.project || "Inbox"));
         },
         onClose: () => { this.globalSheet = undefined; }
       });
@@ -563,7 +563,6 @@ export default class BelkiPlugin extends Plugin {
     const projects = this.getProjectNames().filter(name => !this.settings.archivedProjects.includes(name));
     new QuickAddModal(this.app, this.getLabelNames(), projects, this.settings, async input => {
       await this.store.createTask(input);
-      new Notice("Task added to " + (input.project || "Inbox"));
     }, this.store.dateForNote(this.app.workspace.getActiveFile()?.path ?? "")).open();
   }
 

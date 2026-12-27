@@ -80,3 +80,11 @@ test("cancelled horizontal swipes reset and diagonal scrolling stays native", ()
   assert.equal(scroll.touch("touchmove", 80, 1, 20), true);
   assert.deepEqual(scroll.events, []);
 });
+
+test("rightward motion stays native and cannot complete a task", () => {
+  const {events,touch,hold} = fixture();
+  assert.equal(touch("touchmove", 51, 1, 142), true);
+  hold();
+  assert.equal(touch("touchend", 52, 0, 250), true);
+  assert.deepEqual(events, []);
+});

@@ -32,7 +32,7 @@ export async function commitNotes(
   before: ReadonlyMap<string, string>,
   after: ReadonlyMap<string, string>,
   writing: Set<string>
-): Promise<void> {
+): Promise<() => Promise<void>> {
   const changes = [];
   for (const [path, next] of after) {
     const previous = before.get(path);
@@ -73,4 +73,11 @@ export async function commitNotes(
   } finally {
     for (const { path } of changes) writing.delete(path);
   }
+
+  // The reverse write uses the same atomic guards as the original move.
+  const previous = new Map(changes.map(({ path, previous }) => [path, previous ?? ""]));
+  const written = new Map(changes.map(({ path, next }) => [path, next]));
+  return async () => {
+    await commitNotes(vault, written, previous, writing);
+  };
 }

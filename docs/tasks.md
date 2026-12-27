@@ -54,7 +54,7 @@ Clicking a wikilink opens the linked note in Obsidian.
 
 Click the circle on the left of any task row. Completed tasks move to the **Completed** view.
 
-To undo completion, click the circle again in the Completed view or open the task detail.
+Tap **Undo** on the notice within seven seconds to reverse the latest task change. This also restores the date and history of a repeating task. If another edit has changed an affected file, Setup keeps that edit. You can reopen a completed task later from **Completed**.
 
 ---
 
@@ -66,7 +66,7 @@ Recurring tasks reset after completion instead of marking as done. See [Recurrin
 
 ## Deleting a task
 
-Use **Delete task** from the task action menu, or open the task detail and click **Delete task** at the bottom. Tasks & Goals asks for confirmation before permanently deleting a task.
+Use **Delete task** in the task menu or swipe left on mobile. Swiping left on a single task offers **Undo**. A series, a task with completion history or a parent task asks for confirmation first.
 
 If the task has direct sub-tasks, Tasks & Goals asks whether to delete only the parent task or delete the parent together with its sub-tasks. Deleting only the parent turns its direct sub-tasks into normal top-level tasks.
 

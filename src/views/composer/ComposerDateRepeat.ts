@@ -1,4 +1,5 @@
-import { App, Notice, Platform } from "obsidian";
+import { offerUndo } from "../../ui/undo";
+import { App, Platform } from "obsidian";
 import { addDaysIso, formatDateLabel, formatDueDateChip, nextWeekdayIso, todayIso } from "../../dateUtils";
 import { getRepeatChipLabel, getRepeatLabel, getRepeatPresets, repeatRulesEqual } from "../../repeatUtils";
 import type { RepeatRule } from "../../types";
@@ -170,7 +171,16 @@ export function renderComposerDateRepeat(
       createBelkiIcon(clearBtn, "close");
       clearBtn.addEventListener("click", (event) => {
         event.stopPropagation();
-        if (selectedRepeat) new Notice("Date and repeat rule removed.");
+        const due = selectedDue, repeat = selectedRepeat;
+        if (repeat) offerUndo("Date and repeat removed", () => {
+          if (!options.dueDateWrap.isConnected || selectedDue || selectedRepeat) throw Error("Draft changed");
+          selectedDue = due;
+          selectedRepeat = repeat;
+          manualRepeat = true;
+          options.onPickDue(selectedDue);
+          renderDueDateButton();
+          renderRepeatChip();
+        });
         selectedDue = "";
         options.onPickDue(selectedDue);
         manualRepeat = false;

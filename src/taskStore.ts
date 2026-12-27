@@ -42,7 +42,8 @@ export class TaskStore {
 
   constructor(
     private app: App,
-    private settings: BelkiSettings
+    private settings: BelkiSettings,
+    private offerUndo?: (message: string, restore: () => Promise<void>) => void
   ) {}
 
   get filePath(): string {
@@ -231,15 +232,23 @@ export class TaskStore {
     return legacy;
   }
 
-  private async save(): Promise<void> {
+  private async save(message?: string): Promise<void> {
     if (!this.snapshot) throw Error("Tasks are still loading.");
     const pending = this.tasks;
     const before = this.snapshot;
     try {
       const changes = planNotes(before, pending);
       const after = readNotes(new Map([...before.notes, ...changes]), before.layout, todayIso());
-      await commitNotes(this.app.vault, before.notes, changes, this.writingPaths);
+      const restore = await commitNotes(this.app.vault, before.notes, changes, this.writingPaths);
       this.accept(after);
+      if (message && changes.size) {
+        this.offerUndo?.(message, () =>
+          this.sequential(async () => {
+            await restore();
+            await this.readVault();
+          })
+        );
+      }
     } catch (error) {
       this.accept(before);
       new Notice("Task couldn’t be saved. Check your notes and try again.");
@@ -289,7 +298,7 @@ export class TaskStore {
         }
       ];
 
-      await this.save();
+      await this.save(input.parentId ? "Sub-task added" : "Task added to " + (input.project || "Inbox"));
     });
   }
 
@@ -326,10 +335,15 @@ export class TaskStore {
       };
     });
 
-    await this.save();
-    if (rescheduled) {
-      new Notice(`Recurring task rescheduled to ${formatDueDateChip(patch.due)}`);
-    }
+    let message = "Task updated";
+    if (rescheduled) message = "Next occurrence " + formatDueDateChip(patch.due);
+    else if (patch.completed !== undefined && patch.completed !== task.completed)
+      message = patch.completed ? "Task completed" : "Task reopened";
+    else if ("due" in patch && patch.due !== task.due)
+      message = patch.due ? "Rescheduled to " + formatDueDateChip(patch.due) : "Date removed";
+    else if ("project" in patch && patch.project !== task.project)
+      message = "Moved to " + (patch.project || "Inbox");
+    await this.save(message);
   }
 
   async updateTaskDueDates(taskIds: string[], due: string): Promise<void> {
@@ -339,7 +353,14 @@ export class TaskStore {
         return;
       }
 
-      await this.saveDateChanges(createTaskDueDateUpdatePlan(this.tasks, taskIds, normalizedDue));
+      const plan = createTaskDueDateUpdatePlan(this.tasks, taskIds, normalizedDue);
+      await this.saveDateChanges(
+        plan,
+        plan.changedIds.length +
+          (plan.changedIds.length === 1 ? " task" : " tasks") +
+          " rescheduled to " +
+          formatDueDateChip(normalizedDue)
+      );
     });
   }
 
@@ -351,13 +372,13 @@ export class TaskStore {
     });
   }
 
-  private async saveDateChanges(plan: TaskDueDateUpdatePlan): Promise<void> {
+  private async saveDateChanges(plan: TaskDueDateUpdatePlan, message = "Task moved"): Promise<void> {
     if (plan.changedIds.length === 0) {
       return;
     }
 
     this.tasks = plan.tasks;
-    await this.save();
+    await this.save(message);
   }
 
   async toggleComplete(id: string): Promise<void> {
@@ -379,7 +400,7 @@ export class TaskStore {
       const plan = createDeleteTaskPlan(this.tasks, id, options);
       if (!plan) return;
       this.tasks = plan.tasks;
-      await this.save();
+      await this.save(options.includeSubtasks ? "Task and sub-tasks deleted" : "Task deleted");
     });
   }
 
@@ -412,7 +433,7 @@ export class TaskStore {
         copiedAttachmentPaths = attachmentsResult.copiedAttachmentPaths;
 
         this.tasks = attachmentsResult.tasks;
-        await this.save();
+        await this.save(options.includeSubtasks ? "Task and sub-tasks duplicated" : "Task duplicated");
         const duplicatedParent = this.tasks.find((task) => task.id === plan.duplicatedParent.id);
         return duplicatedParent ? cloneTask(duplicatedParent) : cloneTask(plan.duplicatedParent);
       } catch (error) {
@@ -458,7 +479,7 @@ export class TaskStore {
       withoutSiblings.splice(insertIndex, 0, ...reorderedSiblings);
 
       this.tasks = withoutSiblings.map((task, order) => ({ ...task, order }));
-      await this.save();
+      await this.save("Sub-task moved");
     });
   }
 

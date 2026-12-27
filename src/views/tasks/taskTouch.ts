@@ -56,7 +56,7 @@ export function bindTaskTouch(
     const moved = Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) >= SLOP;
     if (!held && !swiping) {
       if (!moved) return;
-      const dx = Math.abs(point.clientX - start.clientX);
+      const dx = start.clientX - point.clientX;
       const dy = Math.abs(point.clientY - start.clientY);
       if (!beginSwipe || dx < 1.5 * dy || !event.cancelable) return cancel();
       win.clearTimeout(timer);

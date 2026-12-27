@@ -15,13 +15,13 @@ Pull down to dismiss quick add or task details. A short pull springs back. If yo
 ## Work through a list
 
 - Tap a title to edit details or a date to reschedule.
-- Swipe right to complete or reopen. Swipe left to delete. Tap **Undo** within six seconds to keep the task. Deleting a series, completion history or a task with subtasks asks for confirmation.
+- Tap the checkbox to complete or reopen. Swipe left to delete. Tap **Undo** within seven seconds to reverse the latest task change, including the next occurrence of a repeat. Deleting a series, completion history or a task with subtasks asks for confirmation.
 - Hold for about a third of a second and drag to reorder or reschedule. Release in place to open the task menu.
 - Tap a subtask count to expand the list. Hold a subtask to reorder it among its siblings.
 - Tap the quarter in **Upcoming** to review goals. Open **Projects** to see private tasks alongside any connected GitHub issues.
 
 ## Sidebars
 
-Swipe right outside a task to open the left sidebar. Tap **Files** and select **Navigation**. Tap the month to expand the calendar, a date for its daily note or the quarter for goals.
+Swipe right to open the left sidebar. Tap **Files** and select **Navigation**. Tap the month to expand the calendar, a date for its daily note or the quarter for goals.
 
 The right sidebar stays closed by default. To bring it back, turn off **Hide right sidebar on mobile** in **Settings → Obsidian Setup**.

@@ -16,6 +16,6 @@ export function taskDeleteConfirmationDescription(subTaskCount: number, task?: B
   } else if (subTaskCount > 1) {
     warnings.push(`Deleting only this task keeps ${subTaskCount} sub-tasks as separate tasks.`);
   }
-  warnings.push("You can’t undo this in Tasks & Goals.");
+  warnings.push("You can undo this for a few seconds after deleting.");
   return warnings.join(" ");
 }

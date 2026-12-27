@@ -45,11 +45,30 @@ body.is-mobile:has(.modal-container, .menu, .suggestion-container, .prompt, .bel
   color: white;
   font-size: 12px;
   font-weight: 600;
-  background: #237b55;
+  background: #bb3c38;
+  flex-direction: row-reverse;
   opacity: .65;
   pointer-events: none;
 }
 .setup-swipe-tray span:first-child { display: flex; }
-.belki-root.is-mobile .setup-swipe-tray.is-delete { background: #bb3c38; flex-direction: row-reverse; }
 .belki-root.is-mobile .setup-swipe-tray.is-ready { opacity: 1; }
-.setup-undo-delete { margin-inline-start: 14px; }
+.setup-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.setup-undo > span { overflow-wrap: anywhere; }
+.notice .setup-undo button {
+  flex: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 8px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-weight: 600;
+  padding: 0 12px;
+  margin: 0;
+}
+.is-mobile .notice .setup-undo button { min-height: 40px; }
+.notice .setup-undo button:hover { background: color-mix(in srgb, currentColor 20%, transparent); }
