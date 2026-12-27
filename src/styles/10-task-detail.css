@@ -8,6 +8,9 @@
   width: min(1100px, calc(100vw - 48px));
 }
 
+/* Task details supplies its own Back on mobile and Close on desktop.
+   Obsidian 1.16 uses a header button for the native close control. */
+.modal.belki-modal-detail > .modal-header-button:not(.mod-start, .mod-cta),
 .modal.belki-modal-detail .modal-close-button,
 .belki-image-preview-modal .modal-close-button,
 .belki-image-lightbox-modal .modal-close-button {
