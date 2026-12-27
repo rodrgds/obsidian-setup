@@ -2,7 +2,7 @@
   <img src="assets/brand/belki-logo.png" width="96" alt="belki logo">
 </p>
 
-<h1 align="center">belki</h1>
+<h1 align="center">Belki Today</h1>
 
 <p align="center">
   A calm Todoist-like task manager for Obsidian.<br>
@@ -10,20 +10,22 @@
 </p>
 
 <p align="center">
-  <a href="https://community.obsidian.md/plugins/belki">Community plugin</a>
+  <a href="https://github.com/aribuga/obsidian-belki-tasks">Original belki</a>
   ·
-  <a href="https://github.com/aribuga/obsidian-belki-tasks/releases">Releases</a>
+  <a href="https://github.com/rodrgds/obsidian-belki-tasks#installation">Install this fork</a>
   ·
   <a href="docs/README.md">Docs</a>
 </p>
 
 ---
 
-belki is a Todoist-inspired task manager that lives inside your Obsidian vault. Your tasks are stored as plain Markdown files you own. Optional read-only calendar subscriptions never turn events into belki tasks or write event data into task Markdown files.
+Belki Today is a fork of [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. It opens on Today, with two small controls above the list.
 
-belki aims to sit between lightweight checkbox-based task plugins and heavier task-note systems: structured enough to work as a real task manager, but small enough to stay calm and easy to use.
+- **Quarterly goals** shows progress from the Markdown checkboxes in `quarters/YYYY-QN.md`, for example `quarters/2027-Q1.md`. Tap to switch quarters, add or check off goals, or open the note. Looking ahead never creates an empty note.
+- **Radar** appears once you configure a feed in Settings → Belki Today. It accepts a JSON array or an object with `generatedAt` and `items`. Each item has a title and can include an ID (`id`), severity (`info`, `warning`, `critical`), detail, URL (`url`) and `since` timestamp. The feed refreshes every five minutes while visible. You can snooze items until tomorrow. Feed settings including the optional bearer token stay in local Obsidian storage on each device. Use HTTPS or a literal Tailscale IP on a connected tailnet. Radar requires Obsidian 1.8.7 or later.
+- **Repeat rules** live with each task. Scheduled repeats skip missed dates and keep their original cadence. Completion-based repeats count from the day you finish. Activity includes individual completions.
 
-> belki is **not** a Todoist integration. It does not connect to Todoist.
+The screenshots and linked guides below refer to upstream belki. Use the installation steps on this page for the fork.
 
 ---
 
@@ -71,7 +73,7 @@ belki aims to sit between lightweight checkbox-based task plugins and heavier ta
 
 ### Task Management
 
-- Add tasks from the board, the desktop floating composer, the mobile full-screen composer, or the command palette with `belki: Quick Add Task`.
+- Add tasks from the board, the desktop floating composer, the mobile full-screen composer, or the command palette with `Belki Today: Quick Add Task`.
 - Use the default `Cmd/Ctrl + Shift + A` shortcut for Quick Add. In an active desktop belki view it opens the contextual composer; outside belki and on mobile it opens the global Quick Add modal.
 - The desktop sidebar Add Task button shows the current Obsidian shortcut assignment when one exists.
 - Edit title, description, project, priority, due date, deadline, labels, repeat rule, and attachments.
@@ -180,34 +182,19 @@ belki itself only reads its configured data folder and does not scan the whole v
 
 ## Installation
 
-### Community Plugins
+1. Disable the original belki plugin if you have it enabled. Both use the same task files and view type.
+2. Copy [manifest.json](manifest.json), [main.js](main.js) and [styles.css](styles.css) into `.obsidian/plugins/belki-today/` inside your vault.
+3. Restart Obsidian, enable **Belki Today** in Community plugins and run **Belki Today: Open**.
 
-1. Open Obsidian Settings → Community plugins.
-2. Click **Browse** and search for `belki`.
-3. Install and enable the plugin.
-4. Run the command `belki: Open`.
-
-Community listing: [community.obsidian.md/plugins/belki](https://community.obsidian.md/plugins/belki)
-
-### Manual Installation
-
-1. Download `manifest.json`, `main.js`, and `styles.css` from a [GitHub release](https://github.com/aribuga/obsidian-belki-tasks/releases).
-2. Create this folder inside your vault:
-   ```text
-   .obsidian/plugins/belki/
-   ```
-3. Copy the three files into that folder.
-4. Reload Obsidian.
-5. Enable **belki** in Settings → Community plugins.
-6. Run the command `belki: Open`.
+To reuse Paper Planner shortcuts, disable Paper Planner and set `settings.plannerShortcut` to `true` in the plugin’s `data.json` while Obsidian is closed. Existing daily notes and Paper Planner rules stay untouched.
 
 ---
 
 ## Quick Start
 
-1. Install and enable belki.
-2. Run `belki: Open` from the command palette.
-3. Click **+ Add task** or run `belki: Quick Add Task`.
+1. Install and enable Belki Today.
+2. Run `Belki Today: Open` from the command palette.
+3. Click **+ Add task** or run `Belki Today: Quick Add Task`.
 4. Add a title, date, project, label, priority, or repeat rule.
 5. Tasks with no project land in **Inbox**.
 

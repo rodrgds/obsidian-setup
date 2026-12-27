@@ -1,3 +1,5 @@
+import { QuarterGoals, quarterPath, showProgress } from "./QuarterGoals";
+import { Radar } from "./Radar";
 import { App, ItemView, Modal, Notice, Platform, WorkspaceLeaf } from "obsidian";
 import {
   ActivityData,
@@ -106,6 +108,8 @@ const SORT_OPTIONS: Array<{ mode: BelkiSortMode; label: string }> = [
 ];
 
 export class TaskBoardView extends ItemView {
+  private radar: Radar;
+  private progress?: HTMLButtonElement;
   private mode: BoardViewMode = "today";
   private selectedProject: string | null = null;
   private unsubscribe?: () => void;
@@ -258,6 +262,7 @@ export class TaskBoardView extends ItemView {
     private storageInitialization?: StorageInitializationControls
   ) {
     super(leaf);
+    this.radar = new Radar(this.app);
   }
 
   getViewType(): string {
@@ -273,6 +278,25 @@ export class TaskBoardView extends ItemView {
   }
 
   async onOpen(): Promise<void> {
+    const updateGoals = (file: { path: string }, oldPath?: string) => {
+      if (this.progress?.isConnected && (file.path === quarterPath() || oldPath === quarterPath())) {
+        void showProgress(this.app, this.progress);
+      }
+    };
+    const { vault } = this.app;
+    this.registerEvent(vault.on("modify", updateGoals));
+    this.registerEvent(vault.on("create", updateGoals));
+    this.registerEvent(vault.on("delete", updateGoals));
+    this.registerEvent(vault.on("rename", updateGoals));
+    let date = todayIso();
+    const updateDay = () => {
+      if (date !== todayIso() && !this.composerOpen && !this.mobileComposerOpen) {
+        date = todayIso();
+        this.renderPreservingMainScroll();
+      }
+    };
+    this.registerInterval(window.setInterval(updateDay, 60_000));
+    this.registerDomEvent(document, "visibilitychange", updateDay);
     this.unsubscribe = this.store.subscribe(() => {
       if (this.suppressNextStoreRender) {
         this.suppressNextStoreRender = false;
@@ -298,6 +322,7 @@ export class TaskBoardView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.radar.destroy();
     this.composerCleanup?.();
     this.composerCleanup = null;
     this.removeProjectMenu();
@@ -486,7 +511,7 @@ export class TaskBoardView extends ItemView {
 
     this.renderSidebarHeader(sidebar);
 
-    if (this.shouldShowContextualAddTask()) {
+    if (!Platform.isMobile && this.shouldShowContextualAddTask()) {
       const shortcutHint = this.getQuickAddShortcutHint();
       const accessibleLabel = this.getSidebarAddTaskAccessibleLabel(shortcutHint);
       const sidebarAdd = sidebar.createEl("button", {
@@ -714,9 +739,9 @@ export class TaskBoardView extends ItemView {
     if (iconKey) {
       createBelkiIcon(iconEl, iconKey, { size: 18 });
     }
-    button.createSpan({ cls: "belki-nav-label", text: label });
+    if (!Platform.isMobile || mode !== "search") button.createSpan({ cls: "belki-nav-label", text: label });
 
-    if (count !== undefined) {
+    if (!Platform.isMobile && count !== undefined) {
       button.createSpan({ cls: "belki-count", text: String(count) });
     }
 
@@ -760,7 +785,7 @@ export class TaskBoardView extends ItemView {
     const header = main.createDiv({ cls: "belki-main-header" });
     const titleWrap = header.createDiv();
     titleWrap.createEl("h1", { text: this.getTitle() });
-    titleWrap.createDiv({
+    if (this.mode !== "today") titleWrap.createDiv({
       cls: "belki-subtitle",
       text: activityData
         ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}`
@@ -768,6 +793,14 @@ export class TaskBoardView extends ItemView {
     });
     if (this.mode !== "activity" && this.mode !== "daily-note") {
       this.renderSortingControl(header);
+    }
+
+    if (this.mode === "today") {
+      const strip = main.createDiv({ cls: "belki-today-tools" });
+      this.progress = strip.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
+      this.progress.onclick = () => new QuarterGoals(this.app).open();
+      void showProgress(this.app, this.progress);
+      this.radar.render(strip);
     }
 
     const storageError = this.storageInitialization?.getError();
@@ -796,7 +829,7 @@ export class TaskBoardView extends ItemView {
     if (tasks.length === 0) {
       main.createDiv({
         cls: "belki-empty",
-        text: `No tasks yet. Add one and belki will write it to ${this.store.dataDir}/YYYY-MM.md.`
+        text: "No tasks yet."
       });
     }
   }
@@ -976,15 +1009,7 @@ export class TaskBoardView extends ItemView {
       this.renderAddTaskComposer(body, () => {
         this.closeMobileComposer();
       });
-      return;
     }
-
-    const button = parent.createEl("button", {
-      cls: "belki-mobile-quick-add-button",
-      attr: { type: "button", "aria-label": "Add task" }
-    });
-    createBelkiIcon(button, "add");
-    button.addEventListener("click", () => this.openContextualTaskComposer());
   }
 
   private shouldShowContextualAddTask(): boolean {

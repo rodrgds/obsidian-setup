@@ -1,3 +1,4 @@
+import { Radar } from "./views/Radar";
 import { App, Modal, Notice, Plugin, PluginSettingTab, Setting } from "obsidian";
 import type { SettingDefinitionItem } from "obsidian";
 import { colorForName } from "./colors";
@@ -58,6 +59,13 @@ export class BelkiSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     applyBelkiFontSettings(containerEl, this.plugin.settings);
+
+    new Setting(containerEl)
+      .setName("Radar")
+      .setDesc("Show a private feed on Today. Settings stay on this device.")
+      .addButton(button => button.setButtonText("Configure").onClick(() => {
+        new Radar(this.app, () => this.plugin.refreshBelkiViews()).openSettings();
+      }));
 
     new Setting(containerEl)
       .setName("Old task file")

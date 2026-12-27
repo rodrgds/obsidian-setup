@@ -1,3 +1,4 @@
+import { QuarterGoals } from "./views/QuarterGoals";
 import { Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import type { MarkdownPostProcessorContext } from "obsidian";
 import { dailyNoteDateFromPath, normalizeDailyNoteDateFormat } from "./dailyNotes";
@@ -73,6 +74,15 @@ export default class BelkiPlugin extends Plugin {
           }
         )
     );
+
+    if (this.settings.plannerShortcut) {
+      this.registerExtensions(["planner"], VIEW_TYPE_BELKI);
+    }
+    this.addCommand({
+      id: "quarterly-goals",
+      name: "Quarterly goals",
+      callback: () => new QuarterGoals(this.app).open()
+    });
 
     this.addRibbonIcon("check-circle-2", "Open belki", () => {
       void this.activateView();

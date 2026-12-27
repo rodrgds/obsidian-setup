@@ -35,6 +35,7 @@ export interface BelkiSettings {
   labelFont: BelkiFontOption;
   archivedProjects: string[];
   sidebarCollapsed: boolean;
+  plannerShortcut?: boolean;
   dailyNotesIntegrationEnabled: boolean;
   dailyNotesAutoInsertCompletedBlock: boolean;
   dailyNoteDateFormat: string;
@@ -79,6 +80,7 @@ export const DEFAULT_SETTINGS: BelkiSettings = {
   taskDescriptionFont: "system",
   labelFont: "system",
   sidebarCollapsed: false,
+  plannerShortcut: false,
   dailyNotesIntegrationEnabled: true,
   dailyNotesAutoInsertCompletedBlock: false,
   dailyNoteDateFormat: DEFAULT_DAILY_NOTE_DATE_FORMAT,

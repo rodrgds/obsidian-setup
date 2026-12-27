@@ -1,0 +1,80 @@
+
+.belki-root button.belki-radar {
+  background: transparent;
+  box-shadow: none;
+  color: var(--belki-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--belki-radius);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.belki-root button.belki-radar:hover {
+  background: var(--belki-hover);
+}
+
+.belki-radar svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.belki-radar-row,
+.belki-radar-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.belki-radar-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.belki-radar-row > :first-child,
+.belki-radar-controls > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.belki-radar-level,
+.belki-radar-detail,
+.belki-radar-settings p,
+.belki-radar-controls span {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.belki-radar-level {
+  display: block;
+  text-transform: capitalize;
+}
+
+.belki-radar[data-level="critical"] svg,
+.belki-radar-row[data-level="critical"] .belki-radar-level {
+  color: var(--text-error);
+}
+
+.belki-radar[data-level="warning"] svg,
+.belki-radar-row[data-level="warning"] .belki-radar-level {
+  color: var(--color-orange);
+}
+
+.belki-radar-settings label,
+.belki-radar-settings input {
+  display: block;
+  width: 100%;
+  margin: 6px 0 14px;
+}
+
+.belki-root.is-mobile button.belki-radar,
+.is-mobile .belki-radar-content button,
+.is-mobile .belki-radar-settings button {
+  min-height: 44px;
+  min-width: 44px;
+}

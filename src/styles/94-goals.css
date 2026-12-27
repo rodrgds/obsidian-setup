@@ -1,0 +1,75 @@
+
+.belki-root .belki-main-header:has(+ .belki-today-tools) {
+  margin-bottom: 4px;
+}
+
+.belki-today-tools,
+.belki-quarter-nav,
+.belki-goal,
+.belki-add-goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.belki-today-tools {
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.belki-root button.belki-progress,
+.belki-quarter-nav button {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding: 0 8px;
+  min-height: 32px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.belki-root button.belki-progress:hover,
+.belki-quarter-nav button:hover {
+  background: var(--background-modifier-hover);
+}
+
+.belki-quarter-nav {
+  justify-content: space-between;
+}
+
+.belki-goal {
+  gap: 12px;
+  padding: 10px 0;
+  min-height: 44px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow-wrap: anywhere;
+}
+
+.belki-goal input[type=checkbox] {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.belki-goal input:checked + span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.belki-add-goal {
+  margin: 16px 0;
+}
+
+.belki-add-goal input {
+  flex: 1;
+  min-width: 0;
+}
+
+.is-mobile .belki-goals button,
+.is-mobile .belki-add-goal input,
+.belki-root.is-mobile button.belki-progress {
+  min-height: 44px;
+  min-width: 44px;
+  width: auto;
+  margin: 0;
+}

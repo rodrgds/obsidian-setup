@@ -32,10 +32,264 @@ __export(main_exports, {
   default: () => BelkiPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian22 = require("obsidian");
+
+// src/views/QuarterGoals.ts
+var import_obsidian = require("obsidian");
+
+// src/quarters.ts
+function quarterAt(date, offset = 0) {
+  const start = new Date(date.getFullYear(), (Math.floor(date.getMonth() / 3) + offset) * 3, 1);
+  return start.getFullYear() + "-Q" + (1 + start.getMonth() / 3);
+}
+function readGoals(markdown) {
+  const goals = [];
+  let fence = "";
+  markdown.split("\n").forEach((raw, line) => {
+    const trimmed = raw.trim();
+    if (line === 0 && trimmed === "---") {
+      fence = "---";
+    } else if (fence) {
+      if (trimmed === fence || fence !== "---" && trimmed.startsWith(fence) && /^(`+|~+)$/.test(trimmed)) fence = "";
+    } else {
+      const opening = /^(`{3,}|~{3,})/.exec(trimmed);
+      if (opening) fence = opening[1];
+      const match = /^ {0,3}[-*+] \[([ xX])\]\s+(.+)/.exec(raw);
+      if (match) goals.push({ line, source: markdown, text: match[2].trim(), done: match[1] !== " " });
+    }
+  });
+  return goals;
+}
+function toggleGoal(markdown, goal) {
+  const lines = markdown.split("\n");
+  if (markdown !== goal.source) throw new Error("Goal changed");
+  lines[goal.line] = lines[goal.line].replace(/\[[ xX]\]/, goal.done ? "[ ]" : "[x]");
+  return lines.join("\n");
+}
+function appendGoal(markdown, text) {
+  const end = markdown.includes("\r\n") ? "\r\n" : "\n";
+  const prefix = markdown && !markdown.endsWith("\n") ? end : "";
+  return markdown + prefix + "- [ ] " + text.trim().replace(/[\r\n]+/g, " ") + end;
+}
+
+// src/views/linkedText.ts
+var LINK_RE = /(\[\[([^\]|#\n]+?)(?:#([^\]|\n]+?))?(?:\|([^\]\n]+?))?\]\])|(\[([^\]]+)\]\(([^)\n]+)\))|(https?:\/\/[^\s<>"')\]]+)|(www\.[a-zA-Z0-9][^\s<>"')\]]*)/g;
+function renderLinkedText(text, el, options) {
+  LINK_RE.lastIndex = 0;
+  let last = 0;
+  let match;
+  while ((match = LINK_RE.exec(text)) !== null) {
+    if (match.index > last) el.appendText(text.slice(last, match.index));
+    if (match[1]) {
+      const notePath = match[2];
+      const heading = match[3];
+      const alias = match[4];
+      const displayText = alias || notePath.split("/").pop() || notePath;
+      const linkTarget = heading ? `${notePath}#${heading}` : notePath;
+      if (options == null ? void 0 : options.app) {
+        createInternalLink(el, displayText, linkTarget, options);
+      } else {
+        el.appendText(displayText);
+      }
+      last = match.index + match[1].length;
+    } else if (match[5]) {
+      const target = match[7].trim();
+      if ((options == null ? void 0 : options.app) && !isExternalLinkTarget(target)) {
+        createInternalLink(el, match[6], target, options);
+      } else {
+        createExternalLink(el, match[6], normalizeExternalHref(target));
+      }
+      last = match.index + match[5].length;
+    } else {
+      const full = match[0];
+      const url = full.replace(/[.,;:!?)\]]+$/, "");
+      const trailing = full.slice(url.length);
+      const href = url.startsWith("www.") ? `https://${url}` : url;
+      createExternalLink(el, url, href);
+      if (trailing) el.appendText(trailing);
+      last = match.index + full.length;
+    }
+  }
+  if (last < text.length) el.appendText(text.slice(last));
+}
+function stripInlineMarkdownPreservingLinks(text) {
+  return transformTextOutsideLinks(text, stripInlineMarkdownSegment);
+}
+function transformTextOutsideLinks(text, transform) {
+  LINK_RE.lastIndex = 0;
+  let output = "";
+  let last = 0;
+  let match;
+  while ((match = LINK_RE.exec(text)) !== null) {
+    if (match.index > last) {
+      output += transform(text.slice(last, match.index));
+    }
+    output += match[0];
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) {
+    output += transform(text.slice(last));
+  }
+  return output;
+}
+function stripInlineMarkdownSegment(value) {
+  return value.replace(/`([^`]+)`/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/__([^_]+)__/g, "$1").replace(/~~([^~]+)~~/g, "$1").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1$2").replace(/(^|[^_])_([^_\n]+)_/g, "$1$2");
+}
+function createInternalLink(parent, text, linkTarget, options) {
+  const link2 = parent.createEl("a", {
+    text,
+    cls: "internal-link",
+    href: linkTarget
+  });
+  link2.setAttribute("data-href", linkTarget);
+  const open = (event, openInNewLeaf = false) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void options.app.workspace.openLinkText(
+      linkTarget,
+      options.sourcePath || "",
+      openInNewLeaf
+    );
+  };
+  link2.addEventListener("pointerdown", (event) => event.stopPropagation());
+  link2.addEventListener("touchstart", (event) => event.stopPropagation());
+  link2.addEventListener("touchend", (event) => open(event));
+  link2.addEventListener("click", (event) => {
+    open(event, event.metaKey || event.ctrlKey || event.button === 1);
+  });
+  link2.addEventListener("auxclick", (event) => {
+    if (event.button === 1) open(event, true);
+  });
+}
+function createExternalLink(parent, text, href) {
+  const link2 = parent.createEl("a", { text, href, cls: "external-link" });
+  link2.setAttribute("rel", "noopener noreferrer");
+  link2.addEventListener("pointerdown", (event) => event.stopPropagation());
+  link2.addEventListener("touchstart", (event) => event.stopPropagation());
+  link2.addEventListener("click", (event) => event.stopPropagation());
+  link2.addEventListener("auxclick", (event) => event.stopPropagation());
+}
+function isExternalLinkTarget(target) {
+  return /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("www.");
+}
+function normalizeExternalHref(target) {
+  return target.startsWith("www.") ? `https://${target}` : target;
+}
+
+// src/views/QuarterGoals.ts
+function quarterPath(quarter = quarterAt(/* @__PURE__ */ new Date())) {
+  return "quarters/" + quarter + ".md";
+}
+async function loadQuarter(app, path) {
+  const file = app.vault.getFileByPath(path);
+  return file ? app.vault.cachedRead(file) : "";
+}
+async function showProgress(app, button) {
+  const quarter = quarterAt(/* @__PURE__ */ new Date());
+  const label = quarter.slice(-2) + " goals";
+  button.textContent = label;
+  try {
+    const goals = readGoals(await loadQuarter(app, quarterPath(quarter)));
+    if (goals.length) button.textContent = label + " \xB7 " + goals.filter((g) => g.done).length + "/" + goals.length;
+  } catch (e) {
+    button.textContent = label + " \xB7 unavailable";
+  }
+}
+var QuarterGoals = class extends import_obsidian.Modal {
+  constructor() {
+    super(...arguments);
+    this.anchor = /* @__PURE__ */ new Date();
+    this.offset = 0;
+    this.generation = 0;
+  }
+  onOpen() {
+    this.contentEl.addClass("belki-goals");
+    void this.draw();
+  }
+  async draw() {
+    const generation = ++this.generation;
+    const quarter = quarterAt(this.anchor, this.offset);
+    const path = quarterPath(quarter);
+    this.setTitle("Quarterly goals");
+    let source;
+    try {
+      source = await loadQuarter(this.app, path);
+    } catch (e) {
+      new import_obsidian.Notice("Couldn\u2019t read " + path);
+      return;
+    }
+    if (generation !== this.generation) return;
+    const body = this.contentEl;
+    body.empty();
+    const nav = body.createDiv({ cls: "belki-quarter-nav" });
+    const step = (direction) => {
+      const button = nav.createEl("button", { attr: { "aria-label": direction < 0 ? "Previous quarter" : "Next quarter" } });
+      (0, import_obsidian.setIcon)(button, direction < 0 ? "chevron-left" : "chevron-right");
+      button.onclick = () => {
+        this.offset += direction;
+        void this.draw();
+      };
+    };
+    step(-1);
+    nav.createEl("strong", { text: quarter.slice(-2) + " " + quarter.slice(0, 4) });
+    step(1);
+    const list = body.createDiv({ cls: "belki-goal-list" });
+    const vault = this.app.vault;
+    for (const goal of readGoals(source)) {
+      const row = list.createEl("label", { cls: "belki-goal" });
+      const check = row.createEl("input", { type: "checkbox" });
+      check.checked = goal.done;
+      renderLinkedText(goal.text, row.createSpan(), { app: this.app, sourcePath: path });
+      check.onchange = async () => {
+        check.disabled = true;
+        try {
+          const file = vault.getFileByPath(path);
+          if (!file) throw new Error();
+          await vault.process(file, (data) => toggleGoal(data, goal));
+        } catch (e) {
+          new import_obsidian.Notice("Couldn\u2019t update the goal. Check the latest note and try again.");
+        }
+        if (generation === this.generation) void this.draw();
+      };
+    }
+    const form = body.createEl("form", { cls: "belki-add-goal" });
+    const input = form.createEl("input", { type: "text", placeholder: "New goal", attr: { "aria-label": "New goal" } });
+    const submit = form.createEl("button", { text: "Add", cls: "mod-cta", attr: { type: "submit" } });
+    submit.disabled = true;
+    input.oninput = () => {
+      submit.disabled = !input.value.trim();
+    };
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text || submit.disabled) return;
+      submit.disabled = input.disabled = true;
+      try {
+        const file = vault.getFileByPath(path);
+        if (file) await vault.process(file, (data) => appendGoal(data, text));
+        else {
+          if (!vault.getAbstractFileByPath("quarters")) await vault.createFolder("quarters");
+          await vault.create(path, appendGoal("", text));
+        }
+        if (generation === this.generation) void this.draw();
+      } catch (e) {
+        new import_obsidian.Notice("Couldn\u2019t save the goal to " + path);
+        submit.disabled = input.disabled = false;
+      }
+    };
+    if (vault.getFileByPath(path)) {
+      body.createEl("button", { text: "Open note", cls: "mod-muted" }).onclick = () => {
+        this.close();
+        void this.app.workspace.openLinkText(path, "", true);
+      };
+    }
+  }
+};
+
+// src/main.ts
+var import_obsidian24 = require("obsidian");
 
 // src/dailyNotes.ts
-var import_obsidian = require("obsidian");
+var import_obsidian2 = require("obsidian");
 
 // src/dateUtils.ts
 var ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -125,8 +379,8 @@ function dailyNoteDateFromPath(path, dateFormat) {
   if (!path) {
     return null;
   }
-  const normalizedPath = stripMarkdownExtension((0, import_obsidian.normalizePath)(path));
-  const normalizedFormat = stripMarkdownExtension((0, import_obsidian.normalizePath)(normalizeDailyNoteDateFormat(dateFormat)));
+  const normalizedPath = stripMarkdownExtension((0, import_obsidian2.normalizePath)(path));
+  const normalizedFormat = stripMarkdownExtension((0, import_obsidian2.normalizePath)(normalizeDailyNoteDateFormat(dateFormat)));
   const target = normalizedFormat.includes("/") ? normalizedPath : basenameWithoutExtension(normalizedPath);
   const fromFormat = dateFromFormattedPath(target, normalizedFormat);
   if (fromFormat) {
@@ -222,8 +476,254 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// src/views/Radar.ts
+var import_obsidian3 = require("obsidian");
+
+// src/radar.ts
+function string(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+function link(value, allowOpenNote) {
+  try {
+    const url = new URL(string(value));
+    if (!url.hostname || url.username || url.password) return;
+    if (url.protocol === "https:" || url.protocol === "http:") return url.href;
+    if (allowOpenNote && url.protocol === "obsidian:" && url.host === "open") return url.href;
+  } catch (e) {
+    return;
+  }
+}
+function isTailnetAddress(raw, url) {
+  const match = /^http:\/\/(100\.(\d{2,3})\.\d{1,3}\.\d{1,3})(?:[/:?#]|$)/i.exec(raw);
+  return !!match && match[1] === url.hostname && Number(match[2]) >= 64 && Number(match[2]) <= 127;
+}
+function radarConfig(raw) {
+  const data = raw;
+  const url = link(data == null ? void 0 : data.url, false);
+  const token = string(data == null ? void 0 : data.token);
+  if (!url || /\s/.test(token)) return null;
+  if (token && !url.startsWith("https:") && !isTailnetAddress(string(data == null ? void 0 : data.url), new URL(url))) return null;
+  return { url, token };
+}
+function timestamp(value, fallback) {
+  const time = Date.parse(string(value));
+  return Number.isFinite(time) ? time : fallback;
+}
+var rank = { critical: 0, warning: 1, info: 2 };
+function parseRadarFeed(raw, fetchedAt) {
+  const data = Array.isArray(raw) ? { items: raw } : raw;
+  if (!Array.isArray(data == null ? void 0 : data.items)) return null;
+  const items = [];
+  for (const entry of data.items) {
+    const title = string(entry == null ? void 0 : entry.title);
+    if (!title) continue;
+    items.push({
+      id: string(entry.id) || title,
+      title,
+      detail: string(entry.detail),
+      url: link(entry.url, true),
+      severity: entry.severity === "critical" || entry.severity === "warning" ? entry.severity : "info",
+      since: timestamp(entry.since, Infinity)
+    });
+  }
+  if (data.items.length && !items.length) return null;
+  items.sort((a, b) => rank[a.severity] - rank[b.severity] || a.since - b.since || a.title.localeCompare(b.title));
+  return { updated: timestamp(data.generatedAt, fetchedAt), items };
+}
+function radarSnoozes(raw, today) {
+  const saved = raw;
+  return new Set((saved == null ? void 0 : saved.day) === today && Array.isArray(saved.ids) ? saved.ids : []);
+}
+
+// src/views/Radar.ts
+var CONFIG = "belki:radar";
+var SNOOZES = "belki:radar-snoozes";
+var REFRESH_MS = 5 * 6e4;
+var Radar = class {
+  constructor(app, onChange = () => {
+  }) {
+    this.app = app;
+    this.onChange = onChange;
+    this.config = null;
+    this.error = "";
+    this.loading = false;
+    this.nextCheck = 0;
+    this.observer = new IntersectionObserver(([entry]) => {
+      if (entry.target !== this.button) return;
+      window.clearInterval(this.timer);
+      if (entry.isIntersecting) {
+        this.timer = window.setInterval(this.check, REFRESH_MS);
+        this.check();
+      } else {
+        this.timer = void 0;
+      }
+    });
+    this.check = () => {
+      var _a;
+      if (this.timer !== void 0 && !document.hidden && ((_a = this.button) == null ? void 0 : _a.isConnected) && this.button.getClientRects().length) {
+        if (Date.now() >= this.nextCheck) void this.refresh();
+        else this.draw();
+      }
+    };
+  }
+  destroy() {
+    var _a;
+    this.observer.disconnect();
+    window.clearInterval(this.timer);
+    document.removeEventListener("visibilitychange", this.check);
+    (_a = this.modal) == null ? void 0 : _a.close();
+    this.config = null;
+  }
+  render(container) {
+    var _a, _b, _c, _d, _e, _f;
+    this.observer.disconnect();
+    window.clearInterval(this.timer);
+    this.timer = void 0;
+    (_a = this.button) == null ? void 0 : _a.remove();
+    const config = radarConfig((_c = (_b = this.app).loadLocalStorage) == null ? void 0 : _c.call(_b, CONFIG));
+    if ((config == null ? void 0 : config.url) !== ((_d = this.config) == null ? void 0 : _d.url) || (config == null ? void 0 : config.token) !== ((_e = this.config) == null ? void 0 : _e.token)) {
+      this.config = config;
+      this.nextCheck = 0;
+      this.loading = false;
+      this.feed = void 0;
+      this.error = "";
+      (_f = this.modal) == null ? void 0 : _f.close();
+    }
+    document.removeEventListener("visibilitychange", this.check);
+    if (!config) return;
+    this.button = container.createEl("button", { cls: "belki-radar", attr: { type: "button" } });
+    this.button.onclick = () => {
+      const modal = this.modal = new import_obsidian3.Modal(this.app);
+      modal.setTitle("Radar");
+      modal.contentEl.addClass("belki-radar-content");
+      modal.onClose = () => {
+        this.modal = void 0;
+      };
+      this.draw();
+      modal.open();
+    };
+    this.draw();
+    document.addEventListener("visibilitychange", this.check);
+    this.observer.observe(this.button);
+  }
+  async refresh() {
+    const config = this.config;
+    if (!config || this.loading) return;
+    this.nextCheck = Date.now() + REFRESH_MS;
+    this.loading = true;
+    this.draw();
+    const headers = { Accept: "application/json" };
+    if (config.token) headers.Authorization = "Bearer " + config.token;
+    try {
+      const response = await (0, import_obsidian3.requestUrl)({ url: config.url, headers, throw: false });
+      if (this.config !== config) return;
+      if (response.status < 200 || response.status >= 300) {
+        this.error = "HTTP " + response.status;
+      } else {
+        const feed = parseRadarFeed(response.json, Date.now());
+        if (feed) this.feed = feed;
+        this.error = feed ? "" : "Invalid feed";
+      }
+    } catch (error) {
+      if (this.config === config) this.error = error instanceof SyntaxError ? "Invalid feed" : "Feed unavailable";
+    } finally {
+      if (this.config === config) {
+        this.loading = false;
+        this.draw();
+      }
+    }
+  }
+  draw() {
+    var _a, _b, _c, _d, _e, _f;
+    if (!this.button) return;
+    const snoozed = radarSnoozes(this.app.loadLocalStorage(SNOOZES), todayIso());
+    const items = ((_b = (_a = this.feed) == null ? void 0 : _a.items) != null ? _b : []).filter((item) => !snoozed.has(item.id));
+    const stale = this.feed && Date.now() - this.feed.updated > 30 * 6e4;
+    const status = this.error ? "Error" : stale ? "Stale" : this.feed ? String(items.length) : "\u2026";
+    this.button.empty();
+    this.button.dataset.level = ((_c = items[0]) == null ? void 0 : _c.severity) === "critical" ? "critical" : this.error || stale ? "warning" : (_e = (_d = items[0]) == null ? void 0 : _d.severity) != null ? _e : "info";
+    (0, import_obsidian3.setIcon)(this.button.createSpan(), "radar");
+    this.button.createSpan({ text: "Radar \xB7 " + status });
+    const body = (_f = this.modal) == null ? void 0 : _f.contentEl;
+    if (!body) return;
+    body.empty();
+    const controls = body.createDiv({ cls: "belki-radar-controls" });
+    const updated = this.feed ? new Date(this.feed.updated).toLocaleString() : "";
+    const message = [this.error, updated && (stale ? "Stale \xB7 " : "Updated ") + updated].filter(Boolean).join(" \xB7 ");
+    controls.createSpan({ text: message, attr: { role: "status" } });
+    const refresh = controls.createEl("button", { text: this.loading ? "Refreshing\u2026" : "Refresh" });
+    refresh.disabled = this.loading;
+    refresh.onclick = () => void this.refresh();
+    if (this.feed && !items.length && !this.error && !stale) {
+      body.createEl("p", { text: snoozed.size ? "Nothing else today." : "All quiet." });
+    }
+    for (const item of items) {
+      const row = body.createDiv({ cls: "belki-radar-row" });
+      row.dataset.level = item.severity;
+      const main = row.createDiv();
+      main.createSpan({ text: item.severity, cls: "belki-radar-level" });
+      main.createEl(item.url ? "a" : "span", {
+        text: item.title,
+        attr: item.url ? { href: item.url, target: "_blank", rel: "noopener noreferrer" } : void 0
+      });
+      if (item.detail) main.createDiv({ text: item.detail, cls: "belki-radar-detail" });
+      const snooze = row.createEl("button", { attr: { "aria-label": "Snooze until tomorrow" } });
+      (0, import_obsidian3.setIcon)(snooze, "alarm-clock-off");
+      snooze.onclick = () => {
+        this.app.saveLocalStorage(SNOOZES, { day: todayIso(), ids: [...snoozed, item.id] });
+        this.draw();
+      };
+    }
+    if (snoozed.size) {
+      body.createEl("button", { text: "Restore snoozed" }).onclick = () => {
+        this.app.saveLocalStorage(SNOOZES, null);
+        this.draw();
+      };
+    }
+  }
+  openSettings() {
+    var _a, _b;
+    if (!this.app.saveLocalStorage) {
+      new import_obsidian3.Notice("Radar requires Obsidian 1.8.7 or later.");
+      return;
+    }
+    const modal = new import_obsidian3.Modal(this.app);
+    modal.setTitle("Radar");
+    const previous = radarConfig(this.app.loadLocalStorage(CONFIG));
+    const form = modal.contentEl.createEl("form", { cls: "belki-radar-settings" });
+    const url = form.createEl("label", { text: "Feed URL" }).createEl("input", {
+      attr: { type: "url", placeholder: "https://example.org/radar.json", autocomplete: "off" }
+    });
+    const token = form.createEl("label", { text: "Bearer token (optional)" }).createEl("input", {
+      attr: { type: "password", autocomplete: "off" }
+    });
+    url.value = (_a = previous == null ? void 0 : previous.url) != null ? _a : "";
+    token.value = (_b = previous == null ? void 0 : previous.token) != null ? _b : "";
+    if (previous == null ? void 0 : previous.token) url.addEventListener("input", () => {
+      token.value = "";
+    }, { once: true });
+    form.createEl("p", {
+      text: "Saved on this device only. Tokens require HTTPS or a Tailscale IP (100.64.0.0/10). Only use HTTP over an active Tailscale connection. Clear the URL to turn Radar off."
+    });
+    form.createEl("button", { text: "Save", cls: "mod-cta", attr: { type: "submit" } });
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const config = radarConfig({ url: url.value, token: token.value });
+      if (url.value.trim() && !config) {
+        new import_obsidian3.Notice("Check the feed URL. Tokens require HTTPS or a Tailscale IP and cannot contain spaces.");
+        return;
+      }
+      this.app.saveLocalStorage(CONFIG, config);
+      if ((previous == null ? void 0 : previous.url) !== (config == null ? void 0 : config.url)) this.app.saveLocalStorage(SNOOZES, null);
+      modal.close();
+      this.onChange();
+    };
+    modal.open();
+  }
+};
+
 // src/BelkiSettingTab.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 
 // src/labels.ts
 function normalizeLabelName(label) {
@@ -342,7 +842,7 @@ function hexToRgb(hex) {
 }
 
 // src/settings.ts
-var import_obsidian2 = require("obsidian");
+var import_obsidian4 = require("obsidian");
 
 // src/projects.ts
 var INBOX_VIEW_NAME = "Inbox";
@@ -809,6 +1309,7 @@ var DEFAULT_SETTINGS = {
   taskDescriptionFont: "system",
   labelFont: "system",
   sidebarCollapsed: false,
+  plannerShortcut: false,
   dailyNotesIntegrationEnabled: true,
   dailyNotesAutoInsertCompletedBlock: false,
   dailyNoteDateFormat: DEFAULT_DAILY_NOTE_DATE_FORMAT,
@@ -865,7 +1366,7 @@ function normalizeProjectRegistry(projects) {
 }
 function normalizeDataFolderPath(value) {
   const trimmed = (value || "").trim().replace(/^\/+/, "");
-  const normalized = (0, import_obsidian2.normalizePath)(trimmed || DEFAULT_DATA_FOLDER_PATH).replace(/^\/+/, "").replace(/\/+$/, "");
+  const normalized = (0, import_obsidian4.normalizePath)(trimmed || DEFAULT_DATA_FOLDER_PATH).replace(/^\/+/, "").replace(/\/+$/, "");
   return normalized || DEFAULT_DATA_FOLDER_PATH;
 }
 function normalizeSortMode(value) {
@@ -904,8 +1405,8 @@ function applyBelkiFontSettings(element, settings) {
 }
 
 // src/views/LabelManagementModals.ts
-var import_obsidian3 = require("obsidian");
-var RenameLabelModal = class extends import_obsidian3.Modal {
+var import_obsidian5 = require("obsidian");
+var RenameLabelModal = class extends import_obsidian5.Modal {
   constructor(app, currentLabel, existingLabels, onSubmit) {
     super(app);
     this.currentLabel = currentLabel;
@@ -973,7 +1474,7 @@ var RenameLabelModal = class extends import_obsidian3.Modal {
     input.focus();
   }
 };
-var DeleteLabelModal = class extends import_obsidian3.Modal {
+var DeleteLabelModal = class extends import_obsidian5.Modal {
   constructor(app, label, taskCount, onConfirm) {
     super(app);
     this.label = label;
@@ -1004,7 +1505,7 @@ var DeleteLabelModal = class extends import_obsidian3.Modal {
 };
 
 // src/BelkiSettingTab.ts
-var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
+var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -1019,14 +1520,17 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     applyBelkiFontSettings(containerEl, this.plugin.settings);
-    new import_obsidian4.Setting(containerEl).setName("Old task file").setDesc("Legacy Markdown file used by older belki versions.").addText((text) => {
+    new import_obsidian6.Setting(containerEl).setName("Radar").setDesc("Show a private feed on Today. Settings stay on this device.").addButton((button) => button.setButtonText("Configure").onClick(() => {
+      new Radar(this.app, () => this.plugin.refreshBelkiViews()).openSettings();
+    }));
+    new import_obsidian6.Setting(containerEl).setName("Old task file").setDesc("Legacy Markdown file used by older belki versions.").addText((text) => {
       text.setPlaceholder("belki/tasks.md").setValue(this.plugin.settings.tasksFilePath).onChange(async (value) => {
         this.plugin.settings.tasksFilePath = value.trim() || DEFAULT_SETTINGS.tasksFilePath;
         await this.plugin.saveSettings();
         await this.plugin.reloadTasks();
       });
     });
-    new import_obsidian4.Setting(containerEl).setName("Data folder").setDesc("Folder where belki stores task data and attachments.").addText((text) => {
+    new import_obsidian6.Setting(containerEl).setName("Data folder").setDesc("Folder where belki stores task data and attachments.").addText((text) => {
       let draftPath = this.plugin.settings.dataFolderPath;
       const commitPathChange = async () => {
         const normalizedPath = normalizeDataFolderPath(draftPath);
@@ -1053,7 +1557,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
         text.inputEl.blur();
       });
     });
-    new import_obsidian4.Setting(containerEl).setName("Default overdue range").setDesc("Default range used by the Today overdue section.").addDropdown((dropdown) => {
+    new import_obsidian6.Setting(containerEl).setName("Default overdue range").setDesc("Default range used by the Today overdue section.").addDropdown((dropdown) => {
       for (const range of OVERDUE_RANGES) {
         dropdown.addOption(range, overdueRangeLabel(range));
       }
@@ -1063,15 +1567,15 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
         this.plugin.refreshBelkiViews();
       });
     });
-    new import_obsidian4.Setting(containerEl).setName("Daily Notes").setHeading();
-    new import_obsidian4.Setting(containerEl).setName("Enable Daily Notes integration").setDesc("Allow belki to show completed tasks for the active daily note date.").addToggle((toggle) => {
+    new import_obsidian6.Setting(containerEl).setName("Daily Notes").setHeading();
+    new import_obsidian6.Setting(containerEl).setName("Enable Daily Notes integration").setDesc("Allow belki to show completed tasks for the active daily note date.").addToggle((toggle) => {
       toggle.setValue(this.plugin.settings.dailyNotesIntegrationEnabled).onChange(async (value) => {
         this.plugin.settings.dailyNotesIntegrationEnabled = value;
         await this.plugin.saveSettings();
         this.plugin.refreshBelkiViews();
       });
     });
-    new import_obsidian4.Setting(containerEl).setName("Daily note date format").setDesc("Used to match the active note file to a date. Default: YYYY-MM-DD.").addText((text) => {
+    new import_obsidian6.Setting(containerEl).setName("Daily note date format").setDesc("Used to match the active note file to a date. Default: YYYY-MM-DD.").addText((text) => {
       let draftFormat = this.plugin.settings.dailyNoteDateFormat;
       const commitFormat = async () => {
         const normalized = normalizeDailyNoteDateFormat(draftFormat);
@@ -1094,14 +1598,14 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
         text.inputEl.blur();
       });
     });
-    new import_obsidian4.Setting(containerEl).setName("Auto-add completed tasks block").setDesc("When a daily note is opened, append a belki-completed code block if the note does not already have one.").addToggle((toggle) => {
+    new import_obsidian6.Setting(containerEl).setName("Auto-add completed tasks block").setDesc("When a daily note is opened, append a belki-completed code block if the note does not already have one.").addToggle((toggle) => {
       toggle.setValue(this.plugin.settings.dailyNotesAutoInsertCompletedBlock).onChange(async (value) => {
         this.plugin.settings.dailyNotesAutoInsertCompletedBlock = value;
         await this.plugin.saveSettings();
       });
     });
     this.renderCalendarSettings();
-    new import_obsidian4.Setting(containerEl).setName("Fonts").setHeading();
+    new import_obsidian6.Setting(containerEl).setName("Fonts").setHeading();
     this.addFontSetting(
       "UI Font",
       "Used for sidebar, headings, buttons, settings, and the general interface.",
@@ -1122,7 +1626,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
       "Used for label chip text.",
       "labelFont"
     );
-    new import_obsidian4.Setting(containerEl).setName("Project colors").setHeading();
+    new import_obsidian6.Setting(containerEl).setName("Project colors").setHeading();
     const projects = this.plugin.getProjectNames();
     if (projects.length === 0) {
       containerEl.createDiv({
@@ -1133,7 +1637,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
     for (const project of projects) {
       this.addProjectColorSetting(project);
     }
-    new import_obsidian4.Setting(containerEl).setName("Label colors").setHeading();
+    new import_obsidian6.Setting(containerEl).setName("Label colors").setHeading();
     this.addLabelRegistrySetting();
     const labels = this.plugin.getLabelNames();
     if (labels.length === 0) {
@@ -1147,7 +1651,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
     }
   }
   addFontSetting(name, description, key) {
-    new import_obsidian4.Setting(this.containerEl).setName(name).setDesc(description).addDropdown((dropdown) => {
+    new import_obsidian6.Setting(this.containerEl).setName(name).setDesc(description).addDropdown((dropdown) => {
       for (const option of FONT_OPTIONS) {
         dropdown.addOption(option, fontOptionLabel(option));
       }
@@ -1160,7 +1664,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
     });
   }
   renderCalendarSettings() {
-    new import_obsidian4.Setting(this.containerEl).setName("Calendar").setHeading();
+    new import_obsidian6.Setting(this.containerEl).setName("Calendar").setHeading();
     this.containerEl.createDiv({
       cls: "setting-item-description belki-calendar-settings-description",
       text: "Display read-only calendar events inside Today and Upcoming by subscribing to private or public iCal feeds."
@@ -1171,7 +1675,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
     });
     const service = this.plugin.calendarService;
     const state = service.getConnectionState();
-    new import_obsidian4.Setting(this.containerEl).setName("Add iCal calendar").setDesc("Subscribe to an HTTPS or webcal iCal feed. The URL is stored locally and masked after saving.").addButton((button) => {
+    new import_obsidian6.Setting(this.containerEl).setName("Add iCal calendar").setDesc("Subscribe to an HTTPS or webcal iCal feed. The URL is stored locally and masked after saving.").addButton((button) => {
       button.setButtonText("Add iCal calendar").onClick(() => {
         new IcalCalendarFeedModal(this.app, {
           title: "Add iCal calendar",
@@ -1211,7 +1715,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
       if (!feed) {
         continue;
       }
-      const setting = new import_obsidian4.Setting(this.containerEl).setName(calendar.name).setDesc(this.calendarFeedDescription(feed, calendar.loading)).addToggle((toggle) => {
+      const setting = new import_obsidian6.Setting(this.containerEl).setName(calendar.name).setDesc(this.calendarFeedDescription(feed, calendar.loading)).addToggle((toggle) => {
         toggle.setValue(calendar.enabled).onChange(async (value) => {
           await service.setFeedEnabled(calendar.id, value);
           this.renderSettings();
@@ -1270,7 +1774,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
   addProjectColorSetting(project) {
     const automaticColor = colorForName(project).regular;
     const override = this.plugin.settings.projectColors[project];
-    new import_obsidian4.Setting(this.containerEl).setName(project).setDesc(override ? "Custom color override" : "Automatic palette color").addColorPicker((picker) => {
+    new import_obsidian6.Setting(this.containerEl).setName(project).setDesc(override ? "Custom color override" : "Automatic palette color").addColorPicker((picker) => {
       picker.setValue(override || automaticColor).onChange(async (value) => {
         this.plugin.settings.projectColors[project] = value;
         await this.plugin.saveSettings();
@@ -1289,7 +1793,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
   }
   addLabelRegistrySetting() {
     let pendingLabel = "";
-    new import_obsidian4.Setting(this.containerEl).setName("Add label").setDesc("Create a label without assigning it to a task yet.").addText((text) => {
+    new import_obsidian6.Setting(this.containerEl).setName("Add label").setDesc("Create a label without assigning it to a task yet.").addText((text) => {
       text.setPlaceholder("#label").onChange((value) => {
         pendingLabel = value;
       });
@@ -1314,7 +1818,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
   addLabelColorSetting(label) {
     const automaticColor = colorForName(label).regular;
     const override = this.plugin.settings.labelColors[label];
-    new import_obsidian4.Setting(this.containerEl).setName(displayLabel(label)).setDesc(override ? "Custom color override" : "Automatic palette color").addColorPicker((picker) => {
+    new import_obsidian6.Setting(this.containerEl).setName(displayLabel(label)).setDesc(override ? "Custom color override" : "Automatic palette color").addColorPicker((picker) => {
       picker.setValue(override || automaticColor).onChange(async (value) => {
         this.plugin.settings.labelColors[label] = value;
         await this.plugin.saveSettings();
@@ -1351,7 +1855,7 @@ var BelkiSettingTab = class extends import_obsidian4.PluginSettingTab {
     });
   }
 };
-var IcalCalendarFeedModal = class extends import_obsidian4.Modal {
+var IcalCalendarFeedModal = class extends import_obsidian6.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -1371,7 +1875,7 @@ var IcalCalendarFeedModal = class extends import_obsidian4.Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.createEl("h2", { text: this.options.title });
-    new import_obsidian4.Setting(contentEl).setName("Calendar name").addText((text) => {
+    new import_obsidian6.Setting(contentEl).setName("Calendar name").addText((text) => {
       text.setPlaceholder("Personal").setValue(this.name).onChange((value) => {
         this.name = value;
       });
@@ -1382,7 +1886,7 @@ var IcalCalendarFeedModal = class extends import_obsidian4.Modal {
         text: `Saved URL: ${maskIcalFeedUrl(this.options.feed.url)}`
       });
     }
-    const urlSetting = new import_obsidian4.Setting(contentEl).setName(this.options.feed ? "Replace iCal URL" : "Private or public iCal URL").setDesc(this.options.feed ? "Leave empty to keep the saved URL. The existing URL is not shown." : "Accepts HTTPS and webcal URLs.").addText((text) => {
+    const urlSetting = new import_obsidian6.Setting(contentEl).setName(this.options.feed ? "Replace iCal URL" : "Private or public iCal URL").setDesc(this.options.feed ? "Leave empty to keep the saved URL. The existing URL is not shown." : "Accepts HTTPS and webcal URLs.").addText((text) => {
       text.setPlaceholder("https://example.com/calendar.ics").onChange((value) => {
         this.url = value;
         this.renderUrlHint();
@@ -1393,18 +1897,18 @@ var IcalCalendarFeedModal = class extends import_obsidian4.Modal {
       cls: "setting-item-description belki-calendar-url-hint"
     });
     this.renderUrlHint();
-    new import_obsidian4.Setting(contentEl).setName("Calendar color").addColorPicker((picker) => {
+    new import_obsidian6.Setting(contentEl).setName("Calendar color").addColorPicker((picker) => {
       picker.setValue(this.color).onChange((value) => {
         this.color = value;
       });
     });
-    new import_obsidian4.Setting(contentEl).setName("Enabled").addToggle((toggle) => {
+    new import_obsidian6.Setting(contentEl).setName("Enabled").addToggle((toggle) => {
       toggle.setValue(this.enabled).onChange((value) => {
         this.enabled = value;
       });
     });
     this.statusEl = contentEl.createDiv({ cls: "setting-item-description belki-calendar-modal-status" });
-    new import_obsidian4.Setting(contentEl).addButton((button) => {
+    new import_obsidian6.Setting(contentEl).addButton((button) => {
       button.setButtonText("Test connection").onClick(() => {
         void this.testConnection();
       });
@@ -1453,7 +1957,7 @@ var IcalCalendarFeedModal = class extends import_obsidian4.Modal {
       } else {
         await this.options.service.addFeed(this.draftForTest());
       }
-      new import_obsidian4.Notice(this.options.feed ? "Calendar updated." : "Calendar added.");
+      new import_obsidian6.Notice(this.options.feed ? "Calendar updated." : "Calendar added.");
       this.options.onSaved();
       this.close();
     } catch (error) {
@@ -1476,7 +1980,7 @@ var IcalCalendarFeedModal = class extends import_obsidian4.Modal {
     this.urlHintEl.setText(describeIcalFeedUrl(value));
   }
 };
-var RemoveIcalCalendarFeedModal = class extends import_obsidian4.Modal {
+var RemoveIcalCalendarFeedModal = class extends import_obsidian6.Modal {
   constructor(app, feed, onConfirm) {
     super(app);
     this.feed = feed;
@@ -1490,13 +1994,13 @@ var RemoveIcalCalendarFeedModal = class extends import_obsidian4.Modal {
       cls: "setting-item-description",
       text: `Remove ${this.feed.name} from belki. This clears its saved iCal URL and cached events, but does not modify tasks.`
     });
-    new import_obsidian4.Setting(contentEl).addButton((button) => {
+    new import_obsidian6.Setting(contentEl).addButton((button) => {
       button.setButtonText("Remove");
       button.buttonEl.addClass("mod-warning");
       button.onClick(() => {
         void (async () => {
           await this.onConfirm();
-          new import_obsidian4.Notice("Calendar removed.");
+          new import_obsidian6.Notice("Calendar removed.");
           this.close();
         })();
       });
@@ -1552,11 +2056,11 @@ function retryStatusText(value) {
   return ` - automatic retry in ${formatDuration(retryAt - now)}`;
 }
 function relativeSettingsTime(value) {
-  const timestamp = new Date(value).getTime();
-  if (!Number.isFinite(timestamp)) {
+  const timestamp2 = new Date(value).getTime();
+  if (!Number.isFinite(timestamp2)) {
     return formatSettingsRefreshTime(value);
   }
-  const elapsed = Math.max(0, Date.now() - timestamp);
+  const elapsed = Math.max(0, Date.now() - timestamp2);
   if (elapsed < 60 * 1e3) {
     return "just now";
   }
@@ -1572,7 +2076,7 @@ function formatDuration(ms) {
 }
 
 // src/taskStore.ts
-var import_obsidian8 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 
 // src/repeatUtils.ts
 var WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -1623,9 +2127,12 @@ function getRepeatWeekdays(rule) {
 }
 function normalizeRepeatRule(rule) {
   const normalized = { ...rule };
-  normalized.interval = normalized.interval && normalized.interval > 0 ? normalized.interval : 1;
+  normalized.interval = Number.isSafeInteger(rule.interval) && rule.interval > 0 ? rule.interval : 1;
   normalized.ends = normalized.ends || "never";
   normalized.mode = normalized.mode || "scheduledDate";
+  if (normalized.ends === "afterOccurrences" && normalized.endsCount === void 0) {
+    normalized.endsCount = 1;
+  }
   const weekdays = getRepeatWeekdays(normalized);
   if (normalized.frequency === "weekly" && normalized.mode === "scheduledDate" && weekdays.length > 0) {
     normalized.weekdays = weekdays;
@@ -1705,14 +2212,14 @@ function serializeRepeat(rule) {
   return JSON.stringify(obj);
 }
 function getRepeatLabel(rule) {
-  var _a, _b, _c, _d;
+  var _a, _b;
   const normalized = normalizeRepeatRule(rule);
   const i = (_a = normalized.interval) != null ? _a : 1;
   switch (normalized.frequency) {
     case "daily":
       return i === 1 ? "Every day" : `Every ${i} days`;
     case "weekdays":
-      return "Every weekday";
+      return i === 1 ? "Every weekday" : `Every ${i} weekdays`;
     case "weekly": {
       const weekdays = getRepeatWeekdays(normalized);
       if (weekdays.length === 1) {
@@ -1726,25 +2233,31 @@ function getRepeatLabel(rule) {
       return i === 1 ? "Every week" : `Every ${i} weeks`;
     }
     case "monthly": {
-      const ord = ordinal((_b = normalized.dayOfMonth) != null ? _b : 1);
+      if (!normalized.dayOfMonth || normalized.mode === "completedDate") {
+        return i === 1 ? "Monthly" : `Every ${i} months`;
+      }
+      const ord = ordinal(normalized.dayOfMonth);
       return i === 1 ? `Monthly on the ${ord}` : `Every ${i} months on the ${ord}`;
     }
     case "yearly": {
-      const mo = MONTH_NAMES[(_c = normalized.month) != null ? _c : 1];
-      const d = (_d = normalized.dayOfMonth) != null ? _d : 1;
+      if (!normalized.month || !normalized.dayOfMonth || normalized.mode === "completedDate") {
+        return i === 1 ? "Yearly" : `Every ${i} years`;
+      }
+      const mo = MONTH_NAMES[normalized.month];
+      const d = (_b = normalized.dayOfMonth) != null ? _b : 1;
       return i === 1 ? `Yearly on ${mo} ${d}` : `Every ${i} years on ${mo} ${d}`;
     }
   }
 }
 function getRepeatChipLabel(rule) {
-  var _a, _b, _c, _d;
+  var _a, _b;
   const normalized = normalizeRepeatRule(rule);
   const i = (_a = normalized.interval) != null ? _a : 1;
   switch (normalized.frequency) {
     case "daily":
       return i === 1 ? "Daily" : `${i}d`;
     case "weekdays":
-      return "Weekdays";
+      return i === 1 ? "Weekdays" : `Every ${i} weekdays`;
     case "weekly": {
       const weekdays = getRepeatWeekdays(normalized);
       if (weekdays.length === 1) {
@@ -1761,13 +2274,19 @@ function getRepeatChipLabel(rule) {
       return i === 1 ? "Weekly" : `${i}w`;
     }
     case "monthly": {
-      const ord = ordinal((_b = normalized.dayOfMonth) != null ? _b : 1);
+      if (!normalized.dayOfMonth || normalized.mode === "completedDate") {
+        return i === 1 ? "Monthly" : `Every ${i} months`;
+      }
+      const ord = ordinal(normalized.dayOfMonth);
       return i === 1 ? `Monthly \xB7 ${ord}` : `${i}mo \xB7 ${ord}`;
     }
     case "yearly": {
-      const month = MONTH_NAMES[(_c = normalized.month) != null ? _c : 1];
+      if (!normalized.month || !normalized.dayOfMonth || normalized.mode === "completedDate") {
+        return i === 1 ? "Yearly" : `Every ${i} years`;
+      }
+      const month = MONTH_NAMES[normalized.month];
       const shortMonth = month.slice(0, 3);
-      const day = (_d = normalized.dayOfMonth) != null ? _d : 1;
+      const day = (_b = normalized.dayOfMonth) != null ? _b : 1;
       return i === 1 ? `Yearly \xB7 ${shortMonth} ${day}` : `${i}y \xB7 ${shortMonth} ${day}`;
     }
   }
@@ -1787,7 +2306,7 @@ function getRepeatPresets(due) {
   ];
 }
 function nextOccurrence(rule, fromDate) {
-  var _a;
+  var _a, _b, _c;
   const normalized = normalizeRepeatRule(rule);
   const [year, month, day] = fromDate.split("-").map(Number);
   const date = new Date(year, month - 1, day);
@@ -1806,31 +2325,55 @@ function nextOccurrence(rule, fromDate) {
       }
       date.setDate(date.getDate() + 7 * interval);
       break;
-    case "weekdays":
-      date.setDate(date.getDate() + 1);
-      while (date.getDay() === 0 || date.getDay() === 6) {
-        date.setDate(date.getDate() + 1);
-      }
+    case "weekdays": {
+      const first = date.getDay() === 5 ? 3 : date.getDay() === 6 ? 2 : 1;
+      date.setDate(day + first);
+      const remaining = interval - 1;
+      const weekends = Math.floor((date.getDay() - 1 + remaining) / 5);
+      date.setDate(date.getDate() + remaining + weekends * 2);
       break;
-    case "monthly": {
-      const targetDay = date.getDate();
-      date.setDate(1);
-      date.setMonth(date.getMonth() + interval);
+    }
+    case "monthly":
+    case "yearly": {
+      const scheduled = normalized.mode === "scheduledDate";
+      const targetDay = scheduled ? (_b = normalized.dayOfMonth) != null ? _b : day : day;
+      const targetMonth = scheduled ? (_c = normalized.month) != null ? _c : month : month;
+      if (normalized.frequency === "monthly") {
+        date.setMonth(month - 1 + interval, 1);
+      } else {
+        date.setFullYear(year + interval, targetMonth - 1, 1);
+      }
       const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
       date.setDate(Math.min(targetDay, lastDay));
       break;
     }
-    case "yearly": {
-      const targetMonth = date.getMonth();
-      const targetDay2 = date.getDate();
-      date.setFullYear(date.getFullYear() + interval);
-      const lastDay2 = new Date(date.getFullYear(), targetMonth + 1, 0).getDate();
-      date.setMonth(targetMonth);
-      date.setDate(Math.min(targetDay2, lastDay2));
-      break;
-    }
   }
   return toIsoDate(date);
+}
+function applyRepeatCompletion(task, patch, today) {
+  var _a, _b;
+  if (task.completed || !patch.completed) return patch;
+  const current = { ...task, ...patch };
+  if (!current.repeat) return patch;
+  const repeat = normalizeRepeatRule(current.repeat);
+  const completedDate = patch.completedDate || today;
+  const start = repeat.mode === "scheduledDate" && isIsoDate(current.due) ? current.due : completedDate;
+  if (repeat.mode === "scheduledDate" && (repeat.frequency === "monthly" || repeat.frequency === "yearly")) {
+    (_a = repeat.dayOfMonth) != null ? _a : repeat.dayOfMonth = Number(start.slice(8));
+    if (repeat.frequency === "yearly") (_b = repeat.month) != null ? _b : repeat.month = Number(start.slice(5, 7));
+  }
+  let previous = start;
+  let due = nextOccurrence(repeat, previous);
+  while (due <= completedDate && due > previous) {
+    previous = due;
+    due = nextOccurrence(repeat, previous);
+  }
+  if (!isIsoDate(due) || due <= previous) throw new Error("Invalid repeat schedule.");
+  const completedOccurrences = [...task.completedOccurrences || [], completedDate];
+  if (isRepeatEnded(repeat, completedOccurrences.length, due)) {
+    return { ...patch, completedDate, completedOccurrences, repeat: void 0 };
+  }
+  return { ...patch, completed: false, completedDate: void 0, completedOccurrences, due, repeat };
 }
 function weekdayDisplayIndex(weekday) {
   return WEEKDAY_DISPLAY_ORDER.indexOf(weekday);
@@ -2040,12 +2583,12 @@ var KNOWN_PROPERTIES2 = /* @__PURE__ */ new Set([
   "repeat",
   "completedoccurrences"
 ]);
-function serializeTaskDocument(document, tasks) {
+function serializeTaskDocument(document2, tasks) {
   const orderedTasks = [...tasks].sort((a, b) => a.order - b.order);
   const tasksById = new Map(orderedTasks.map((task) => [task.id, task]));
   const serializedTaskIds = /* @__PURE__ */ new Set();
   const outputLines = [];
-  for (const block of document.blocks) {
+  for (const block of document2.blocks) {
     if (block.type === "raw") {
       outputLines.push(...block.lines);
       continue;
@@ -2137,7 +2680,7 @@ function serializeDescriptionLines(description) {
 }
 
 // src/demoData.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 var DEMO_MAIN_CONTENT = [
   "# belki demo data",
   "",
@@ -2456,7 +2999,7 @@ function taskFromSpec(spec, order, sourcePath, created) {
   };
 }
 function attachmentPath(attachmentsDir, taskId, filename) {
-  return (0, import_obsidian5.normalizePath)(`${attachmentsDir}/${taskId}/${filename}`);
+  return (0, import_obsidian7.normalizePath)(`${attachmentsDir}/${taskId}/${filename}`);
 }
 function moodboardSvg() {
   return [
@@ -2651,7 +3194,7 @@ function applyCopiedAttachments(tasks, attachmentsByTaskId) {
 }
 
 // src/storage/attachmentPaths.ts
-var import_obsidian6 = require("obsidian");
+var import_obsidian8 = require("obsidian");
 function sanitizeAttachmentFilename(filename) {
   const clean = filename.replace(/[\\/:*?"<>|]/g, "-").trim();
   return clean || "attachment";
@@ -2664,44 +3207,44 @@ function splitAttachmentFilename(filename) {
   return { safeName, base, extension };
 }
 function attachmentPathCandidate(folderPath, filename) {
-  return (0, import_obsidian6.normalizePath)(`${folderPath}/${sanitizeAttachmentFilename(filename)}`);
+  return (0, import_obsidian8.normalizePath)(`${folderPath}/${sanitizeAttachmentFilename(filename)}`);
 }
 function numberedAttachmentPathCandidate(folderPath, base, index, extension) {
-  return (0, import_obsidian6.normalizePath)(`${folderPath}/${base}-${index}${extension}`);
+  return (0, import_obsidian8.normalizePath)(`${folderPath}/${base}-${index}${extension}`);
 }
-function retryAttachmentFilename(parts, attempt, timestamp) {
-  return `${parts.base}-${timestamp}-${attempt}${parts.extension}`;
+function retryAttachmentFilename(parts, attempt, timestamp2) {
+  return `${parts.base}-${timestamp2}-${attempt}${parts.extension}`;
 }
 
 // src/storage/storagePaths.ts
-var import_obsidian7 = require("obsidian");
+var import_obsidian9 = require("obsidian");
 var MONTHLY_FILE_PATTERN = /^\d{4}-\d{2}\.md$/;
 function mainFilePathForRoot(rootDir) {
-  return (0, import_obsidian7.normalizePath)(`${rootDir}/main.md`);
+  return (0, import_obsidian9.normalizePath)(`${rootDir}/main.md`);
 }
 function dataDirForRoot(rootDir) {
-  return (0, import_obsidian7.normalizePath)(`${rootDir}/Data`);
+  return (0, import_obsidian9.normalizePath)(`${rootDir}/Data`);
 }
 function attachmentsDirForRoot(rootDir) {
-  return (0, import_obsidian7.normalizePath)(`${rootDir}/Attachments`);
+  return (0, import_obsidian9.normalizePath)(`${rootDir}/Attachments`);
 }
 function taskAttachmentFolderPath(attachmentsDir, taskId) {
-  return (0, import_obsidian7.normalizePath)(`${attachmentsDir}/${taskId}`);
+  return (0, import_obsidian9.normalizePath)(`${attachmentsDir}/${taskId}`);
 }
 function isMonthlyDataFileName(fileName) {
   return MONTHLY_FILE_PATTERN.test(fileName);
 }
 function isMonthlyDataFilePath(dataDir, path) {
-  const normalizedPath = (0, import_obsidian7.normalizePath)(path);
-  const normalizedDataDir = (0, import_obsidian7.normalizePath)(dataDir);
+  const normalizedPath = (0, import_obsidian9.normalizePath)(path);
+  const normalizedDataDir = (0, import_obsidian9.normalizePath)(dataDir);
   return normalizedPath.startsWith(`${normalizedDataDir}/`) && isMonthlyDataFileName(normalizedPath.split("/").pop() || "");
 }
 function monthlyDataFilePath(dataDir, value) {
   const month = /^\d{4}-\d{2}/.test(value) ? value.slice(0, 7) : todayIso().slice(0, 7);
-  return (0, import_obsidian7.normalizePath)(`${dataDir}/${month}.md`);
+  return (0, import_obsidian9.normalizePath)(`${dataDir}/${month}.md`);
 }
 function legacyBackupPathCandidate(path, index) {
-  const normalizedPath = (0, import_obsidian7.normalizePath)(path);
+  const normalizedPath = (0, import_obsidian9.normalizePath)(path);
   const extensionStart = normalizedPath.lastIndexOf(".md");
   const base = extensionStart > -1 ? normalizedPath.slice(0, extensionStart) : normalizedPath;
   return index <= 1 ? `${base}.migrated-backup.md` : `${base}.migrated-backup-${index}.md`;
@@ -2866,7 +3409,7 @@ var TaskStore = class {
     this.writingPaths = /* @__PURE__ */ new Set();
   }
   get filePath() {
-    return (0, import_obsidian8.normalizePath)(this.settings.tasksFilePath);
+    return (0, import_obsidian10.normalizePath)(this.settings.tasksFilePath);
   }
   get rootDir() {
     return normalizeDataFolderPath(this.settings.dataFolderPath);
@@ -2881,10 +3424,10 @@ var TaskStore = class {
     return attachmentsDirForRoot(this.rootDir);
   }
   isCurrentlyWriting(path) {
-    return this.writingPaths.has((0, import_obsidian8.normalizePath)(path));
+    return this.writingPaths.has((0, import_obsidian10.normalizePath)(path));
   }
   isTaskStorageFile(path) {
-    const normalizedPath = (0, import_obsidian8.normalizePath)(path);
+    const normalizedPath = (0, import_obsidian10.normalizePath)(path);
     return normalizedPath === this.filePath || isMonthlyDataFilePath(this.dataDir, normalizedPath);
   }
   getTasks() {
@@ -2938,9 +3481,9 @@ var TaskStore = class {
     }
     for (const file of files.sort((a, b) => a.path.localeCompare(b.path))) {
       const content = await this.app.vault.read(file);
-      const document = parseTaskDocument(content, file.path);
-      nextDocuments.set(file.path, document);
-      for (const task of document.tasks) {
+      const document2 = parseTaskDocument(content, file.path);
+      nextDocuments.set(file.path, document2);
+      for (const task of document2.tasks) {
         nextTasks.push({
           ...task,
           created: task.created || todayIso(),
@@ -2969,7 +3512,7 @@ var TaskStore = class {
     const sourcePath = this.monthlyPathForDate(created);
     const sourceReady = await this.ensureSourceDocument(sourcePath);
     if (!sourceReady) {
-      new import_obsidian8.Notice("belki could not create the task data file. Check the console for details.");
+      new import_obsidian10.Notice("belki could not create the task data file. Check the console for details.");
       return;
     }
     const attachments = normalizeAttachments(input.attachments || []);
@@ -3002,6 +3545,9 @@ var TaskStore = class {
     if (!task) {
       return;
     }
+    const completion = applyRepeatCompletion(task, patch, todayIso());
+    const rescheduled = patch.completed && completion.completed === false;
+    patch = completion;
     const sourcePath = task.sourcePath || this.monthlyPathForDate(task.created || todayIso());
     this.tasks = this.tasks.map((candidate) => {
       if (candidate.id !== id) {
@@ -3021,6 +3567,9 @@ var TaskStore = class {
       };
     });
     await this.saveSources([sourcePath]);
+    if (rescheduled) {
+      new import_obsidian10.Notice(`Recurring task rescheduled to ${formatDueDateChip(patch.due)}`);
+    }
   }
   async updateTaskDueDates(taskIds, due) {
     const normalizedDue = normalizeOptional(due);
@@ -3051,27 +3600,6 @@ var TaskStore = class {
   async toggleComplete(id) {
     const task = this.tasks.find((candidate) => candidate.id === id);
     if (!task) {
-      return;
-    }
-    if (task.repeat && !task.completed) {
-      const today = todayIso();
-      const fromDate = task.repeat.mode === "completedDate" ? today : task.due || today;
-      const nextDue = nextOccurrence(task.repeat, fromDate);
-      const occurrences = [...task.completedOccurrences || [], today];
-      if (isRepeatEnded(task.repeat, occurrences.length, nextDue)) {
-        await this.updateTask(id, {
-          completedOccurrences: occurrences,
-          repeat: void 0,
-          completed: true,
-          completedDate: today
-        });
-      } else {
-        await this.updateTask(id, {
-          completedOccurrences: occurrences,
-          due: nextDue
-        });
-        new import_obsidian8.Notice(`Recurring task rescheduled to ${formatDueDateChip(nextDue)}`);
-      }
       return;
     }
     await this.updateTask(id, {
@@ -3280,9 +3808,9 @@ var TaskStore = class {
     return this.createUniqueBinaryFile(folderPath, file.name, data);
   }
   async copyExistingAttachmentFile(taskId, attachmentPath2) {
-    const normalizedPath = (0, import_obsidian8.normalizePath)(attachmentPath2);
+    const normalizedPath = (0, import_obsidian10.normalizePath)(attachmentPath2);
     const sourceFile = this.app.vault.getAbstractFileByPath(normalizedPath);
-    if (!(sourceFile instanceof import_obsidian8.TFile)) {
+    if (!(sourceFile instanceof import_obsidian10.TFile)) {
       throw new Error(`belki cannot duplicate missing attachment: ${normalizedPath}`);
     }
     const folderPath = taskAttachmentFolderPath(this.attachmentsDir, taskId);
@@ -3295,12 +3823,12 @@ var TaskStore = class {
     return this.createUniqueBinaryFile(folderPath, filename, data);
   }
   async deleteCopiedDuplicateAttachment(attachmentPath2) {
-    const normalizedPath = (0, import_obsidian8.normalizePath)(attachmentPath2);
+    const normalizedPath = (0, import_obsidian10.normalizePath)(attachmentPath2);
     const file = this.app.vault.getAbstractFileByPath(normalizedPath);
     if (!file) {
       return;
     }
-    if (!(file instanceof import_obsidian8.TFile)) {
+    if (!(file instanceof import_obsidian10.TFile)) {
       throw new Error(`belki expected copied duplicate attachment to be a file: ${normalizedPath}`);
     }
     await this.app.fileManager.trashFile(file);
@@ -3370,9 +3898,9 @@ var TaskStore = class {
   async saveBulkSources(sourcePaths, previousTasks, previousDocuments) {
     const rollbackContents = /* @__PURE__ */ new Map();
     for (const sourcePath of dedupeStrings(sourcePaths.filter(Boolean))) {
-      const document = previousDocuments.get(sourcePath) || { blocks: [], tasks: [] };
+      const document2 = previousDocuments.get(sourcePath) || { blocks: [], tasks: [] };
       const tasks = previousTasks.filter((task) => task.sourcePath === sourcePath).map((task) => normalizeTaskForSave(task, sourcePath));
-      rollbackContents.set(sourcePath, serializeTaskDocument(document, tasks));
+      rollbackContents.set(sourcePath, serializeTaskDocument(document2, tasks));
     }
     try {
       await this.saveSources(sourcePaths);
@@ -3387,49 +3915,49 @@ var TaskStore = class {
       if (!file) {
         continue;
       }
-      this.writingPaths.add((0, import_obsidian8.normalizePath)(sourcePath));
+      this.writingPaths.add((0, import_obsidian10.normalizePath)(sourcePath));
       try {
         await this.app.vault.modify(file, content);
         this.documents.set(sourcePath, parseTaskDocument(content, sourcePath));
       } catch (rollbackError) {
         console.warn("[belki] Failed to roll back task source after bulk update failure.", rollbackError);
       } finally {
-        this.writingPaths.delete((0, import_obsidian8.normalizePath)(sourcePath));
+        this.writingPaths.delete((0, import_obsidian10.normalizePath)(sourcePath));
       }
     }
   }
   async writeSources(sourcePaths) {
     for (const sourcePath of dedupeStrings(sourcePaths.filter(Boolean))) {
       await this.ensureSourceDocument(sourcePath);
-      const document = this.documents.get(sourcePath) || { blocks: [], tasks: [] };
+      const document2 = this.documents.get(sourcePath) || { blocks: [], tasks: [] };
       const tasks = this.tasks.filter((task) => task.sourcePath === sourcePath).map((task) => normalizeTaskForSave(task, sourcePath));
-      const content = serializeTaskDocument(document, tasks);
+      const content = serializeTaskDocument(document2, tasks);
       const file = await this.ensureFile(sourcePath, "");
       if (!file) {
         continue;
       }
-      this.writingPaths.add((0, import_obsidian8.normalizePath)(sourcePath));
+      this.writingPaths.add((0, import_obsidian10.normalizePath)(sourcePath));
       try {
         await this.app.vault.modify(file, content);
       } finally {
-        this.writingPaths.delete((0, import_obsidian8.normalizePath)(sourcePath));
+        this.writingPaths.delete((0, import_obsidian10.normalizePath)(sourcePath));
       }
       this.documents.set(sourcePath, parseTaskDocument(content, sourcePath));
     }
   }
   reorderDocumentBlocksForSource(sourcePath) {
-    const document = this.documents.get(sourcePath);
-    if (!document) {
+    const document2 = this.documents.get(sourcePath);
+    if (!document2) {
       return;
     }
     const existingBlockIds = new Set(
-      document.blocks.filter((block) => block.type === "task").map((block) => block.taskId)
+      document2.blocks.filter((block) => block.type === "task").map((block) => block.taskId)
     );
     const orderedTaskIds = this.tasks.filter((task) => task.sourcePath === sourcePath && existingBlockIds.has(task.id)).sort((a, b) => a.order - b.order).map((task) => task.id);
     let cursor = 0;
     this.documents.set(sourcePath, {
-      ...document,
-      blocks: document.blocks.map((block) => {
+      ...document2,
+      blocks: document2.blocks.map((block) => {
         if (block.type !== "task") {
           return block;
         }
@@ -3443,12 +3971,12 @@ var TaskStore = class {
     if (insertedTaskIds.length === 0) {
       return;
     }
-    const document = this.documents.get(sourcePath);
-    if (!document) {
+    const document2 = this.documents.get(sourcePath);
+    if (!document2) {
       return;
     }
     const existingBlockIds = new Set(
-      document.blocks.filter((block) => block.type === "task").map((block) => block.taskId)
+      document2.blocks.filter((block) => block.type === "task").map((block) => block.taskId)
     );
     const missingTaskIds = insertedTaskIds.filter((id) => !existingBlockIds.has(id));
     if (missingTaskIds.length === 0) {
@@ -3456,7 +3984,7 @@ var TaskStore = class {
     }
     let inserted = false;
     const blocks = [];
-    for (const block of document.blocks) {
+    for (const block of document2.blocks) {
       blocks.push(block);
       if (!inserted && block.type === "task" && block.taskId === anchorTaskId) {
         blocks.push(...missingTaskIds.map((taskId) => ({ type: "task", taskId })));
@@ -3467,7 +3995,7 @@ var TaskStore = class {
       blocks.push(...missingTaskIds.map((taskId) => ({ type: "task", taskId })));
     }
     this.documents.set(sourcePath, {
-      ...document,
+      ...document2,
       blocks
     });
   }
@@ -3504,7 +4032,7 @@ var TaskStore = class {
   }
   getDataFiles() {
     return this.app.vault.getFiles().filter((file) => {
-      const path = (0, import_obsidian8.normalizePath)(file.path);
+      const path = (0, import_obsidian10.normalizePath)(file.path);
       return path.startsWith(`${this.dataDir}/`) && isMonthlyDataFileName(file.name);
     }).sort((a, b) => a.path.localeCompare(b.path));
   }
@@ -3514,7 +4042,7 @@ var TaskStore = class {
       return null;
     }
     const existing = this.app.vault.getAbstractFileByPath(path);
-    return existing instanceof import_obsidian8.TFile ? existing : null;
+    return existing instanceof import_obsidian10.TFile ? existing : null;
   }
   async ensureSourceDocument(sourcePath) {
     if (this.documents.has(sourcePath)) {
@@ -3530,7 +4058,7 @@ var TaskStore = class {
     return true;
   }
   async ensureFile(path, content) {
-    const normalizedPath = (0, import_obsidian8.normalizePath)(path);
+    const normalizedPath = (0, import_obsidian10.normalizePath)(path);
     const existing = this.lookupIndexedFile(normalizedPath);
     if (existing.status === "ready") {
       return existing.item;
@@ -3566,7 +4094,7 @@ var TaskStore = class {
     return file;
   }
   async ensureParentFolders(path) {
-    const parts = (0, import_obsidian8.normalizePath)(path).split("/");
+    const parts = (0, import_obsidian10.normalizePath)(path).split("/");
     parts.pop();
     let current = "";
     for (const part of parts) {
@@ -3579,7 +4107,7 @@ var TaskStore = class {
     return true;
   }
   async ensureFolder(path) {
-    const normalizedPath = (0, import_obsidian8.normalizePath)(path);
+    const normalizedPath = (0, import_obsidian10.normalizePath)(path);
     const existing = this.lookupIndexedFolder(normalizedPath);
     if (existing.status === "ready") {
       return true;
@@ -3609,7 +4137,7 @@ var TaskStore = class {
   }
   lookupIndexedFile(path) {
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian8.TFile) {
+    if (existing instanceof import_obsidian10.TFile) {
       return { status: "ready", item: existing };
     }
     if (existing) {
@@ -3620,7 +4148,7 @@ var TaskStore = class {
   }
   lookupIndexedFolder(path) {
     const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof import_obsidian8.TFolder) {
+    if (existing instanceof import_obsidian10.TFolder) {
       return { status: "ready", item: existing };
     }
     if (existing) {
@@ -3654,9 +4182,9 @@ var TaskStore = class {
       return;
     }
     this.warnedStorageIssues.add(key);
-    const actualType = existing instanceof import_obsidian8.TFolder ? "folder" : "file";
+    const actualType = existing instanceof import_obsidian10.TFolder ? "folder" : "file";
     const message = `belki expected a ${expectedType} at "${path}", but found a ${actualType}.`;
-    new import_obsidian8.Notice(`${message} Please rename or move the conflicting vault item.`);
+    new import_obsidian10.Notice(`${message} Please rename or move the conflicting vault item.`);
     console.warn("[belki] Storage path type mismatch.", {
       path,
       expectedType,
@@ -3726,9 +4254,9 @@ function isAlreadyExistsError(error) {
   return /already exists|EEXIST/i.test(message);
 }
 function createId() {
-  const timestamp = Date.now().toString(36);
+  const timestamp2 = Date.now().toString(36);
   const random = Math.random().toString(36).slice(2, 8);
-  return `task-${timestamp}-${random}`;
+  return `task-${timestamp2}-${random}`;
 }
 function cloneTask(task) {
   return {
@@ -3740,25 +4268,20 @@ function cloneTask(task) {
 }
 
 // src/views/TaskBoardView.ts
-var import_obsidian18 = require("obsidian");
+var import_obsidian20 = require("obsidian");
 
 // src/activityData.ts
 function getActivityDataSignature(allTasks) {
-  return getCompletedActivityTasks(allTasks).map((task) => [
-    task.id,
-    task.completedDate,
-    task.title,
-    normalizeTaskProject(task.project) || "",
-    task.priority,
-    task.labels.join(",")
-  ].join(":")).join("|");
+  return JSON.stringify([todayIso(), allTasks.filter((task) => {
+    var _a;
+    return task.completed || ((_a = task.completedOccurrences) == null ? void 0 : _a.length);
+  })]);
 }
 function buildActivityData(allTasks) {
   var _a, _b, _c, _d, _e;
-  const completedTasks = getCompletedActivityTasks(allTasks);
+  const completions = getCompletions(allTasks);
   const byDate = /* @__PURE__ */ new Map();
-  for (const task of completedTasks) {
-    const date = task.completedDate;
+  for (const { task, date } of completions) {
     const group = byDate.get(date) || [];
     group.push(task);
     byDate.set(date, group);
@@ -3787,20 +4310,14 @@ function buildActivityData(allTasks) {
   const sortedDates = [...byDate.keys()].sort((a, b) => b.localeCompare(a));
   const defaultSelectedDate = (((_c = byDate.get(today)) == null ? void 0 : _c.length) || 0) > 0 ? today : sortedDates[0] || null;
   return {
-    allTimeCount: completedTasks.length,
+    allTimeCount: completions.length,
     byDate,
     currentStreak,
     defaultSelectedDate,
     heatmapDays,
-    monthCount: completedTasks.filter((task) => {
-      var _a2;
-      return (_a2 = task.completedDate) == null ? void 0 : _a2.startsWith(monthPrefix);
-    }).length,
+    monthCount: completions.filter(({ date }) => date.startsWith(monthPrefix)).length,
     todayCount: ((_d = byDate.get(today)) == null ? void 0 : _d.length) || 0,
-    weekCount: completedTasks.filter((task) => {
-      const date = task.completedDate || "";
-      return date >= weekStart && date <= today;
-    }).length,
+    weekCount: completions.filter(({ date }) => date >= weekStart && date <= today).length,
     yesterdayCount: ((_e = byDate.get(yesterday)) == null ? void 0 : _e.length) || 0
   };
 }
@@ -3818,10 +4335,19 @@ function formatActivityDate(value) {
 function formatActivityDayHeading(date, count) {
   return `${formatShortDate(date)} \xB7 ${formatWeekday(date)} \xB7 ${count}`;
 }
-function getCompletedActivityTasks(allTasks) {
-  return allTasks.filter(
-    (task) => task.completed && Boolean(task.completedDate) && parseIsoDate(task.completedDate || "") !== null
-  );
+function getCompletions(tasks) {
+  const completions = [];
+  for (const task of tasks) {
+    const dates = task.completedOccurrences || [];
+    for (const date2 of dates) {
+      if (parseIsoDate(date2)) completions.push({ task, date: date2 });
+    }
+    const date = task.completedDate;
+    if (task.completed && date && !dates.includes(date) && parseIsoDate(date)) {
+      completions.push({ task, date });
+    }
+  }
+  return completions;
 }
 function byOrder(a, b) {
   return a.order - b.order;
@@ -3885,7 +4411,7 @@ function toLocalIsoDate(date) {
 }
 
 // src/views/AddTaskComposer.ts
-var import_obsidian12 = require("obsidian");
+var import_obsidian14 = require("obsidian");
 
 // src/priority.ts
 var PRIORITY_COLORS = {
@@ -4222,7 +4748,7 @@ function attachQuickAddAutocomplete(input, getLabels, getProjects) {
 }
 
 // src/ui/components/BelkiIcon.ts
-var import_obsidian9 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 
 // src/ui/icons/belkiIcons.ts
 var BELKI_ICON_MAP = {
@@ -4268,7 +4794,7 @@ function createBelkiIcon(parent, icon, options = {}) {
     cls: classNames("belki-icon", options.className),
     attr: options.ariaLabel ? { "aria-label": options.ariaLabel, role: "img" } : { "aria-hidden": "true" }
   });
-  (0, import_obsidian9.setIcon)(iconEl, resolveBelkiIcon(icon));
+  (0, import_obsidian11.setIcon)(iconEl, resolveBelkiIcon(icon));
   applyIconOptions(iconEl, options);
   return iconEl;
 }
@@ -4402,10 +4928,10 @@ function isImageFile(file) {
 }
 
 // src/views/composer/ComposerDateRepeat.ts
-var import_obsidian11 = require("obsidian");
+var import_obsidian13 = require("obsidian");
 
 // src/views/CustomRepeatModal.ts
-var import_obsidian10 = require("obsidian");
+var import_obsidian12 = require("obsidian");
 var FREQ_LABELS = {
   daily: "Day",
   weekly: "Week",
@@ -4422,7 +4948,7 @@ var DISPLAY_DAYS = [
   { label: "Sat", value: 6 },
   { label: "Sun", value: 0 }
 ];
-var CustomRepeatModal = class extends import_obsidian10.Modal {
+var CustomRepeatModal = class extends import_obsidian12.Modal {
   constructor(app, current, onSave) {
     super(app);
     this.onSave = onSave;
@@ -4460,12 +4986,14 @@ var CustomRepeatModal = class extends import_obsidian10.Modal {
       const v = parseInt(intervalInput.value);
       if (v >= 1 && Number.isInteger(v)) {
         this.draft.interval = v;
+        previewLabel.setText(getRepeatLabel(this.draft));
       }
     });
     intervalInput.addEventListener("blur", () => {
       const v = parseInt(intervalInput.value);
       this.draft.interval = v >= 1 && Number.isInteger(v) ? v : 1;
       intervalInput.value = String(this.draft.interval);
+      previewLabel.setText(getRepeatLabel(this.draft));
     });
     const freqSelect = everyRow.createEl("select", { cls: "belki-repeat-freq-select" });
     const freqs = ["daily", "weekly", "weekdays", "monthly", "yearly"];
@@ -4475,6 +5003,8 @@ var CustomRepeatModal = class extends import_obsidian10.Modal {
     freqSelect.value = this.draft.frequency;
     freqSelect.addEventListener("change", () => {
       this.draft.frequency = freqSelect.value;
+      delete this.draft.dayOfMonth;
+      delete this.draft.month;
       if (this.draft.frequency !== "weekly") {
         this.clearWeekdays();
       }
@@ -4524,7 +5054,9 @@ var CustomRepeatModal = class extends import_obsidian10.Modal {
     }
     const afterRow = endsWrap.createDiv({ cls: "belki-repeat-ends-row" });
     this.renderRadio(afterRow, "After", this.draft.ends === "afterOccurrences", () => {
+      var _a, _b;
       this.draft.ends = "afterOccurrences";
+      (_b = (_a = this.draft).endsCount) != null ? _b : _a.endsCount = 1;
       this.draft.endsDate = void 0;
       this.render();
     });
@@ -4534,14 +5066,13 @@ var CustomRepeatModal = class extends import_obsidian10.Modal {
         attr: { type: "number", min: "1", step: "1", value: String(this.draft.endsCount || 1) }
       });
       countInput.addEventListener("input", () => {
-        const v = parseInt(countInput.value);
-        if (v >= 1) this.draft.endsCount = v;
+        this.draft.endsCount = countInput.validity.valid && countInput.value ? countInput.valueAsNumber : void 0;
       });
       afterRow.createSpan({ cls: "belki-repeat-ends-label", text: "occurrences" });
     }
     const preview = contentEl.createDiv({ cls: "belki-repeat-preview" });
     createBelkiIcon(preview, "recurring", { className: "belki-chip-icon" });
-    preview.createSpan({ text: getRepeatLabel(this.draft) });
+    const previewLabel = preview.createSpan({ text: getRepeatLabel(this.draft) });
     const actions = createBelkiActionRow(contentEl, { className: "belki-repeat-modal-actions" });
     const cancelBtn = createBelkiButton(actions, { text: "Cancel" });
     const saveBtn = createBelkiButton(actions, { text: "Save", variant: "primary" });
@@ -4550,7 +5081,15 @@ var CustomRepeatModal = class extends import_obsidian10.Modal {
     cancelBtn.addEventListener("click", () => this.close());
     saveBtn.addEventListener("click", () => {
       if (this.requiresWeekdays() && getRepeatWeekdays(this.draft).length === 0) {
-        new import_obsidian10.Notice("Choose at least one weekday.");
+        new import_obsidian12.Notice("Choose at least one weekday.");
+        return;
+      }
+      if (this.draft.ends === "onDate" && !this.draft.endsDate) {
+        new import_obsidian12.Notice("Choose an end date.");
+        return;
+      }
+      if (this.draft.ends === "afterOccurrences" && !this.draft.endsCount) {
+        new import_obsidian12.Notice("Enter a positive occurrence count.");
         return;
       }
       const v = parseInt(intervalInput.value);
@@ -4626,7 +5165,7 @@ function renderComposerDateRepeat(options) {
       panel.addClass("is-hidden");
       panel.removeClass("is-calendar-open");
     };
-    let canSelectDeadline = !import_obsidian11.Platform.isMobile;
+    let canSelectDeadline = !import_obsidian13.Platform.isMobile;
     const selectDeadline = (value) => {
       if (!canSelectDeadline) {
         return;
@@ -4659,12 +5198,12 @@ function renderComposerDateRepeat(options) {
       const shouldOpen = panel.hasClass("is-hidden");
       options.closePopovers();
       if (shouldOpen) {
-        canSelectDeadline = !import_obsidian11.Platform.isMobile;
+        canSelectDeadline = !import_obsidian13.Platform.isMobile;
         const ownerWindow = btn.ownerDocument.defaultView || window;
         ownerWindow.setTimeout(() => {
           panel.removeClass("is-hidden");
           options.watchPopover(options.deadlineWrap, panel, { preferredSide: options.popoverSide });
-          if (import_obsidian11.Platform.isMobile) {
+          if (import_obsidian13.Platform.isMobile) {
             ownerWindow.setTimeout(() => {
               canSelectDeadline = true;
             }, 250);
@@ -4690,7 +5229,7 @@ function renderComposerDateRepeat(options) {
       createBelkiIcon(clearBtn, "close");
       clearBtn.addEventListener("click", (event) => {
         event.stopPropagation();
-        if (selectedRepeat) new import_obsidian11.Notice("Date and repeat rule removed.");
+        if (selectedRepeat) new import_obsidian13.Notice("Date and repeat rule removed.");
         selectedDue = "";
         selectedRepeat = void 0;
         closeDueDatePopover();
@@ -4758,10 +5297,10 @@ function renderComposerDateRepeat(options) {
     });
     customRepeatBtn.addEventListener("click", (event) => {
       event.stopPropagation();
-      if (!selectedDue) selectedDue = todayIso();
       closeDueDatePopover();
       options.clearOutsideListener();
       new CustomRepeatModal(options.app, selectedRepeat, (rule) => {
+        if (!selectedDue) selectedDue = todayIso();
         selectedRepeat = rule;
         renderDueDateButton();
         renderRepeatChip();
@@ -4830,8 +5369,7 @@ function renderComposerCustomDatePicker(parent, currentValue, onSelect) {
     cls: "belki-date-preset belki-cal-trigger",
     attr: { type: "button" }
   });
-  trigger.createSpan({ text: currentValue ? formatDueDateChip(currentValue) : "Custom date..." });
-  trigger.toggleClass("is-active", Boolean(currentValue));
+  trigger.createSpan({ text: "Pick a date\u2026" });
   const calendarWrap = container.createDiv({ cls: "belki-cal-wrap is-hidden" });
   const renderCalendar = () => {
     calendarWrap.empty();
@@ -5398,7 +5936,7 @@ var AddTaskComposer = class {
     prioritySelect.addEventListener("change", updatePriorityStyle);
     updatePriorityStyle();
     const attachments = renderComposerAttachments({ chipRow, form });
-    const mobilePanelSide = import_obsidian12.Platform.isMobile ? "above" : "below";
+    const mobilePanelSide = import_obsidian14.Platform.isMobile ? "above" : "below";
     const useFixedPopovers = options.presentation === "floating";
     let detachOutsideListener = () => void 0;
     let dateRepeat = {
@@ -5745,11 +6283,11 @@ function shouldUseDesktopFloatingTaskComposer(isMobile) {
 }
 
 // src/views/TaskDetailModal.ts
-var import_obsidian15 = require("obsidian");
+var import_obsidian17 = require("obsidian");
 
 // src/views/ImagePreviewModal.ts
-var import_obsidian13 = require("obsidian");
-var ImagePreviewModal = class extends import_obsidian13.Modal {
+var import_obsidian15 = require("obsidian");
+var ImagePreviewModal = class extends import_obsidian15.Modal {
   constructor(app, file, label) {
     super(app);
     this.file = file;
@@ -5963,7 +6501,7 @@ function renderDueDatePicker(parent, options) {
     addPreset("Next week", addDaysIso(7));
     addPreset("Next weekend", nextWeekdayIso(6));
     popover.createDiv({ cls: "belki-date-divider" });
-    renderCustomDatePicker(popover, state.due, selectDate);
+    renderCustomDatePicker(popover, state.due, selectDate, { triggerLabel: "Pick a date\u2026", alwaysShowTriggerLabel: true });
     popover.createDiv({ cls: "belki-date-divider" });
     const repeatHeader = popover.createDiv({ cls: "belki-repeat-header" });
     createBelkiIcon(repeatHeader, "recurring", { className: "belki-chip-icon" });
@@ -6221,7 +6759,7 @@ function stripListMarker(line) {
 }
 
 // src/views/tasks/DeleteTaskConfirmationModal.ts
-var import_obsidian14 = require("obsidian");
+var import_obsidian16 = require("obsidian");
 
 // src/views/tasks/deleteTaskConfirmationText.ts
 function getDirectSubTaskCount(task, tasks) {
@@ -6235,7 +6773,7 @@ function taskDeleteConfirmationDescription(subTaskCount) {
 }
 
 // src/views/tasks/DeleteTaskConfirmationModal.ts
-var DeleteTaskConfirmationModal = class extends import_obsidian14.Modal {
+var DeleteTaskConfirmationModal = class extends import_obsidian16.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -6667,7 +7205,7 @@ var DESCRIPTION_FORMAT_ACTIONS = [
   { id: "numbered-list", label: "1.", title: "Numbered list" },
   { id: "link", label: "\u2197", title: "Link" }
 ];
-var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
+var TaskDetailModal = class _TaskDetailModal extends import_obsidian17.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -6722,7 +7260,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
     this.modalEl.addClass("belki-modal-detail");
     this.containerEl.addClass("belki-modal-detail-container");
     (_a = this.markdownRenderComponent) == null ? void 0 : _a.unload();
-    this.markdownRenderComponent = new import_obsidian15.Component();
+    this.markdownRenderComponent = new import_obsidian17.Component();
     this.markdownRenderComponent.load();
     applyBelkiFontSettings(contentEl, this.options.settings);
     this.modalEl.addEventListener("keydown", this.handleEscape, true);
@@ -6828,7 +7366,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
       }
       const renderTarget = descRendered.createDiv({ cls: "belki-detail-description-content" });
       try {
-        await import_obsidian15.MarkdownRenderer.render(
+        await import_obsidian17.MarkdownRenderer.render(
           this.app,
           markdown,
           renderTarget,
@@ -7005,7 +7543,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
     createBelkiButton(footerActions, { text: "Save", variant: "primary" }).addEventListener("click", () => {
       void this.save();
     });
-    if (!import_obsidian15.Platform.isMobile) {
+    if (!import_obsidian17.Platform.isMobile) {
       titleInput.focus();
     }
   }
@@ -7156,7 +7694,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
     const toolbarWidth = toolbar.offsetWidth;
     const toolbarHeight = toolbar.offsetHeight;
     const textareaRect = textarea.getBoundingClientRect();
-    const anchor = import_obsidian15.Platform.isMobile ? {
+    const anchor = import_obsidian17.Platform.isMobile ? {
       left: textareaRect.left + 8,
       top: textareaRect.top,
       bottom: textareaRect.bottom
@@ -7222,7 +7760,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
         this.draft.due = due;
       },
       onClearDueAndRepeat: () => {
-        if (this.draft.repeat) new import_obsidian15.Notice("Date and repeat rule removed.");
+        if (this.draft.repeat) new import_obsidian17.Notice("Date and repeat rule removed.");
         this.draft.due = void 0;
         this.draft.repeat = void 0;
       },
@@ -7248,7 +7786,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
       list.empty();
       const imagePaths = this.draft.attachments.filter((path) => {
         const file = this.app.vault.getAbstractFileByPath(path);
-        return isImagePath(path) && file instanceof import_obsidian15.TFile;
+        return isImagePath(path) && file instanceof import_obsidian17.TFile;
       });
       if (this.draft.attachments.length === 0) {
         list.createDiv({
@@ -7267,7 +7805,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
         item.setAttr("tabindex", "0");
         const openAttachment = () => {
           const file = this.app.vault.getAbstractFileByPath(path);
-          if (isImagePath(path) && file instanceof import_obsidian15.TFile) {
+          if (isImagePath(path) && file instanceof import_obsidian17.TFile) {
             new ImagePreviewModal(this.app, file, attachmentName(path)).open();
             return;
           }
@@ -7356,7 +7894,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
     });
     for (const path of imagePaths) {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (!(file instanceof import_obsidian15.TFile)) {
+      if (!(file instanceof import_obsidian17.TFile)) {
         continue;
       }
       const preview = gallery.createDiv({ cls: "belki-image-attachment-card" });
@@ -7422,7 +7960,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
   }
   async downloadAttachment(path) {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof import_obsidian15.TFile)) {
+    if (!(file instanceof import_obsidian17.TFile)) {
       await this.app.workspace.openLinkText(path, "", false);
       return;
     }
@@ -7430,14 +7968,14 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
       const data = await this.app.vault.readBinary(file);
       const blob = new Blob([data]);
       const url = URL.createObjectURL(blob);
-      const link = activeDocument.body.createEl("a", {
+      const link2 = activeDocument.body.createEl("a", {
         attr: {
           href: url,
           download: file.name
         }
       });
-      link.click();
-      link.remove();
+      link2.click();
+      link2.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (e) {
       await this.app.workspace.openLinkText(path, "", false);
@@ -7717,7 +8255,7 @@ var TaskDetailModal = class _TaskDetailModal extends import_obsidian15.Modal {
       const matches = labels.filter((label) => label.includes(query) && !this.draft.labels.includes(label)).slice(0, 8);
       const bindSuggestion = (button, value) => {
         button.addEventListener("pointerdown", (event) => {
-          if (!import_obsidian15.Platform.isMobile) {
+          if (!import_obsidian17.Platform.isMobile) {
             return;
           }
           event.preventDefault();
@@ -7872,110 +8410,6 @@ function isImagePath(path) {
   return /\.(png|jpe?g|gif|webp|svg)$/i.test(path);
 }
 
-// src/views/linkedText.ts
-var LINK_RE = /(\[\[([^\]|#\n]+?)(?:#([^\]|\n]+?))?(?:\|([^\]\n]+?))?\]\])|(\[([^\]]+)\]\(([^)\n]+)\))|(https?:\/\/[^\s<>"')\]]+)|(www\.[a-zA-Z0-9][^\s<>"')\]]*)/g;
-function renderLinkedText(text, el, options) {
-  LINK_RE.lastIndex = 0;
-  let last = 0;
-  let match;
-  while ((match = LINK_RE.exec(text)) !== null) {
-    if (match.index > last) el.appendText(text.slice(last, match.index));
-    if (match[1]) {
-      const notePath = match[2];
-      const heading = match[3];
-      const alias = match[4];
-      const displayText = alias || notePath.split("/").pop() || notePath;
-      const linkTarget = heading ? `${notePath}#${heading}` : notePath;
-      if (options == null ? void 0 : options.app) {
-        createInternalLink(el, displayText, linkTarget, options);
-      } else {
-        el.appendText(displayText);
-      }
-      last = match.index + match[1].length;
-    } else if (match[5]) {
-      const target = match[7].trim();
-      if ((options == null ? void 0 : options.app) && !isExternalLinkTarget(target)) {
-        createInternalLink(el, match[6], target, options);
-      } else {
-        createExternalLink(el, match[6], normalizeExternalHref(target));
-      }
-      last = match.index + match[5].length;
-    } else {
-      const full = match[0];
-      const url = full.replace(/[.,;:!?)\]]+$/, "");
-      const trailing = full.slice(url.length);
-      const href = url.startsWith("www.") ? `https://${url}` : url;
-      createExternalLink(el, url, href);
-      if (trailing) el.appendText(trailing);
-      last = match.index + full.length;
-    }
-  }
-  if (last < text.length) el.appendText(text.slice(last));
-}
-function stripInlineMarkdownPreservingLinks(text) {
-  return transformTextOutsideLinks(text, stripInlineMarkdownSegment);
-}
-function transformTextOutsideLinks(text, transform) {
-  LINK_RE.lastIndex = 0;
-  let output = "";
-  let last = 0;
-  let match;
-  while ((match = LINK_RE.exec(text)) !== null) {
-    if (match.index > last) {
-      output += transform(text.slice(last, match.index));
-    }
-    output += match[0];
-    last = match.index + match[0].length;
-  }
-  if (last < text.length) {
-    output += transform(text.slice(last));
-  }
-  return output;
-}
-function stripInlineMarkdownSegment(value) {
-  return value.replace(/`([^`]+)`/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/__([^_]+)__/g, "$1").replace(/~~([^~]+)~~/g, "$1").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1$2").replace(/(^|[^_])_([^_\n]+)_/g, "$1$2");
-}
-function createInternalLink(parent, text, linkTarget, options) {
-  const link = parent.createEl("a", {
-    text,
-    cls: "internal-link",
-    href: linkTarget
-  });
-  link.setAttribute("data-href", linkTarget);
-  const open = (event, openInNewLeaf = false) => {
-    event.preventDefault();
-    event.stopPropagation();
-    void options.app.workspace.openLinkText(
-      linkTarget,
-      options.sourcePath || "",
-      openInNewLeaf
-    );
-  };
-  link.addEventListener("pointerdown", (event) => event.stopPropagation());
-  link.addEventListener("touchstart", (event) => event.stopPropagation());
-  link.addEventListener("touchend", (event) => open(event));
-  link.addEventListener("click", (event) => {
-    open(event, event.metaKey || event.ctrlKey || event.button === 1);
-  });
-  link.addEventListener("auxclick", (event) => {
-    if (event.button === 1) open(event, true);
-  });
-}
-function createExternalLink(parent, text, href) {
-  const link = parent.createEl("a", { text, href, cls: "external-link" });
-  link.setAttribute("rel", "noopener noreferrer");
-  link.addEventListener("pointerdown", (event) => event.stopPropagation());
-  link.addEventListener("touchstart", (event) => event.stopPropagation());
-  link.addEventListener("click", (event) => event.stopPropagation());
-  link.addEventListener("auxclick", (event) => event.stopPropagation());
-}
-function isExternalLinkTarget(target) {
-  return /^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("www.");
-}
-function normalizeExternalHref(target) {
-  return target.startsWith("www.") ? `https://${target}` : target;
-}
-
 // src/taskSorting.ts
 function compareTasksByMode(a, b, mode) {
   if (mode === "due") {
@@ -8045,8 +8479,8 @@ function compareOptionalDateDesc(a, b) {
 }
 
 // src/views/projects/ProjectModals.ts
-var import_obsidian16 = require("obsidian");
-var RenameProjectModal = class extends import_obsidian16.Modal {
+var import_obsidian18 = require("obsidian");
+var RenameProjectModal = class extends import_obsidian18.Modal {
   constructor(app, currentName, existingProjects, onSubmit) {
     super(app);
     this.currentName = currentName;
@@ -8104,7 +8538,7 @@ var RenameProjectModal = class extends import_obsidian16.Modal {
     input.focus();
   }
 };
-var DeleteProjectModal = class extends import_obsidian16.Modal {
+var DeleteProjectModal = class extends import_obsidian18.Modal {
   constructor(app, projectName, taskCount, onConfirm) {
     super(app);
     this.projectName = projectName;
@@ -8129,7 +8563,7 @@ var DeleteProjectModal = class extends import_obsidian16.Modal {
     });
   }
 };
-var CreateProjectModal = class extends import_obsidian16.Modal {
+var CreateProjectModal = class extends import_obsidian18.Modal {
   constructor(app, existingProjects, onSubmit) {
     super(app);
     this.existingProjects = existingProjects;
@@ -8527,7 +8961,7 @@ function renderLabelActionsButton(parent, label, taskCount, options) {
 }
 
 // src/views/tasks/DuplicateTaskModal.ts
-var import_obsidian17 = require("obsidian");
+var import_obsidian19 = require("obsidian");
 
 // src/views/tasks/duplicateTaskText.ts
 function getDirectSubTasks(task, tasks) {
@@ -8544,7 +8978,7 @@ function duplicateTaskModalDescription(subTaskCount) {
 }
 
 // src/views/tasks/DuplicateTaskModal.ts
-var DuplicateTaskModal = class extends import_obsidian17.Modal {
+var DuplicateTaskModal = class extends import_obsidian19.Modal {
   constructor(app, options) {
     super(app);
     this.options = options;
@@ -9123,7 +9557,7 @@ var SORT_OPTIONS = [
   { mode: "project", label: "Project" },
   { mode: "alphabetical", label: "Alphabetical" }
 ];
-var TaskBoardView = class extends import_obsidian18.ItemView {
+var TaskBoardView = class extends import_obsidian20.ItemView {
   constructor(leaf, store, settings, saveSettings, calendarService, storageInitialization) {
     super(leaf);
     this.store = store;
@@ -9249,6 +9683,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
       }
       this.stopEscape(event);
     };
+    this.radar = new Radar(this.app);
   }
   getViewType() {
     return VIEW_TYPE_BELKI;
@@ -9260,6 +9695,26 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     return "check-circle-2";
   }
   async onOpen() {
+    const updateGoals = (file, oldPath) => {
+      var _a;
+      if (((_a = this.progress) == null ? void 0 : _a.isConnected) && (file.path === quarterPath() || oldPath === quarterPath())) {
+        void showProgress(this.app, this.progress);
+      }
+    };
+    const { vault } = this.app;
+    this.registerEvent(vault.on("modify", updateGoals));
+    this.registerEvent(vault.on("create", updateGoals));
+    this.registerEvent(vault.on("delete", updateGoals));
+    this.registerEvent(vault.on("rename", updateGoals));
+    let date = todayIso();
+    const updateDay = () => {
+      if (date !== todayIso() && !this.composerOpen && !this.mobileComposerOpen) {
+        date = todayIso();
+        this.renderPreservingMainScroll();
+      }
+    };
+    this.registerInterval(window.setInterval(updateDay, 6e4));
+    this.registerDomEvent(document, "visibilitychange", updateDay);
     this.unsubscribe = this.store.subscribe(() => {
       if (this.suppressNextStoreRender) {
         this.suppressNextStoreRender = false;
@@ -9285,6 +9740,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
   }
   async onClose() {
     var _a, _b, _c;
+    this.radar.destroy();
     (_a = this.composerCleanup) == null ? void 0 : _a.call(this);
     this.composerCleanup = null;
     this.removeProjectMenu();
@@ -9381,8 +9837,8 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     containerEl.empty();
     containerEl.addClass("belki-root");
     containerEl.addClass("belki-view");
-    containerEl.toggleClass("is-mobile", import_obsidian18.Platform.isMobile);
-    containerEl.toggleClass("is-sidebar-collapsed", this.settings.sidebarCollapsed && !import_obsidian18.Platform.isMobile);
+    containerEl.toggleClass("is-mobile", import_obsidian20.Platform.isMobile);
+    containerEl.toggleClass("is-sidebar-collapsed", this.settings.sidebarCollapsed && !import_obsidian20.Platform.isMobile);
     applyBelkiFontSettings(containerEl, this.settings);
     containerEl.addEventListener("keydown", this.handleRootKeyDown, true);
     containerEl.addEventListener("click", this.handleRootClick, true);
@@ -9452,7 +9908,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
       this.sidebarScrollLeft = sidebar.scrollLeft;
     });
     this.renderSidebarHeader(sidebar);
-    if (this.shouldShowContextualAddTask()) {
+    if (!import_obsidian20.Platform.isMobile && this.shouldShowContextualAddTask()) {
       const shortcutHint = this.getQuickAddShortcutHint();
       const accessibleLabel = this.getSidebarAddTaskAccessibleLabel(shortcutHint);
       const sidebarAdd = sidebar.createEl("button", {
@@ -9582,7 +10038,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     );
   }
   getQuickAddShortcutHint() {
-    return getQuickAddTaskHotkeyHint(this.app, import_obsidian18.Platform.isMacOS);
+    return getQuickAddTaskHotkeyHint(this.app, import_obsidian20.Platform.isMacOS);
   }
   getSidebarAddTaskAccessibleLabel(shortcutHint) {
     return shortcutHint ? `Add task (${shortcutHint})` : "Add task";
@@ -9652,8 +10108,8 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     if (iconKey) {
       createBelkiIcon(iconEl, iconKey, { size: 18 });
     }
-    button.createSpan({ cls: "belki-nav-label", text: label });
-    if (count !== void 0) {
+    if (!import_obsidian20.Platform.isMobile || mode !== "search") button.createSpan({ cls: "belki-nav-label", text: label });
+    if (!import_obsidian20.Platform.isMobile && count !== void 0) {
       button.createSpan({ cls: "belki-count", text: String(count) });
     }
     button.addEventListener("click", () => {
@@ -9693,12 +10149,19 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     const header = main.createDiv({ cls: "belki-main-header" });
     const titleWrap = header.createDiv();
     titleWrap.createEl("h1", { text: this.getTitle() });
-    titleWrap.createDiv({
+    if (this.mode !== "today") titleWrap.createDiv({
       cls: "belki-subtitle",
       text: activityData ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}` : `${visible.length} task${visible.length === 1 ? "" : "s"}`
     });
     if (this.mode !== "activity" && this.mode !== "daily-note") {
       this.renderSortingControl(header);
+    }
+    if (this.mode === "today") {
+      const strip = main.createDiv({ cls: "belki-today-tools" });
+      this.progress = strip.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
+      this.progress.onclick = () => new QuarterGoals(this.app).open();
+      void showProgress(this.app, this.progress);
+      this.radar.render(strip);
     }
     const storageError = (_a = this.storageInitialization) == null ? void 0 : _a.getError();
     if (storageError) {
@@ -9712,7 +10175,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     }
     const addArea = main.createDiv({ cls: "belki-add-area" });
     const inlineAdd = addArea.createEl("button", { cls: "belki-add-inline" });
-    inlineAdd.toggleClass("is-active", this.composerOpen && !import_obsidian18.Platform.isMobile);
+    inlineAdd.toggleClass("is-active", this.composerOpen && !import_obsidian20.Platform.isMobile);
     createBelkiIcon(inlineAdd, "add", { className: "belki-add-plus", size: 18 });
     inlineAdd.createSpan({ cls: "belki-add-text", text: "Add task" });
     inlineAdd.addEventListener("click", () => {
@@ -9721,7 +10184,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     if (tasks.length === 0) {
       main.createDiv({
         cls: "belki-empty",
-        text: `No tasks yet. Add one and belki will write it to ${this.store.dataDir}/YYYY-MM.md.`
+        text: "No tasks yet."
       });
     }
   }
@@ -9743,7 +10206,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     });
   }
   openContextualTaskComposer(contextOverride = {}) {
-    const activeComposerOpen = import_obsidian18.Platform.isMobile ? this.mobileComposerOpen : this.composerOpen;
+    const activeComposerOpen = import_obsidian20.Platform.isMobile ? this.mobileComposerOpen : this.composerOpen;
     if (activeComposerOpen) {
       this.focusOpenComposerTitle();
       return;
@@ -9759,7 +10222,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     this.searchOpen = false;
     this.searchQuery = "";
     this.composerContext = this.resolveComposerContext(contextOverride);
-    if (import_obsidian18.Platform.isMobile) {
+    if (import_obsidian20.Platform.isMobile) {
       this.mobileComposerReturnScroll = this.getMainScrollSnapshot();
       this.mobileComposerOpen = true;
       this.composerOpen = false;
@@ -9778,7 +10241,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     }
     const ownerWindow = input.ownerDocument.defaultView || window;
     ownerWindow.requestAnimationFrame(() => {
-      input.focus({ preventScroll: !import_obsidian18.Platform.isMobile });
+      input.focus({ preventScroll: !import_obsidian20.Platform.isMobile });
     });
   }
   closeDesktopComposer() {
@@ -9797,7 +10260,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     }
   }
   renderDesktopFloatingComposer(parent) {
-    if (!this.composerOpen || !shouldUseDesktopFloatingTaskComposer(import_obsidian18.Platform.isMobile)) {
+    if (!this.composerOpen || !shouldUseDesktopFloatingTaskComposer(import_obsidian20.Platform.isMobile)) {
       return;
     }
     const floatingCleanup = renderDesktopFloatingTaskComposer(parent, {
@@ -9817,7 +10280,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
       floatingCleanup();
     };
   }
-  renderAddTaskComposer(parent, onClose, presentation = import_obsidian18.Platform.isMobile ? "mobile-screen" : "default", context = this.getCurrentComposerContext()) {
+  renderAddTaskComposer(parent, onClose, presentation = import_obsidian20.Platform.isMobile ? "mobile-screen" : "default", context = this.getCurrentComposerContext()) {
     const composer = new AddTaskComposer();
     this.composerCleanup = composer.render(parent, {
       app: this.app,
@@ -9839,7 +10302,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     });
     const ownerWindow = parent.ownerDocument.defaultView || window;
     ownerWindow.requestAnimationFrame(() => {
-      if (import_obsidian18.Platform.isMobile) {
+      if (import_obsidian20.Platform.isMobile) {
         composer.focusTitleForMobileCapture();
       } else {
         composer.focus({ preventScroll: true });
@@ -9877,14 +10340,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
       this.renderAddTaskComposer(body, () => {
         this.closeMobileComposer();
       });
-      return;
     }
-    const button = parent.createEl("button", {
-      cls: "belki-mobile-quick-add-button",
-      attr: { type: "button", "aria-label": "Add task" }
-    });
-    createBelkiIcon(button, "add");
-    button.addEventListener("click", () => this.openContextualTaskComposer());
   }
   shouldShowContextualAddTask() {
     if (this.mode === "projects") {
@@ -10567,11 +11023,11 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     }
     try {
       await this.store.updateTaskDueDates(taskIds, due);
-      new import_obsidian18.Notice(`${taskIds.length} task${taskIds.length === 1 ? "" : "s"} rescheduled to ${label}.`);
+      new import_obsidian20.Notice(`${taskIds.length} task${taskIds.length === 1 ? "" : "s"} rescheduled to ${label}.`);
       this.renderPreservingMainScroll();
     } catch (error) {
       console.warn("[belki] Failed to bulk reschedule overdue tasks.", error);
-      new import_obsidian18.Notice("belki could not reschedule those tasks. Please try again.");
+      new import_obsidian20.Notice("belki could not reschedule those tasks. Please try again.");
     }
   }
   enableTodayDrop(section) {
@@ -11086,16 +11542,16 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     try {
       const duplicated = await this.store.duplicateTask(task.id, { includeSubtasks });
       if (!duplicated) {
-        new import_obsidian18.Notice("Could not duplicate task");
+        new import_obsidian20.Notice("Could not duplicate task");
         return;
       }
-      new import_obsidian18.Notice(includeSubtasks ? "Task and sub-tasks duplicated" : "Task duplicated");
+      new import_obsidian20.Notice(includeSubtasks ? "Task and sub-tasks duplicated" : "Task duplicated");
     } catch (error) {
       console.error("[belki] Failed to duplicate task.", error, {
         taskId: task.id,
         includeSubtasks
       });
-      new import_obsidian18.Notice("Could not duplicate task");
+      new import_obsidian20.Notice("Could not duplicate task");
     }
   }
   openDeleteTaskConfirmation(task) {
@@ -11584,7 +12040,7 @@ var TaskBoardView = class extends import_obsidian18.ItemView {
     event.stopImmediatePropagation();
   }
 };
-var LabelPromptModal = class extends import_obsidian18.Modal {
+var LabelPromptModal = class extends import_obsidian20.Modal {
   constructor(app, onSubmit) {
     super(app);
     this.onSubmit = onSubmit;
@@ -11725,8 +12181,8 @@ function searchableText(task) {
 }
 
 // src/views/QuickAddModal.ts
-var import_obsidian19 = require("obsidian");
-var QuickAddModal = class extends import_obsidian19.Modal {
+var import_obsidian21 = require("obsidian");
+var QuickAddModal = class extends import_obsidian21.Modal {
   constructor(app, onSubmit) {
     super(app);
     this.onSubmit = onSubmit;
@@ -11793,10 +12249,10 @@ var QuickAddModal = class extends import_obsidian19.Modal {
 };
 
 // src/views/DailyNoteCompletedBlock.ts
-var import_obsidian20 = require("obsidian");
+var import_obsidian22 = require("obsidian");
 var DATE_OPTION_RE = /(?:^|\n)\s*date\s*:\s*(\d{4}-\d{2}-\d{2})\s*(?:\n|$)/i;
 var DATE_LINE_RE = /^\s*(\d{4}-\d{2}-\d{2})\s*$/m;
-var DailyNoteCompletedBlock = class extends import_obsidian20.MarkdownRenderChild {
+var DailyNoteCompletedBlock = class extends import_obsidian22.MarkdownRenderChild {
   constructor(options) {
     super(options.containerEl);
     this.source = options.source;
@@ -12459,7 +12915,7 @@ function backoffDelayForFailureCount(count) {
 }
 
 // src/calendar/IcalCalendarProvider.ts
-var import_obsidian21 = require("obsidian");
+var import_obsidian23 = require("obsidian");
 
 // node_modules/ical.js/dist/ical.js
 var ical_exports = {};
@@ -12647,8 +13103,8 @@ var Duration = class _Duration {
    * @return {Boolean}          True, if the given value is of the
    *                              duration ical type
    */
-  static isValueString(string) {
-    return string[0] === "P" || string[1] === "P";
+  static isValueString(string2) {
+    return string2[0] === "P" || string2[1] === "P";
   }
   /**
    * Creates a new {@link ICAL.Duration} instance from the passed string.
@@ -13957,11 +14413,11 @@ var _Time = class _Time {
    * @return {String} ical date/date-time
    */
   toICALString() {
-    let string = this.toString();
-    if (string.length > 10) {
-      return design.icalendar.value["date-time"].toICAL(string);
+    let string2 = this.toString();
+    if (string2.length > 10) {
+      return design.icalendar.value["date-time"].toICAL(string2);
     } else {
-      return design.icalendar.value.date.toICAL(string);
+      return design.icalendar.value.date.toICAL(string2);
     }
   }
   /**
@@ -15072,11 +15528,11 @@ function updateTimezones(vcal) {
 function isStrictlyNaN(number) {
   return typeof number === "number" && isNaN(number);
 }
-function strictParseInt(string) {
-  let result = parseInt(string, 10);
+function strictParseInt(string2) {
+  let result = parseInt(string2, 10);
   if (isStrictlyNaN(result)) {
     throw new Error(
-      'Could not extract integer from "' + string + '"'
+      'Could not extract integer from "' + string2 + '"'
     );
   }
   return result;
@@ -16701,8 +17157,8 @@ var Recur = class _Recur {
    * @param {String} string         The string to parse
    * @return {Recur}                The created recurrence instance
    */
-  static fromString(string) {
-    let data = this._stringToData(string, false);
+  static fromString(string2) {
+    let data = this._stringToData(string2, false);
     return new _Recur(data);
   }
   /**
@@ -16738,9 +17194,9 @@ var Recur = class _Recur {
    *                              iCalendar string
    * @return {Recur}            The recurrence instance
    */
-  static _stringToData(string, fmtIcal) {
+  static _stringToData(string2, fmtIcal) {
     let dict = /* @__PURE__ */ Object.create(null);
-    let values = string.split(";");
+    let values = string2.split(";");
     let len = values.length;
     for (let i = 0; i < len; i++) {
       let parts = values[i].split("=");
@@ -16773,9 +17229,9 @@ var Recur = class _Recur {
    *        The week start weekday, defaults to SUNDAY
    * @return {Number}           Numeric value of given day
    */
-  static icalDayToNumericDay(string, aWeekStart) {
+  static icalDayToNumericDay(string2, aWeekStart) {
     let firstDow = aWeekStart || Time.SUNDAY;
-    return (DOW_MAP[string] - firstDow + 7) % 7 + 1;
+    return (DOW_MAP[string2] - firstDow + 7) % 7 + 1;
   }
   /**
    * Convert a numeric day value into its ical representation (SU, MO, etc..)
@@ -17112,8 +17568,8 @@ var DEFAULT_TYPE_URI = { defaultType: "uri" };
 var DEFAULT_TYPE_UTCOFFSET = { defaultType: "utc-offset" };
 var DEFAULT_TYPE_RECUR = { defaultType: "recur" };
 var DEFAULT_TYPE_DATE_ANDOR_TIME = { defaultType: "date-and-or-time", allowedTypes: ["date-time", "date", "text"] };
-function replaceNewlineReplace(string) {
-  switch (string) {
+function replaceNewlineReplace(string2) {
+  switch (string2) {
     case "\\\\":
       return "\\";
     case "\\;":
@@ -17125,7 +17581,7 @@ function replaceNewlineReplace(string) {
       return "\n";
     /* c8 ignore next 2 */
     default:
-      return string;
+      return string2;
   }
 }
 function replaceNewline(value, newline, structuredEscape) {
@@ -17417,8 +17873,8 @@ var icalValues = extend(commonValues, {
     }
   },
   period: {
-    fromICAL: function(string) {
-      let parts = string.split("/");
+    fromICAL: function(string2) {
+      let parts = string2.split("/");
       parts[0] = icalValues["date-time"].fromICAL(parts[0]);
       if (!Duration.isValueString(parts[1])) {
         parts[1] = icalValues["date-time"].fromICAL(parts[1]);
@@ -17449,8 +17905,8 @@ var icalValues = extend(commonValues, {
     }
   },
   recur: {
-    fromICAL: function(string) {
-      return Recur._stringToData(string, true);
+    fromICAL: function(string2) {
+      return Recur._stringToData(string2, true);
     },
     toICAL: function(data) {
       let str = "";
@@ -17539,11 +17995,11 @@ var icalProperties = extend(commonProperties, {
     defaultType: "date-time",
     allowedTypes: ["date-time", "date", "period"],
     multiValue: ",",
-    detectType: function(string) {
-      if (string.indexOf("/") !== -1) {
+    detectType: function(string2) {
+      if (string2.indexOf("/") !== -1) {
         return "period";
       }
-      return string.indexOf("T") === -1 ? "date" : "date-time";
+      return string2.indexOf("T") === -1 ? "date" : "date-time";
     }
   },
   "recurrence-id": DEFAULT_TYPE_DATETIME_DATE,
@@ -17808,8 +18264,8 @@ var vcard3Properties = extend(commonProperties, {
   bday: {
     defaultType: "date-time",
     allowedTypes: ["date-time", "date"],
-    detectType: function(string) {
-      return string.indexOf("T") === -1 ? "date" : "date-time";
+    detectType: function(string2) {
+      return string2.indexOf("T") === -1 ? "date" : "date-time";
     }
   },
   adr: { defaultType: "text", structuredValue: ";", multiValue: "," },
@@ -17829,8 +18285,8 @@ var vcard3Properties = extend(commonProperties, {
   rev: {
     defaultType: "date-time",
     allowedTypes: ["date-time", "date"],
-    detectType: function(string) {
-      return string.indexOf("T") === -1 ? "date" : "date-time";
+    detectType: function(string2) {
+      return string2.indexOf("T") === -1 ? "date" : "date-time";
     }
   },
   "sort-string": DEFAULT_TYPE_TEXT,
@@ -20122,7 +20578,7 @@ var IcalCalendarProvider = class {
     const headers = buildIcalRequestHeaders(feed);
     let response;
     try {
-      response = await (0, import_obsidian21.requestUrl)({
+      response = await (0, import_obsidian23.requestUrl)({
         url: feed.url,
         method: "GET",
         headers,
@@ -20231,7 +20687,7 @@ var InitializationGate = class {
 // src/main.ts
 var BELKI_COMPLETED_CODE_BLOCK = "```belki-completed\n```";
 var BELKI_COMPLETED_CODE_BLOCK_RE = /```belki-completed\b[\s\S]*?```/i;
-var BelkiPlugin = class extends import_obsidian22.Plugin {
+var BelkiPlugin = class extends import_obsidian24.Plugin {
   constructor() {
     super(...arguments);
     this.reloadDebounceTimer = null;
@@ -20268,6 +20724,14 @@ var BelkiPlugin = class extends import_obsidian22.Plugin {
         }
       )
     );
+    if (this.settings.plannerShortcut) {
+      this.registerExtensions(["planner"], VIEW_TYPE_BELKI);
+    }
+    this.addCommand({
+      id: "quarterly-goals",
+      name: "Quarterly goals",
+      callback: () => new QuarterGoals(this.app).open()
+    });
     this.addRibbonIcon("check-circle-2", "Open belki", () => {
       void this.activateView();
     });
@@ -20311,7 +20775,7 @@ var BelkiPlugin = class extends import_obsidian22.Plugin {
           ...Object.keys(this.settings.labelColors)
         ]);
         await this.saveSettings();
-        new import_obsidian22.Notice("belki labels normalized.");
+        new import_obsidian24.Notice("belki labels normalized.");
       }
     });
     this.addCommand({
@@ -20320,10 +20784,10 @@ var BelkiPlugin = class extends import_obsidian22.Plugin {
       callback: async () => {
         const migratedCount = await this.store.migrateOldTaskFile();
         if (migratedCount === 0) {
-          new import_obsidian22.Notice("belki found no old tasks to migrate.");
+          new import_obsidian24.Notice("belki found no old tasks to migrate.");
           return;
         }
-        new import_obsidian22.Notice(`belki migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
+        new import_obsidian24.Notice(`belki migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
       }
     });
     this.addSettingTab(new BelkiSettingTab(this.app, this));
@@ -20449,7 +20913,7 @@ var BelkiPlugin = class extends import_obsidian22.Plugin {
       }
       await this.store.reloadFromDisk();
     } catch (error) {
-      new import_obsidian22.Notice("belki could not reload task data.");
+      new import_obsidian24.Notice("belki could not reload task data.");
       console.error(error);
     }
   }
@@ -20555,17 +21019,17 @@ var BelkiPlugin = class extends import_obsidian22.Plugin {
   }
   async openActiveDailyNoteCompletedTasks() {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new import_obsidian22.Notice("belki Daily Notes integration is disabled in settings.");
+      new import_obsidian24.Notice("belki Daily Notes integration is disabled in settings.");
       return;
     }
     const file = this.app.workspace.getActiveFile();
     if (!file) {
-      new import_obsidian22.Notice("Open a daily note first.");
+      new import_obsidian24.Notice("Open a daily note first.");
       return;
     }
     const date = this.dateFromDailyNoteFile(file);
     if (!date) {
-      new import_obsidian22.Notice("belki could not detect a date from the active note.");
+      new import_obsidian24.Notice("belki could not detect a date from the active note.");
       return;
     }
     await this.activateDailyNoteView(date, file.path);
@@ -20574,7 +21038,7 @@ var BelkiPlugin = class extends import_obsidian22.Plugin {
     const activeLeaf = this.app.workspace.getMostRecentLeaf();
     const target = resolveQuickAddCommandTarget({
       activeView: activeLeaf == null ? void 0 : activeLeaf.view,
-      isMobile: import_obsidian22.Platform.isMobile,
+      isMobile: import_obsidian24.Platform.isMobile,
       isTaskBoardView: (view) => view instanceof TaskBoardView
     });
     if (target === "contextual-composer" && (activeLeaf == null ? void 0 : activeLeaf.view) instanceof TaskBoardView) {
@@ -20586,28 +21050,28 @@ var BelkiPlugin = class extends import_obsidian22.Plugin {
   openQuickAddModal() {
     new QuickAddModal(this.app, async (title) => {
       await this.store.createTask({ title });
-      new import_obsidian22.Notice("Task added to Inbox");
+      new import_obsidian24.Notice("Task added to Inbox");
     }).open();
   }
   async insertActiveDailyNoteCompletedBlock() {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new import_obsidian22.Notice("belki Daily Notes integration is disabled in settings.");
+      new import_obsidian24.Notice("belki Daily Notes integration is disabled in settings.");
       return;
     }
     const file = this.app.workspace.getActiveFile();
     if (!file) {
-      new import_obsidian22.Notice("Open a daily note first.");
+      new import_obsidian24.Notice("Open a daily note first.");
       return;
     }
     if (!this.dateFromDailyNoteFile(file)) {
-      new import_obsidian22.Notice("belki could not detect a date from the active note.");
+      new import_obsidian24.Notice("belki could not detect a date from the active note.");
       return;
     }
     const result = await this.ensureDailyNoteCompletedBlock(file);
     if (result === "inserted") {
-      new import_obsidian22.Notice("belki completed tasks block added.");
+      new import_obsidian24.Notice("belki completed tasks block added.");
     } else if (result === "exists") {
-      new import_obsidian22.Notice("This note already has a belki completed tasks block.");
+      new import_obsidian24.Notice("This note already has a belki completed tasks block.");
     }
   }
   async handleDailyNoteFileOpen(file) {
@@ -20689,7 +21153,7 @@ var BelkiPlugin = class extends import_obsidian22.Plugin {
         void this.calendarService.refreshStartup();
       } catch (error) {
         this.storeInitializationError = "belki could not initialize task storage.";
-        new import_obsidian22.Notice("belki could not initialize task storage. Open the developer console for details.");
+        new import_obsidian24.Notice("belki could not initialize task storage. Open the developer console for details.");
         console.error("[belki] Failed to initialize task storage.", error, {
           dataFolderPath: this.settings.dataFolderPath,
           tasksFilePath: this.settings.tasksFilePath

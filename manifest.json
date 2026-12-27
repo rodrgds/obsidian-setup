@@ -1,9 +1,9 @@
 {
-  "id": "belki",
-  "name": "belki",
-  "version": "0.5.2",
+  "id": "belki-today",
+  "name": "Belki Today",
+  "version": "0.6.0",
   "minAppVersion": "1.6.6",
-  "description": "A minimal Todoist-like task manager using local Markdown files.",
+  "description": "Markdown tasks, quarterly goals and an optional Radar feed for Today.",
   "author": "Yasin Aribuga",
   "isDesktopOnly": false
 }
