@@ -29,4 +29,10 @@ My Obsidian setup in one plugin. I use it to find notes, plan the next few days,
 
 The original plugin ID keeps shortcuts and settings working. Coming from the standalone plugins? [Migrate your settings](docs/setup.md#migration) before enabling Setup. I use LiveSync separately.
 
-[Setup guide](docs/setup.md) · [Recurring tasks](docs/recurring-tasks.md) · [Mobile](docs/mobile.md) · [Development and credits](docs/setup.md#development)
+## Credits
+
+- **Tasks** build on [belki](https://github.com/aribuga/obsidian-belki-tasks) by [Yasin Aribuga](https://github.com/aribuga).
+- **Navigation** adapts [Sectioned Sidebar](https://github.com/blank247d/sectioned-sidebar) by [blank247d](https://github.com/blank247d).
+- **Appearance** pairs [Minimal](https://github.com/kepano/obsidian-minimal) and [Flexoki](https://stephango.com/flexoki) by Steph Ango with [Geist Serif](https://vercel.com/blog/introducing-geist-serif) by Evil Rabbit, Andrés Briganti and Mark Davis.
+
+[Setup guide](docs/setup.md) · [Recurring tasks](docs/recurring-tasks.md) · [Mobile](docs/mobile.md) · [Development and licenses](docs/setup.md#development)

@@ -4,7 +4,7 @@
 
 ## Migration
 
-If you already use this fork, keep the folder named `belki-today`. Replacing the three runtime files leaves your data intact. Disable any other copy of belki and Paper Planner before opening the task board.
+If you already use Tasks & Goals, keep the folder named `belki-today`. Replacing the three runtime files leaves your data intact. Disable any other copy of belki and Paper Planner before opening the task board.
 
 To move from the standalone plugins, back up your vault, quit Obsidian and run the following from the unpacked repository with Node.js installed.
 
@@ -40,4 +40,4 @@ Use your own sync tool. To sync Setup itself, include `.obsidian/plugins/belki-t
 
 Use Node.js, pnpm 10 and Bun. Run `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm run test:site` and `pnpm run build`. The plugin has one entry point and ships the three files listed in the [README](../README.md).
 
-The task board started as a fork of [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. Navigation adapts [Sectioned Sidebar](../licenses/sectioned-sidebar.md). The theme includes [Minimal](https://github.com/kepano/obsidian-minimal) 9.1.4 and settings adapted from [Minimal Theme Settings](../licenses/minimal-settings.md). The motion effects use native controls and CSS. Geist Serif is distributed under the [SIL Open Font License](../licenses/geist.txt). See the [MIT license](../LICENSE) and [third-party notices](../licenses/).
+The task board builds on [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. Navigation adapts [Sectioned Sidebar](https://github.com/blank247d/sectioned-sidebar) by blank247d ([license](../licenses/sectioned-sidebar.md)). The theme includes [Minimal](https://github.com/kepano/obsidian-minimal) 9.1.4 and settings adapted from [Minimal Theme Settings](../licenses/minimal-settings.md). The motion effects use native controls and CSS. Geist Serif is distributed under the [SIL Open Font License](../licenses/geist.txt). See the [MIT license](../LICENSE) and [third-party notices](../licenses/).

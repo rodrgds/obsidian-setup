@@ -1,6 +1,6 @@
 # Getting started
 
-Follow the [installation steps](../README.md#installation) for this fork. Open a new tab and choose **Open Tasks & Goals**, click the checkmark in the ribbon or run `Obsidian Setup: Open Tasks & Goals` in the command palette.
+Follow the [installation steps](../README.md#installation) for Obsidian Setup. Open a new tab and choose **Open Tasks & Goals**, click the checkmark in the ribbon or run `Obsidian Setup: Open Tasks & Goals` in the command palette.
 
 ## Create your first task
 
