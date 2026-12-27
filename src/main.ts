@@ -1,3 +1,5 @@
+import { installMobileCapture } from "./views/mobileCapture";
+import { openMobileTaskSheet } from "./views/MobileTaskSheet";
 import { installNavigation } from "./navigation";
 import { installAppearance } from "./appearance";
 import { installSite } from "./site";
@@ -54,6 +56,7 @@ export default class BelkiPlugin extends Plugin {
   private reloadDebounceTimer: number | null = null;
   private storeInitializationGate = new InitializationGate();
   private storeInitializationError: string | null = null;
+  private globalSheet?: ReturnType<typeof openMobileTaskSheet>;
   private layoutReady = false;
   private storeInitialized = false;
   private unloaded = false;
@@ -257,6 +260,10 @@ export default class BelkiPlugin extends Plugin {
       }
 
       this.layoutReady = true;
+      if (Platform.isMobile) {
+        installMobileCapture(this, () => this.handleQuickAddTaskCommand(), () => this.settings.hideMobileRightSidebar);
+        this.register(() => this.globalSheet?.close());
+      }
       this.updateNewTabs();
       void this.initializeStore().catch(() => {});
     });
@@ -512,7 +519,7 @@ export default class BelkiPlugin extends Plugin {
   }
 
   private handleQuickAddTaskCommand(): void {
-    const activeLeaf = this.app.workspace.getMostRecentLeaf();
+    const activeLeaf = Platform.isMobile ? this.app.workspace.activeLeaf : this.app.workspace.getMostRecentLeaf();
     const target = resolveQuickAddCommandTarget({
       activeView: activeLeaf?.view,
       isMobile: Platform.isMobile,
@@ -524,6 +531,27 @@ export default class BelkiPlugin extends Plugin {
       return;
     }
 
+    if (target === "mobile-sheet") {
+      if (this.globalSheet) return this.globalSheet.focus();
+      this.globalSheet = openMobileTaskSheet(this.app, {
+        projects: this.getProjectNames().filter(p => !this.settings.archivedProjects.includes(p)),
+        labels: this.getLabelNames(),
+        labelColors: this.settings.labelColors,
+        projectColors: this.settings.projectColors,
+        onEnsureLabel: label => {
+          if (this.settings.labelRegistry.includes(label)) return;
+          this.settings.labelRegistry = dedupeLabels([...this.settings.labelRegistry, label]);
+          void this.saveSettings();
+        },
+        onSubmit: async input => {
+          if (!this.storeInitialized) await this.initializeStore();
+          await this.store.createTask(input);
+          new Notice("Task added to " + (input.project || "Inbox"));
+        },
+        onClose: () => { this.globalSheet = undefined; }
+      });
+      return;
+    }
     this.openQuickAddModal();
   }
 

@@ -34,7 +34,7 @@
   --belki-font-task-title: var(--belki-font-ui);
   --belki-font-task-description: var(--belki-font-ui);
   --belki-font-label: var(--belki-font-ui);
-  --belki-mobile-safe-top: max(24px, env(safe-area-inset-top, 0px));
+  --belki-mobile-safe-top: max(30px, var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
   --belki-mobile-bottom-toolbar: 88px;
   color: var(--belki-text);
   font-family: var(--belki-font-ui);

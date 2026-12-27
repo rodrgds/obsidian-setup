@@ -80,29 +80,6 @@
   min-height: 32px;
 }
 
-.belki-root.is-mobile .belki-mobile-quick-add-screen .belki-composer {
-  display: flex;
-  flex-direction: column;
-}
-
-.belki-root.is-mobile .belki-mobile-quick-add-screen .belki-composer-description {
-  flex: 1 0 84px;
-  min-height: 84px;
-}
-
-.belki-root.is-mobile .belki-mobile-quick-add-screen .belki-repeat-chip-wrap:empty {
-  display: none;
-}
-
-.belki-root.is-mobile .belki-mobile-quick-add-screen .belki-composer-footer {
-  flex-direction: row;
-  align-items: center;
-}
-
-.belki-root.is-mobile .belki-mobile-quick-add-screen :is(.belki-composer-project, .belki-composer-actions) {
-  width: auto;
-}
-
 @media (pointer: coarse) {
   .belki-composer button.belki-label-chip-remove,
   .belki-composer button.belki-date-chip-clear {

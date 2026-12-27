@@ -10,7 +10,7 @@ export const QUICK_ADD_TASK_HOTKEYS: Hotkey[] = [
   }
 ];
 
-export type QuickAddCommandTarget = "contextual-composer" | "quick-add-modal";
+export type QuickAddCommandTarget = "contextual-composer" | "quick-add-modal" | "mobile-sheet";
 
 type HotkeyManagerLike = {
   customKeys?: Record<string, Hotkey[] | null | undefined>;
@@ -49,14 +49,13 @@ export function resolveQuickAddCommandTarget<TView>(
   options: ResolveQuickAddCommandTargetOptions<TView>
 ): QuickAddCommandTarget {
   if (
-    !options.isMobile &&
     options.activeView &&
     options.isTaskBoardView(options.activeView)
   ) {
     return "contextual-composer";
   }
 
-  return "quick-add-modal";
+  return options.isMobile ? "mobile-sheet" : "quick-add-modal";
 }
 
 export function getQuickAddTaskHotkeyHint(

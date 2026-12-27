@@ -17,9 +17,13 @@ function fixture() {
     move: () => events.push("move"),
     end: () => events.push("drop"),
     cancel: () => events.push("cancel")
+  }), () => ({
+    move: () => events.push("swiping"),
+    end: () => events.push("swiped"),
+    cancel: () => events.push("reverted")
   }));
-  function touch(type: string, y: number, count = 1) {
-    const point = { identifier: 0, clientX: 120, clientY: y };
+  function touch(type: string, y: number, count = 1, x = 120) {
+    const point = { identifier: 0, clientX: x, clientY: y };
     return row.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), {
       touches: Array(count).fill(point), changedTouches: [point]
     }));
@@ -56,4 +60,23 @@ test("moving after a hold captures the drag until drop or cancellation", () => {
     else touch(end, 100, 0);
     assert.deepEqual(events, ["move", end === "touchend" ? "drop" : "cancel"]);
   }
+});
+
+test("horizontal intent takes priority before a hold and cannot open the task or menu", () => {
+  const {events,touch,hold} = fixture();
+  assert.equal(touch("touchmove", 51, 1, 94), false);
+  hold();
+  assert.equal(touch("touchend", 54, 0, 20), false);
+  assert.deepEqual(events, ["swiping", "swiped"]);
+});
+
+test("cancelled horizontal swipes reset and diagonal scrolling stays native", () => {
+  const left = fixture();
+  left.touch("touchmove", 54, 1, 86);
+  left.touch("touchcancel", 54, 0, 80);
+  assert.deepEqual(left.events, ["swiping", "reverted"]);
+  const scroll = fixture();
+  assert.equal(scroll.touch("touchmove", 70, 1, 105), true);
+  assert.equal(scroll.touch("touchmove", 80, 1, 20), true);
+  assert.deepEqual(scroll.events, []);
 });

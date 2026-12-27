@@ -1,14 +1,27 @@
 # Mobile
 
-Swipe right to open the left sidebar. Tap **Files** at the bottom and select **Navigation**. The month name expands the calendar. Tap a date to open its daily note or the quarter to see its goals.
+Choose **Open Tasks & Goals** in a new tab. If you sync your plugin files, restart Obsidian after the first sync and check **Settings → Community plugins → Obsidian Setup**.
 
-On iOS or Android, choose **Open Tasks & Goals** in a new tab. If you sync your plugin files, restart Obsidian after the first sync. Check that **Obsidian Setup** is enabled in **Settings → Community plugins**.
+## Add a task
 
-- Tap a task to edit it or tap its circle to complete it.
-- Swipe to scroll. Hold for about a third of a second and drag to reorder or reschedule.
-- Hold and release in place to open the task menu. Choose **Reschedule** to type a date or use the calendar.
+Tap the list icon above Obsidian’s **+**. The keyboard opens with the task name focused. Type a date or repeat rule, such as `Water plants every Friday`, then tap the arrow to save. Scroll the toolbar sideways for more options.
+
+- In **Upcoming**, tap for today or drag the button onto a day to prefill the date. Nothing is saved until you submit.
+- In a project, new tasks are private to the vault. When reading a note, the button opens the Inbox composer.
+- The **Quick Add Task** command opens the same sheet.
+
+Pull down to dismiss quick add or task details. A short pull springs back. If you have unsaved edits in task details, choose **Save** or **Cancel** first.
+
+## Work through a list
+
+- Tap a title to edit details or a date to reschedule.
+- Swipe right to complete or reopen. Swipe left to delete. Tap **Undo** within six seconds to keep the task. Deleting a series, completion history or a task with subtasks asks for confirmation.
+- Hold for about a third of a second and drag to reorder or reschedule. Release in place to open the task menu.
 - Tap a subtask count to expand the list. Hold a subtask to reorder it among its siblings.
-- Tap the quarter in the top right of **Upcoming** to review goals.
-- Tap the folder for **Projects** to see private tasks and any connected GitHub issues.
+- Tap the quarter in **Upcoming** to review goals. Open **Projects** to see private tasks alongside any connected GitHub issues.
 
-Use **Add task** in a project to create a private task there. The **Obsidian Setup: Quick Add Task** command opens a full-screen composer and defaults to Inbox.
+## Sidebars
+
+Swipe right outside a task to open the left sidebar. Tap **Files** and select **Navigation**. Tap the month to expand the calendar, a date for its daily note or the quarter for goals.
+
+The right sidebar stays closed by default. To bring it back, turn off **Hide right sidebar on mobile** in **Settings → Obsidian Setup**.

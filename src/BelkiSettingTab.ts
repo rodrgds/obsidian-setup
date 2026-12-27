@@ -91,6 +91,15 @@ export class BelkiSettingTab extends PluginSettingTab {
       }));
 
     new Setting(containerEl)
+      .setName("Hide right sidebar on mobile")
+      .setDesc("Keep the left sidebar and leave room for task gestures.")
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.hideMobileRightSidebar)
+        .onChange(async value => {
+          this.plugin.settings.hideMobileRightSidebar = value;
+          await this.plugin.saveSettings();
+        }));
+
+    new Setting(containerEl)
       .setName("Old task file")
       .setDesc("Legacy Markdown file used by older versions.")
       .addText((text) => {

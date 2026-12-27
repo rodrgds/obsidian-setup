@@ -1,0 +1,55 @@
+body.is-mobile button.setup-capture-task {
+  position: fixed;
+  bottom: calc(86px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  right: calc(20px + var(--safe-area-inset-right, 0px));
+  z-index: 35;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 17px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  box-shadow: var(--shadow-s);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+body.is-mobile button.setup-capture-task svg {
+  width: 25px;
+  height: 25px;
+}
+body.is-mobile button.setup-capture-task:active { scale: .94; }
+body.is-mobile button.setup-capture-task.is-dragging { opacity: .3; pointer-events: none; }
+body.is-mobile button.setup-capture-task[hidden],
+body.is-mobile:has(.modal-container, .menu, .suggestion-container, .prompt, .belki-search-overlay, .cm-focused, input:focus, textarea:focus) button.setup-capture-task {
+  display: none;
+}
+.belki-root.is-mobile .belki-task-item { position: relative; }
+.belki-root.is-mobile .belki-task-row { touch-action: pan-y pinch-zoom; }
+.belki-root.is-mobile .belki-task-row.setup-row-swipe {
+  background: var(--background-primary);
+  position: relative;
+  z-index: 1;
+  transition: none;
+  border-radius: 9px;
+}
+.belki-root.is-mobile .setup-swipe-tray {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 9px;
+  border-radius: 9px;
+  overflow: hidden;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  background: #237b55;
+  opacity: .65;
+  pointer-events: none;
+}
+.setup-swipe-tray span:first-child { display: flex; }
+.belki-root.is-mobile .setup-swipe-tray.is-delete { background: #bb3c38; flex-direction: row-reverse; }
+.belki-root.is-mobile .setup-swipe-tray.is-ready { opacity: 1; }
+.setup-undo-delete { margin-inline-start: 14px; }

@@ -20,7 +20,7 @@ Run **Open navigation**. Drag folders and notes into sections. Right-click the b
 
 ## Tasks and goals
 
-Tasks are Markdown files under `_belki_files/Data/` by default. Quarterly checklists live at `quarters/YYYY-Qn.md`. Open a quarter from the calendar or use the progress button in Upcoming. Right-click a task for actions. On touchscreens, hold and release for actions or hold and move to drag.
+Tasks are Markdown files under `_belki_files/Data/` by default. Quarterly checklists live at `quarters/YYYY-Qn.md`. Open a quarter from the calendar or use the progress button in Upcoming. Right-click a task for actions. On touchscreens, hold and release for actions or hold and move to drag. See [mobile gestures](mobile.md) for quick add, swipe actions and sidebar settings.
 
 - Add an [iCal subscription](calendar-subscriptions.md) or generate a [shared read-only snapshot](../scripts/calendar/README.md) on one machine.
 - Under **Tasks → GitHub issues**, choose a project and public `owner/repo`. Open issues include all authors. Only the explicit GitHub draft action puts its text into a browser URL, which may remain in history.

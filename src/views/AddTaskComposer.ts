@@ -1,4 +1,4 @@
-import { App, Platform } from "obsidian";
+import { App, Notice, Platform } from "obsidian";
 import { CreateTaskInput, PRIORITIES, Priority } from "../types";
 import { TitleDate } from "../naturalDate";
 import {
@@ -19,7 +19,7 @@ import type { ComposerLabelsController } from "./composer/ComposerLabels";
 import { renderComposerProjects } from "./composer/ComposerProjects";
 import type { ComposerProjectsController } from "./composer/ComposerProjects";
 
-interface ComposerOptions {
+export interface ComposerOptions {
   app: App;
   projects: string[];
   labels: string[];
@@ -30,22 +30,23 @@ interface ComposerOptions {
   onCancel: () => void;
   onEnsureLabel: (label: string) => void;
   onSubmit: (input: CreateTaskInput) => Promise<void>;
-  presentation?: "default" | "floating" | "mobile-screen";
+  presentation?: "default" | "floating" | "mobile-sheet";
 }
 
 export class AddTaskComposer {
   private titleInput?: HTMLTextAreaElement;
+  dismissPicker = () => false;
 
   render(parent: HTMLElement, options: ComposerOptions): () => void {
     const form = parent.createEl("form", { cls: "belki-composer" });
-    const isMobileScreen = options.presentation === "mobile-screen";
-    form.toggleClass("is-mobile-screen", isMobileScreen);
+    const isMobileSheet = options.presentation === "mobile-sheet";
     form.toggleClass("is-floating", options.presentation === "floating");
 
     this.titleInput = form.createEl("textarea", {
       cls: "belki-composer-title",
       attr: {
-        placeholder: "Call Alex tomorrow #home",
+        placeholder: isMobileSheet ? "Task name" : "Call Alex tomorrow #home",
+        enterkeyhint: "send",
         "aria-label": "Task title",
         rows: "1"
       }
@@ -77,6 +78,23 @@ export class AddTaskComposer {
         placeholder: "Description"
       }
     });
+
+    if (isMobileSheet) {
+      descriptionInput.hidden = true;
+      descriptionInput.setAttribute("aria-label", "Description");
+      const toggle = form.createEl("button", {
+        cls: "belki-sheet-description",
+        attr: { type: "button", "aria-label": "Description", "aria-expanded": "false" }
+      });
+      createBelkiIcon(toggle, "align-left", { size: 20 });
+      toggle.onclick = () => {
+        descriptionInput.hidden = !descriptionInput.hidden;
+        toggle.setAttribute("aria-expanded", String(!descriptionInput.hidden));
+        if (descriptionInput.hidden) this.focus({ preventScroll: true });
+        else descriptionInput.focus({ preventScroll: true });
+      };
+      descriptionInput.oninput = () => toggle.toggleClass("has-content", !!descriptionInput.value);
+    }
 
     const closeWikilinkDropdown = attachWikilinkAutocomplete(descriptionInput, options.app);
     const closeQuickAddDropdown = attachQuickAddAutocomplete(
@@ -138,9 +156,9 @@ export class AddTaskComposer {
     updatePriorityStyle();
 
     const attachments = renderComposerAttachments({ chipRow, form });
-
-    const preferredSide = "below";
-    const useFixedPopovers = options.presentation === "floating";
+    const preferredSide = isMobileSheet ? "above" : "below";
+    const useFixedPopovers = options.presentation === "floating" || isMobileSheet;
+    let activePopover: HTMLElement | undefined;
     let detachOutsideListener = () => undefined;
     let dateRepeat: ComposerDateRepeatController = {
       close: () => undefined,
@@ -165,6 +183,7 @@ export class AddTaskComposer {
     };
 
     const clearOutsideListener = () => {
+      activePopover = undefined;
       detachOutsideListener();
       detachOutsideListener = () => undefined;
     };
@@ -186,6 +205,7 @@ export class AddTaskComposer {
       options: LocalPopoverOptions = {}
     ) => {
       clearOutsideListener();
+      activePopover = popover;
       const restoreFixedPopover = moveFixedPopoverToHost(wrapper, popover, options);
       alignLocalPopover(wrapper, popover, options);
       const ownerDocument = wrapper.ownerDocument;
@@ -265,12 +285,11 @@ export class AddTaskComposer {
       return parsed.title;
     };
 
-    // Keep dates and labels visible above the software keyboard.
-    if (isMobileScreen) form.appendChild(descriptionInput);
     const footer = form.createDiv({ cls: "belki-composer-footer" });
+    if (isMobileSheet) footer.appendChild(chipRow);
     const projectPopoverSide = options.presentation === "floating" ? "below" : "above";
     projects = renderComposerProjects({
-      footer,
+      footer: isMobileSheet ? chipRow : footer,
       projects: options.projects,
       projectColors: options.projectColors,
       defaultProject: options.defaultProject,
@@ -290,6 +309,11 @@ export class AddTaskComposer {
       dateRepeat.isOpen() ||
       projects.isOpen();
 
+    this.dismissPicker = () => {
+      if (!hasOpenComposerPopover() && !activePopover) return false;
+      closeComposerPopovers();
+      return true;
+    };
     form.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing && !event.defaultPrevented) {
         event.preventDefault();
@@ -302,12 +326,14 @@ export class AddTaskComposer {
       }
     });
     const actions = createBelkiActionRow(footer, { className: "belki-composer-actions" });
-    const cancelButton = createBelkiButton(actions, { text: "Cancel" });
+    const cancelButton = isMobileSheet ? null : createBelkiButton(actions, { text: "Cancel" });
     const addButton = createBelkiButton(actions, {
-      text: "Add task",
+      text: isMobileSheet ? undefined : "Add task",
+      icon: isMobileSheet ? "arrow-up" : undefined,
       variant: "primary",
       attr: {
-        type: "submit"
+        type: "submit",
+        "aria-label": "Add task"
       }
     });
 
@@ -317,7 +343,7 @@ export class AddTaskComposer {
       closeWikilinkDropdown();
       closeQuickAddDropdown();
     };
-    cancelButton.addEventListener("click", () => { cleanup(); options.onCancel(); });
+    cancelButton?.addEventListener("click", () => { cleanup(); options.onCancel(); });
     let saving = false;
     const updatePreview = () => {
       addButton.disabled = saving || !readTitle().trim();
@@ -336,7 +362,8 @@ export class AddTaskComposer {
 
       saving = true;
       addButton.disabled = true;
-      cleanup();
+      if (isMobileSheet) closeComposerPopovers();
+      else cleanup();
       void (async () => {
         try {
           const selectedLabels = labels.getSelectedLabels();
@@ -352,6 +379,10 @@ export class AddTaskComposer {
             repeat: dateRepeat.getSelectedRepeat()
           });
           selectedLabels.forEach(options.onEnsureLabel);
+        } catch (error) {
+          if (!isMobileSheet) throw error;
+          console.error("Quick add failed", error);
+          new Notice("Couldn’t save this task. Check your task list before retrying.");
         } finally {
           saving = false;
           if (form.isConnected) updatePreview();
@@ -364,19 +395,6 @@ export class AddTaskComposer {
 
   focus(options?: FocusOptions): void {
     this.titleInput?.focus(options);
-  }
-
-  focusTitleForMobileCapture(): void {
-    const input = this.titleInput;
-    if (!input) return;
-
-    const ownerWindow = input.ownerDocument.defaultView || window;
-    input.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
-    input.focus();
-
-    ownerWindow.setTimeout(() => {
-      input.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
-    }, 250);
   }
 }
 
@@ -512,7 +530,7 @@ function moveFixedPopoverToHost(
   const originalParent = popover.parentElement;
   const originalNextSibling = popover.nextSibling;
   const host =
-    wrapper.closest<HTMLElement>(".belki-floating-composer-card") ||
+    wrapper.closest<HTMLElement>(".belki-floating-composer-card, .belki-task-sheet") ||
     wrapper.closest<HTMLElement>(".belki-root") ||
     wrapper.ownerDocument.body;
   popover.addClass("is-floating-popover");

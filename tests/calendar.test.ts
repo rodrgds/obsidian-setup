@@ -1099,6 +1099,7 @@ function testSettings(): BelkiSettings {
     labelFont: "system",
     archivedProjects: [],
     sidebarCollapsed: false,
+    hideMobileRightSidebar: true,
     dailyNotesIntegrationEnabled: true,
     dailyNotesAutoInsertCompletedBlock: false,
     dailyNoteDateFormat: "YYYY-MM-DD",

@@ -3,7 +3,7 @@
 # Obsidian Setup
 
 [![Obsidian 1.14+](https://shieldcn.dev/badge/Obsidian-1.14.0%2B-7C3AED.svg?logo=obsidian)](https://obsidian.md)
-[![Version 1.0.0](https://shieldcn.dev/badge/Version-1.0.0-202020.svg?variant=secondary)](manifest.json)
+[![Version 1.1.0](https://shieldcn.dev/badge/Version-1.1.0-202020.svg?variant=secondary)](manifest.json)
 [![MIT license](https://shieldcn.dev/badge/License-MIT-222222.svg?variant=outline)](LICENSE)
 
 My Obsidian setup in one plugin. I use it to find notes, plan the next few days, keep an eye on quarterly goals and write for [rgo.pt](https://rgo.pt).
@@ -16,7 +16,7 @@ My Obsidian setup in one plugin. I use it to find notes, plan the next few days,
 ## How I use it
 
 - **Navigation** keeps shortcuts and folders above a two-week calendar. Dots mark daily notes. Tap the month to expand it or the quarter to open its goals.
-- **Upcoming** puts tasks, read-only [calendar events](docs/calendar-subscriptions.md) and optional Radar alerts together. Type `Climb every mon, wed, fri #gym`. Drag to reschedule. On mobile, hold then drag.
+- **Upcoming** puts tasks, read-only [calendar events](docs/calendar-subscriptions.md) and optional Radar alerts together. Type `Climb every mon, wed, fri #gym`. On [mobile](docs/mobile.md), drag the task button onto a day or hold a task to move it.
 - **Projects** can show public GitHub issues alongside private tasks. New issues open as drafts on GitHub for review. Private tasks stay in the vault.
 - **Website** adds previews, media tools, checks and publishing snapshots for my [site workflow](docs/setup.md#website).
 - **Theme** bundles Minimal, Flexoki, Geist Serif and a little motion. Both the theme and animations can be switched off.

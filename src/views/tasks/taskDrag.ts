@@ -11,7 +11,7 @@ export function startTaskDrag(
   start: PointerEvent | null,
   root: HTMLElement,
   row: HTMLElement,
-  task: BelkiTask,
+  task: BelkiTask | null,
   drop: (target: Target) => Promise<void>
 ): TouchDrag {
   const handle = start && ((start.target as Element).closest<HTMLElement>(".belki-task-drag-handle") ?? row);
@@ -41,7 +41,7 @@ export function startTaskDrag(
       { capture: true, once: true });
     root.addClass("belki-drag-active");
     row.addClass("is-dragging");
-    preview = doc.body.createDiv({ cls: "belki-moving-task", text: task.title });
+    preview = doc.body.createDiv({ cls: "belki-moving-task", text: task?.title ?? "New task" });
     const bounds = main.getBoundingClientRect();
     days = doc.body.createDiv({ cls: "belki-drop-days" });
     const width = Math.min(win.innerWidth - 8, 560, Math.max(280, bounds.width - 8));
@@ -76,13 +76,13 @@ export function startTaskDrag(
     }
     if (!zone || (!root.contains(zone) && !days?.contains(zone))) return;
     const { project, due } = zone.dataset;
-    if (project === task.project && project !== undefined) return;
-    if (days?.contains(zone) && due === task.due) return;
+    if (project === task?.project && project !== undefined) return;
+    if (days?.contains(zone) && due === task?.due) return;
     highlight = zone;
     zone.addClass("is-drop-target");
     if (project !== undefined) return { project };
     if (!due) return;
-    if (days?.contains(zone)) return { due };
+    if (!task || days?.contains(zone)) return { due };
 
     const rows = Array.from(zone.querySelectorAll<HTMLElement>(".belki-task-row[data-task-id]"));
     const others = rows.filter(candidate => candidate !== row);

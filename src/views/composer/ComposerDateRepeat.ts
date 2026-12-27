@@ -78,6 +78,7 @@ export function renderComposerDateRepeat(
         event.stopPropagation();
         selectedDeadline = "";
         closeDeadlinePanel();
+        options.clearOutsideListener();
         renderDeadlineButton();
       });
     }
@@ -130,6 +131,7 @@ export function renderComposerDateRepeat(
         canSelectDeadline = !Platform.isMobile;
         const ownerWindow = btn.ownerDocument.defaultView || window;
         ownerWindow.setTimeout(() => {
+          if (!panel.isConnected) return;
           panel.removeClass("is-hidden");
           options.watchPopover(options.deadlineWrap, panel, { preferredSide: options.popoverSide });
 
@@ -174,6 +176,7 @@ export function renderComposerDateRepeat(
         manualRepeat = false;
         selectedRepeat = undefined;
         closeDueDatePopover();
+        options.clearOutsideListener();
         renderDueDateButton();
         renderRepeatChip();
       });

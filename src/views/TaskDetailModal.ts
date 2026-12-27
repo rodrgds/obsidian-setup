@@ -1,4 +1,5 @@
-import { App, Component, MarkdownRenderer, Modal, Notice, Platform, TFile } from "obsidian";
+import { bindSheetDrag } from "./sheetDrag";
+import { App, Component, MarkdownRenderer, Menu, Modal, Notice, Platform, TFile } from "obsidian";
 import { getLabelColor, getProjectColor } from "../colors";
 import { todayIso } from "../dateUtils";
 import { CustomRepeatModal } from "./CustomRepeatModal";
@@ -53,6 +54,7 @@ const DESCRIPTION_FORMAT_ACTIONS: Array<{
 
 export class TaskDetailModal extends Modal {
   private draft: BelkiTask;
+  private mobileProject?: HTMLElement;
   private sideEl: HTMLElement | null = null;
   private closeWikilinkDropdown: (() => void) | null = null;
   private closeQuickAddDropdown: (() => void) | null = null;
@@ -124,16 +126,22 @@ export class TaskDetailModal extends Modal {
       : undefined;
 
     const mobileHeader = contentEl.createDiv({ cls: "belki-detail-mobile-header" });
+    if (Platform.isMobile) this.bindSheetHandle(mobileHeader);
     const mobileBackButton = mobileHeader.createEl("button", {
       cls: "belki-detail-mobile-back",
       attr: { type: "button", "aria-label": "Back to task list" }
     });
     createBelkiIcon(mobileBackButton, "back");
     mobileBackButton.addEventListener("click", () => this.close());
-    mobileHeader.createDiv({
-      cls: "belki-detail-mobile-title",
-      text: isSubTask ? "Sub-task" : "Task details"
-    });
+    if (Platform.isMobile) {
+      this.mobileProject = mobileHeader.createDiv({ cls: "belki-mobile-project" });
+      this.modalEl.setAttr("aria-label", isSubTask ? "Sub-task" : "Task details");
+    } else {
+      mobileHeader.createDiv({
+        cls: "belki-detail-mobile-title",
+        text: isSubTask ? "Sub-task" : "Task details"
+      });
+    }
 
     const shell = contentEl.createDiv({ cls: "belki-detail-shell" });
     const main = shell.createDiv({ cls: "belki-detail-main" });
@@ -172,20 +180,32 @@ export class TaskDetailModal extends Modal {
     const titleRow = main.createDiv({ cls: "belki-detail-title-row" });
     const checkbox = titleRow.createEl("button", {
       cls: "belki-task-checkbox belki-detail-checkbox",
-      attr: { type: "button" }
+      attr: { type: "button", "aria-label": "Complete task", "aria-pressed": String(this.draft.completed) }
     });
     checkbox.toggleClass("is-checked", this.draft.completed);
     checkbox.addEventListener("click", () => {
       this.draft.completed = !this.draft.completed;
+      checkbox.setAttr("aria-pressed", String(this.draft.completed));
       this.draft.completedDate = this.draft.completed ? todayIso() : undefined;
       checkbox.toggleClass("is-checked", this.draft.completed);
     });
 
-    const titleInput = titleRow.createEl("input", {
-      cls: "belki-detail-title",
-      attr: { type: "text", value: this.draft.title }
-    });
+    const titleInput = Platform.isMobile
+      ? titleRow.createEl("textarea", { cls: "belki-detail-title", attr: { rows: "1", enterkeyhint: "done" } })
+      : titleRow.createEl("input", { cls: "belki-detail-title", attr: { type: "text" } });
+    titleInput.value = this.draft.title;
+    titleInput.setAttr("aria-label", "Task name");
+    if (titleInput instanceof HTMLTextAreaElement) {
+      titleInput.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing && !titleInput.ownerDocument.querySelector(".belki-token-suggestions")) {
+          event.preventDefault();
+          titleInput.blur();
+        }
+      });
+    }
     titleInput.addEventListener("input", () => {
+      // The title lives on a single Markdown line even when it wraps on screen.
+      if (titleInput.value.includes("\n")) titleInput.value = titleInput.value.replace(/\n+/g, " ");
       this.draft.title = titleInput.value;
     });
 
@@ -374,7 +394,8 @@ export class TaskDetailModal extends Modal {
       descRendered.removeClass("is-hidden");
     });
 
-    renderSubtaskSection(main, {
+    const extras = Platform.isMobile ? shell.createDiv({ cls: "belki-mobile-extras" }) : main;
+    renderSubtaskSection(extras, {
       app: this.app,
       store: this.options.store,
       parentTask: this.draft,
@@ -390,51 +411,63 @@ export class TaskDetailModal extends Modal {
         }).open();
       }
     });
-    this.renderAttachments(main);
+    this.renderAttachments(extras);
     this.renderSidePanel(side);
 
     const footer = contentEl.createDiv({ cls: "belki-detail-footer" });
-    footer
-      .createEl("button", {
+    const remove = () => {
+      new DeleteTaskConfirmationModal(this.app, {
+        task: this.draft,
+        tasks: this.options.store.getTasks(),
+        onDeleteTaskOnly: async () => {
+          await this.options.store.deleteTask(this.draft.id);
+          this.options.onChange();
+          this.close();
+        },
+        onDeleteWithSubtasks: async () => {
+          await this.options.store.deleteTask(this.draft.id, { includeSubtasks: true });
+          this.options.onChange();
+          this.close();
+        }
+      }).open();
+    };
+    const finishSeries = async () => {
+      await this.options.store.updateTask(this.draft.id, {
+        repeat: undefined,
+        completedOccurrences: this.draft.completedOccurrences,
+        completed: true,
+        completedDate: todayIso()
+      });
+      this.options.onChange();
+      this.close();
+    };
+    if (Platform.isMobile) {
+      const more = mobileHeader.createEl("button", {
+        cls: "belki-mobile-detail-actions",
+        attr: { type: "button", "aria-label": "Task actions", "aria-haspopup": "menu" }
+      });
+      createBelkiIcon(more, "more");
+      more.onclick = event => {
+        const menu = new Menu();
+        if (this.draft.repeat && !this.draft.completed) {
+          menu.addItem(item => item.setIcon("check-check").setTitle("Complete permanently").onClick(finishSeries));
+        }
+        menu.addItem(item => item.setIcon("trash-2").setTitle("Delete task").onClick(remove));
+        menu.showAtMouseEvent(event);
+      };
+    } else {
+      footer.createEl("button", {
         cls: "belki-detail-delete",
         text: "Delete task",
         attr: { type: "button" }
-      })
-      .addEventListener("click", () => {
-        new DeleteTaskConfirmationModal(this.app, {
-          task: this.draft,
-          tasks: this.options.store.getTasks(),
-          onDeleteTaskOnly: async () => {
-            await this.options.store.deleteTask(this.draft.id);
-            this.options.onChange();
-            this.close();
-          },
-          onDeleteWithSubtasks: async () => {
-            await this.options.store.deleteTask(this.draft.id, { includeSubtasks: true });
-            this.options.onChange();
-            this.close();
-          }
-        }).open();
-      });
-
-    if (this.draft.repeat && !this.draft.completed) {
-      createBelkiButton(footer, {
+      }).addEventListener("click", remove);
+      if (this.draft.repeat && !this.draft.completed) {
+        createBelkiButton(footer, {
           text: "Complete permanently",
           variant: "danger",
           className: "belki-detail-complete-perm"
-        })
-        .addEventListener("click", () => {
-          void (async () => {
-            await this.options.store.updateTask(this.draft.id, {
-              repeat: undefined,
-              completedOccurrences: this.draft.completedOccurrences,
-              completed: true,
-              completedDate: todayIso()
-            });
-            this.options.onChange();
-            this.close();
-          })();
-        });
+        }).addEventListener("click", finishSeries);
+      }
     }
 
     const footerActions = createBelkiActionRow(footer, { className: "belki-detail-actions" });
@@ -449,6 +482,16 @@ export class TaskDetailModal extends Modal {
     if (!Platform.isMobile) {
       titleInput.focus();
     }
+  }
+
+  private bindSheetHandle(header: HTMLElement): void {
+    header.createDiv({ cls: "belki-detail-grabber", attr: { "aria-hidden": "true" } });
+    const initial = JSON.stringify(this.draft);
+    bindSheetDrag(this.modalEl, () => {
+      if (JSON.stringify(this.draft) === initial) return true;
+      new Notice("Save or cancel your changes first.");
+      return false;
+    }, () => this.close());
   }
 
   onClose(): void {
@@ -677,7 +720,7 @@ export class TaskDetailModal extends Modal {
 
     parent.createEl("h3", { text: isSubTask ? "Sub-task details" : "Task details" });
 
-    if (isSubTask && parentTask) {
+    if (!Platform.isMobile && isSubTask && parentTask) {
       const field = this.createField(parent, "Parent");
       const parentBtn = field.createEl("button", {
         cls: "belki-subtask-parent-field",
@@ -697,7 +740,8 @@ export class TaskDetailModal extends Modal {
       });
     }
 
-    this.renderProject(parent);
+    this.mobileProject?.empty();
+    this.renderProject(this.mobileProject ?? parent);
     renderTaskDetailDateRepeatFields(parent, {
       getState: () => ({
         due: this.draft.due,
@@ -974,6 +1018,7 @@ export class TaskDetailModal extends Modal {
       cls: "belki-project-dot belki-detail-project-dot"
     });
     const projectLabel = projectPicker.createSpan({ cls: "belki-project-trigger-label" });
+    if (Platform.isMobile) createBelkiIcon(projectPicker, "expand");
     const projectMenu = field.createDiv({
       cls: "belki-project-menu belki-detail-project-menu is-hidden",
       attr: { role: "listbox" }
@@ -1010,7 +1055,7 @@ export class TaskDetailModal extends Modal {
       const currentProject = normalizeTaskProject(this.draft.project) || "";
       const projects = getProjects();
       projectMenu.empty();
-      renderProjectOption("No project", "", undefined, currentProject === "");
+      renderProjectOption(Platform.isMobile ? "Inbox" : "No project", "", undefined, currentProject === "");
       if (projects.length > 0) {
         projectMenu.createDiv({ cls: "belki-project-section-label", text: "Projects" });
       }
@@ -1103,7 +1148,7 @@ export class TaskDetailModal extends Modal {
 
     const updateProjectStyle = () => {
       const project = normalizeTaskProject(this.draft.project);
-      projectLabel.setText(project || "No project");
+      projectLabel.setText(project || (Platform.isMobile ? "Inbox" : "No project"));
       if (!project) {
         projectDot.setCssStyles({ backgroundColor: "var(--belki-faint)" });
         projectPicker.setCssStyles({
@@ -1210,6 +1255,22 @@ export class TaskDetailModal extends Modal {
       }
     });
     const suggestions = field.createDiv({ cls: "belki-label-suggestions" });
+    if (Platform.isMobile) {
+      field.addClass("belki-mobile-label-field");
+      const toggle = field.createEl("button", {
+        cls: "belki-mobile-label-toggle",
+        attr: { type: "button", "aria-label": "Edit labels", "aria-expanded": "false" }
+      });
+      createBelkiIcon(toggle, "labels");
+      toggle.createSpan({ text: "Labels" });
+      field.prepend(toggle);
+      input.setAttr("aria-label", "Label");
+      toggle.onclick = () => {
+        const open = field.classList.toggle("is-editing");
+        toggle.setAttr("aria-expanded", String(open));
+        if (open) input.focus();
+      };
+    }
 
     const addLabel = (value: string) => {
       const label = normalizeLabelName(value);

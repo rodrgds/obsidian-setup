@@ -1,0 +1,273 @@
+/* Native modal handles Back and the scrim. Obsidian reports
+   the keyboard inset even on WebViews that keep the layout viewport fixed. */
+.modal-container.belki-sheet-container {
+  --sheet-keyboard: max(var(--keyboard-height, 0px), var(--sheet-obscured, 0px));
+  --sheet-top: max(10px, var(--safe-area-inset-top, 0px));
+  --sheet-gap: max(8px, calc(max(22px, var(--safe-area-inset-bottom, 0px)) - var(--sheet-keyboard)));
+  bottom: 0;
+  align-items: flex-end;
+  padding: var(--sheet-top) max(8px, var(--safe-area-inset-right, 0px))
+    calc(var(--sheet-gap) + var(--sheet-keyboard)) max(8px, var(--safe-area-inset-left, 0px));
+}
+
+.belki-sheet-container .modal.belki-task-sheet {
+  width: min(100%, 560px);
+  max-width: 100%;
+  min-height: 0;
+  height: auto;
+  max-height: 100%;
+  padding: 0;
+  border-radius: 22px;
+  overflow: visible;
+  background: var(--modal-background);
+  box-shadow: var(--shadow-l);
+  animation: none;
+}
+
+.belki-task-sheet > :is(.modal-close-button, .modal-header-button),
+.belki-task-sheet .belki-composer [hidden],
+.belki-task-sheet .belki-repeat-chip-wrap:empty {
+  display: none;
+}
+
+.belki-task-sheet.modal > .modal-header {
+  display: flex;
+  padding: 0;
+  margin: 0;
+  height: auto;
+  flex: none;
+  justify-content: center;
+}
+
+.belki-task-sheet .modal-title {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.belki-task-sheet button.belki-sheet-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+  touch-action: none;
+}
+
+.belki-sheet-grip::before {
+  content: "";
+  background: var(--text-faint);
+  opacity: .65;
+  width: 32px;
+  height: 4px;
+  border-radius: 4px;
+}
+
+.belki-task-sheet.modal > .modal-content {
+  display: block;
+  padding: 0 12px 12px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.belki-task-sheet .belki-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  align-items: start;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.belki-task-sheet .belki-composer > * {
+  grid-column: 1 / -1;
+}
+
+.belki-task-sheet .belki-composer textarea:is(.belki-composer-title, .belki-composer-description) {
+  padding: 7px 4px;
+  width: 100%;
+  font-size: 16px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  color: var(--text-normal);
+}
+
+.belki-task-sheet .belki-composer textarea.belki-composer-title {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: 18px;
+  font-weight: var(--font-medium);
+  line-height: 1.4;
+}
+
+.belki-task-sheet textarea.belki-composer-description {
+  line-height: 1.45;
+  height: 64px;
+}
+
+.belki-task-sheet .belki-composer button.belki-sheet-description {
+  grid-column: 2;
+  grid-row: 1;
+  height: 40px;
+  width: 40px;
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.belki-task-sheet .belki-composer button.belki-sheet-description:is(.has-content, [aria-expanded=true]) {
+  color: var(--text-accent);
+  background: var(--background-modifier-hover);
+}
+
+.belki-task-sheet :is(.belki-composer-attachments, .belki-composer-label-chips) {
+  max-height: 88px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.belki-task-sheet .belki-composer .belki-composer-footer {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+
+.belki-task-sheet .belki-composer-chip-row {
+  flex: 1;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 6px 2px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 8px), transparent);
+}
+
+.belki-task-sheet .belki-composer-chip-row > * {
+  flex: none;
+}
+
+.belki-task-sheet .belki-composer-chip-row :is(.belki-chip-button, .belki-project-picker, .belki-chip-select-wrap) {
+  white-space: nowrap;
+  height: 40px;
+  margin: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  box-shadow: none;
+  gap: 6px;
+}
+
+.belki-task-sheet .belki-priority-indicator,
+.belki-task-sheet .belki-chip-select-wrap:not(.has-priority) .belki-priority-display {
+  display: none;
+}
+
+.belki-task-sheet .belki-composer-chip-row :is(.belki-chip-select-wrap, .belki-chip-button.is-icon-only) {
+  min-width: 42px;
+  justify-content: center;
+}
+
+.belki-task-sheet .belki-composer-chip-row > .belki-chip-button {
+  order: 1;
+}
+
+.belki-task-sheet .belki-composer-deadline-wrap {
+  order: 2;
+}
+
+.belki-task-sheet :is(.belki-chip-button:not(.is-selected), .belki-chip-select-wrap:not(.has-priority)) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border: 0;
+}
+
+.belki-task-sheet :is(.belki-date-picker-wrap, .belki-repeat-chip-wrap, .belki-composer-deadline-wrap) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+
+.belki-task-sheet .belki-composer .belki-date-chip-clear {
+  margin-left: -6px;
+  height: 40px;
+  width: 32px;
+}
+
+.belki-task-sheet .belki-composer-project {
+  width: auto;
+  flex-wrap: nowrap;
+}
+
+.belki-task-sheet .belki-composer-project:has(.belki-custom-project-wrap:not(.is-hidden)) .belki-project-picker {
+  display: none;
+}
+
+.belki-task-sheet .belki-composer-actions {
+  flex: none;
+  margin: 0;
+  width: auto;
+}
+
+.belki-task-sheet .belki-composer-actions button[type=submit] {
+  --belki-icon-size: 22px;
+  --belki-icon-stroke-width: 2.2;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 14px;
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.belki-task-sheet .belki-composer-actions button[type=submit]:disabled {
+  opacity: .45;
+}
+
+/* The menus sit outside the scrolling strip. Always leave the action row
+   visible when the keyboard opens while a picker is already active. */
+.belki-task-sheet > .is-floating-popover {
+  top: auto !important;
+  bottom: 62px !important;
+  max-height: min(360px, calc(100vh - var(--sheet-keyboard) - var(--sheet-top) - var(--sheet-gap) - 70px)) !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.belki-task-sheet > .is-floating-popover :is(.belki-date-preset, .belki-project-option, .belki-label-suggestion) {
+  min-height: 40px;
+  font-size: 14px;
+  border-radius: 9px;
+}
+
+body:has(.belki-task-sheet) > .belki-wikilink-dropdown {
+  z-index: calc(var(--layer-modal) + 1);
+}
+
+body:has(.belki-task-sheet) > .belki-wikilink-dropdown[style*="top:"] {
+  transform: translateY(calc(-100% - 72px));
+}

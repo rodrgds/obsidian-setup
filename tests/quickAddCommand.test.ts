@@ -143,7 +143,7 @@ test("inactive task board views do not affect the quick add command target", () 
   );
 });
 
-test("quick add command keeps mobile on the global modal path", () => {
+test("quick add command uses the active board context on mobile", () => {
   const taskBoardView = { kind: "belki" };
 
   assert.equal(
@@ -152,6 +152,14 @@ test("quick add command keeps mobile on the global modal path", () => {
       isMobile: true,
       isTaskBoardView: (view) => view === taskBoardView
     }),
-    "quick-add-modal"
+    "contextual-composer"
   );
+});
+
+test("quick add opens a compact Inbox sheet from a mobile note", () => {
+  assert.equal(resolveQuickAddCommandTarget({
+    activeView: { kind: "note" },
+    isMobile: true,
+    isTaskBoardView: view => view.kind === "belki"
+  }), "mobile-sheet");
 });

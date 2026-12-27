@@ -1,3 +1,5 @@
+import { openMobileTaskSheet } from "./MobileTaskSheet";
+import { startTaskSwipe } from "./tasks/taskSwipe";
 import { APP_ICON } from "../ui/appIcon";
 import { GitHubProject } from "./GitHubProject";
 import { bindTaskTouch, type TouchDrag } from "./tasks/taskTouch";
@@ -126,7 +128,8 @@ export class TaskBoardView extends ItemView {
   private searchOpen = false;
   private composerOpen = false;
   private composerContext: AddTaskComposerContext | null = null;
-  private mobileComposerOpen = false;
+  private sheet?: ReturnType<typeof openMobileTaskSheet>;
+  private pendingDeletes = new Map<string, () => void>();
   private highlightedTaskId: string | null = null;
   private activeFilter: string | null = null;
   private activeLabel: string | null = null;
@@ -150,7 +153,6 @@ export class TaskBoardView extends ItemView {
   private taskActionMenuCleanup: (() => void) | null = null;
   private sidebarScrollLeft = 0;
   private pendingScrollSnapshot: { top: number; left: number } | null = null;
-  private mobileComposerReturnScroll: { top: number; left: number } | null = null;
   private composerCleanup: (() => void) | null = null;
   private bulkRescheduleCleanup: (() => void) | null = null;
   private renderScheduled = false;
@@ -238,12 +240,6 @@ export class TaskBoardView extends ItemView {
       return;
     }
 
-    if (this.mobileComposerOpen) {
-      this.stopEscape(event);
-      this.closeMobileComposer();
-      return;
-    }
-
     if (this.sortPopoverOpen) {
       this.stopEscape(event);
       this.sortPopoverOpen = false;
@@ -299,7 +295,7 @@ export class TaskBoardView extends ItemView {
     this.registerEvent(vault.on("rename", updateGoals));
     let date = todayIso();
     const updateDay = () => {
-      if (date !== todayIso() && !this.composerOpen && !this.mobileComposerOpen) {
+      if (date !== todayIso() && !this.composerOpen && !this.sheet) {
         date = todayIso();
         this.renderPreservingMainScroll();
       }
@@ -315,7 +311,7 @@ export class TaskBoardView extends ItemView {
     });
     this.unsubscribeCalendar = this.calendarService.subscribe(() => {
       // A background sync must not replace an in-progress draft.
-      if (this.mode === "upcoming" && !this.composerOpen && !this.mobileComposerOpen && !this.searchOpen) {
+      if (this.mode === "upcoming" && !this.composerOpen && !this.sheet && !this.searchOpen) {
         this.renderPreservingMainScroll();
       }
     });
@@ -340,6 +336,8 @@ export class TaskBoardView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.sheet?.close();
+    for (const cancel of this.pendingDeletes.values()) cancel();
     this.taskMenu?.hide();
     this.cancelDrag?.();
     this.radar.destroy();
@@ -402,8 +400,6 @@ export class TaskBoardView extends ItemView {
     this.searchOpen = false;
     this.searchQuery = "";
     this.composerOpen = false;
-    this.mobileComposerOpen = false;
-    this.mobileComposerReturnScroll = null;
     this.sortPopoverOpen = false;
     this.projectActionsOpen = null;
     this.labelActionsOpen = null;
@@ -421,8 +417,6 @@ export class TaskBoardView extends ItemView {
     this.searchOpen = false;
     this.searchQuery = "";
     this.composerOpen = false;
-    this.mobileComposerOpen = false;
-    this.mobileComposerReturnScroll = null;
     this.sortPopoverOpen = false;
     this.projectActionsOpen = null;
     this.labelActionsOpen = null;
@@ -465,7 +459,6 @@ export class TaskBoardView extends ItemView {
     if (this.searchOpen) {
       this.renderSearchOverlay(containerEl);
     }
-    this.renderMobileQuickAdd(containerEl);
     this.renderDesktopFloatingComposer(containerEl);
 
     this.restoreSidebarScroll(sidebarScrollLeft);
@@ -643,8 +636,6 @@ export class TaskBoardView extends ItemView {
         this.dailyNoteDate = null;
         this.dailyNoteSourcePath = null;
         this.composerOpen = false;
-        this.mobileComposerOpen = false;
-        this.mobileComposerReturnScroll = null;
         this.render();
       });
     }
@@ -669,8 +660,6 @@ export class TaskBoardView extends ItemView {
         this.dailyNoteDate = null;
         this.dailyNoteSourcePath = null;
         this.composerOpen = false;
-        this.mobileComposerOpen = false;
-        this.mobileComposerReturnScroll = null;
         this.render();
       });
     }
@@ -796,8 +785,6 @@ export class TaskBoardView extends ItemView {
       this.dailyNoteDate = null;
       this.dailyNoteSourcePath = null;
       this.composerOpen = false;
-      this.mobileComposerOpen = false;
-      this.mobileComposerReturnScroll = null;
       this.searchOpen = false;
       this.sortPopoverOpen = false;
       this.calendarRangeRequestKey = null;
@@ -892,10 +879,21 @@ export class TaskBoardView extends ItemView {
   }
 
   openContextualTaskComposer(contextOverride: AddTaskComposerContextOverride = {}): void {
-    const activeComposerOpen = Platform.isMobile
-      ? this.mobileComposerOpen
-      : this.composerOpen;
-    if (activeComposerOpen) {
+    if (Platform.isMobile) {
+      if (this.sheet) return this.sheet.focus();
+      this.sheet = openMobileTaskSheet(this.app, {
+        ...this.resolveComposerContext(contextOverride),
+        projects: this.getActiveProjects(),
+        labels: this.getAllLabels(),
+        labelColors: this.settings.labelColors,
+        projectColors: this.settings.projectColors,
+        onEnsureLabel: label => this.ensureLabelColor(label),
+        onSubmit: input => this.createTaskFromComposer(input),
+        onClose: () => { this.sheet = undefined; }
+      });
+      return;
+    }
+    if (this.composerOpen) {
       this.focusOpenComposerTitle();
       return;
     }
@@ -914,17 +912,8 @@ export class TaskBoardView extends ItemView {
     this.searchQuery = "";
     this.composerContext = this.resolveComposerContext(contextOverride);
 
-    if (Platform.isMobile) {
-      this.mobileComposerReturnScroll = this.getMainScrollSnapshot();
-      this.mobileComposerOpen = true;
-      this.composerOpen = false;
-      this.render();
-    } else {
-      this.composerOpen = true;
-      this.mobileComposerOpen = false;
-      this.mobileComposerReturnScroll = null;
-      this.renderPreservingMainScroll();
-    }
+    this.composerOpen = true;
+    this.renderPreservingMainScroll();
   }
 
   private focusOpenComposerTitle(): void {
@@ -945,17 +934,6 @@ export class TaskBoardView extends ItemView {
     this.renderPreservingMainScroll();
   }
 
-  private closeMobileComposer(): void {
-    const snapshot = this.mobileComposerReturnScroll;
-    this.mobileComposerReturnScroll = null;
-    this.mobileComposerOpen = false;
-    this.composerContext = null;
-    this.render();
-    if (snapshot) {
-      this.restoreMainScrollSnapshot(snapshot);
-    }
-  }
-
   private renderDesktopFloatingComposer(parent: HTMLElement): void {
     if (!this.composerOpen || !shouldUseDesktopFloatingTaskComposer(Platform.isMobile)) {
       return;
@@ -963,14 +941,7 @@ export class TaskBoardView extends ItemView {
 
     const floatingCleanup = renderDesktopFloatingTaskComposer(parent, {
       onClose: () => this.closeDesktopComposer(),
-      renderComposer: (body) => {
-        this.renderAddTaskComposer(
-          body,
-          () => this.closeDesktopComposer(),
-          "floating",
-          this.getCurrentComposerContext()
-        );
-      }
+      renderComposer: body => this.renderAddTaskComposer(body)
     });
     const composerCleanup = this.composerCleanup;
     this.composerCleanup = () => {
@@ -979,12 +950,9 @@ export class TaskBoardView extends ItemView {
     };
   }
 
-  private renderAddTaskComposer(
-    parent: HTMLElement,
-    onClose: () => void,
-    presentation: "default" | "floating" | "mobile-screen" = Platform.isMobile ? "mobile-screen" : "default",
-    context: AddTaskComposerContext = this.getCurrentComposerContext()
-  ): void {
+  private renderAddTaskComposer(parent: HTMLElement): void {
+    const context = this.getCurrentComposerContext();
+    const onClose = () => this.closeDesktopComposer();
     const composer = new AddTaskComposer();
     this.composerCleanup = composer.render(parent, {
       app: this.app,
@@ -1002,17 +970,11 @@ export class TaskBoardView extends ItemView {
         await this.createTaskFromComposer(input);
         onClose();
       },
-      presentation
+      presentation: "floating"
     });
 
     const ownerWindow = parent.ownerDocument.defaultView || window;
-    ownerWindow.requestAnimationFrame(() => {
-      if (Platform.isMobile) {
-        composer.focusTitleForMobileCapture();
-      } else {
-        composer.focus({ preventScroll: true });
-      }
-    });
+    ownerWindow.requestAnimationFrame(() => composer.focus({ preventScroll: true }));
   }
 
   private async createTaskFromComposer(input: CreateTaskInput): Promise<void> {
@@ -1020,35 +982,6 @@ export class TaskBoardView extends ItemView {
     if (input.project) {
       this.ensureProjectInRegistry(input.project);
       await this.saveSettings();
-    }
-  }
-
-  private renderMobileQuickAdd(parent: HTMLElement): void {
-    if (this.searchOpen || !this.shouldShowContextualAddTask()) {
-      return;
-    }
-
-    if (this.mobileComposerOpen) {
-      const screen = parent.createDiv({ cls: "belki-mobile-quick-add-screen" });
-      const header = screen.createDiv({ cls: "belki-mobile-quick-add-screen-header" });
-      const backButton = header.createEl("button", {
-        cls: "belki-mobile-quick-add-back",
-        attr: { type: "button", "aria-label": "Back to tasks" }
-      });
-      createBelkiIcon(backButton, "back");
-      backButton.addEventListener("click", () => this.closeMobileComposer());
-      header.createDiv({ cls: "belki-mobile-quick-add-title", text: "Add task" });
-      const closeButton = header.createEl("button", {
-        cls: "belki-mobile-quick-add-close",
-        attr: { type: "button", "aria-label": "Close add task" }
-      });
-      createBelkiIcon(closeButton, "close");
-      closeButton.addEventListener("click", () => this.closeMobileComposer());
-
-      const body = screen.createDiv({ cls: "belki-mobile-quick-add-body" });
-      this.renderAddTaskComposer(body, () => {
-        this.closeMobileComposer();
-      });
     }
   }
 
@@ -1882,6 +1815,7 @@ export class TaskBoardView extends ItemView {
   }
 
   private renderTaskItem(parent: HTMLElement, task: BelkiTask, subTasks: BelkiTask[]): void {
+    if (this.pendingDeletes.has(task.id)) return;
     const item = parent.createDiv({ cls: "belki-task-item" });
     item.toggleClass("has-subtasks", subTasks.length > 0);
     item.toggleClass("is-subtasks-expanded", this.expandedSubtaskPreviewIds.has(task.id));
@@ -1987,6 +1921,7 @@ export class TaskBoardView extends ItemView {
           cls, text: date,
           attr: { type: "button", title: full + " · Change date", "aria-label": "Change due date, " + full }
         });
+        button.toggleClass("is-today", task.due === todayIso());
         button.onclick = event => {
           event.stopPropagation();
           this.toggleTaskDateMenu(task, button);
@@ -2041,7 +1976,7 @@ export class TaskBoardView extends ItemView {
     const project = normalizeTaskProject(task.project);
     if (project) {
       const projectColor = getProjectColor(project, this.settings.projectColors);
-      const projectChip = row.createEl("button", {
+      const projectChip = (Platform.isMobile ? meta : row).createEl("button", {
         cls: "belki-task-project", attr: { type: "button", title: "Open " + project }
       });
       projectChip.onclick = event => {
@@ -2225,7 +2160,12 @@ export class TaskBoardView extends ItemView {
     row.tabIndex = 0;
     row.setAttribute("aria-label", task.title);
     row.setAttribute("aria-haspopup", "menu");
-    bindTaskTouch(row, () => this.openTaskMenu(task, row), begin);
+    const swipe = Platform.isMobile && row.hasClass("belki-task-row")
+      ? (x: number) => startTaskSwipe(row, x, task.completed,
+          () => { void this.store.toggleComplete(task.id).catch(() => new Notice("Couldn’t update task.")); },
+          () => this.swipeDelete(task))
+      : undefined;
+    bindTaskTouch(row, () => this.openTaskMenu(task, row), begin, swipe);
     row.addEventListener("contextmenu", event => {
       if (event.defaultPrevented || (event.target as Element).closest("a")) return;
       event.preventDefault();
@@ -2348,6 +2288,49 @@ export class TaskBoardView extends ItemView {
       });
       new Notice("Could not duplicate task");
     }
+  }
+
+  private swipeDelete(task: BelkiTask): void {
+    if (this.pendingDeletes.has(task.id)) return;
+    const children = () => this.store.getTasks().some(t => t.parentId === task.id);
+    if (task.repeat || task.completedOccurrences?.length || children()) {
+      return this.openDeleteTaskConfirmation(task);
+    }
+
+    // Keep the original Markdown intact until Undo expires. Don't remove a
+    // task that another device changed while the notice was visible.
+    const fragment = document.createDocumentFragment();
+    fragment.createSpan({ text: "Task deleted" });
+    const undo = fragment.createEl("button", { text: "Undo", cls: "setup-undo-delete" });
+    const notice = new Notice(fragment, 6500);
+    const timer = window.setTimeout(async () => {
+      this.pendingDeletes.delete(task.id);
+      undo.disabled = true;
+      const current = this.store.getTasks().find(t => t.id === task.id);
+      if (!current || children() || JSON.stringify(current) !== JSON.stringify(task)) {
+        if (current) new Notice("Task changed. Kept the latest version.");
+        this.renderPreservingMainScroll();
+        return;
+      }
+      try {
+        await this.store.deleteTask(task.id);
+      } catch {
+        new Notice("Couldn’t delete task.");
+        this.renderPreservingMainScroll();
+      }
+    }, 6000);
+    const cancel = () => {
+      window.clearTimeout(timer);
+      this.pendingDeletes.delete(task.id);
+      notice.hide();
+    };
+    this.pendingDeletes.set(task.id, cancel);
+    undo.onclick = event => {
+      event.stopPropagation();
+      cancel();
+      this.renderPreservingMainScroll();
+    };
+    this.renderPreservingMainScroll();
   }
 
   private openDeleteTaskConfirmation(task: BelkiTask): void {
@@ -2754,8 +2737,6 @@ export class TaskBoardView extends ItemView {
     this.searchOpen = false;
     this.searchQuery = "";
     this.composerOpen = false;
-    this.mobileComposerOpen = false;
-    this.mobileComposerReturnScroll = null;
     this.highlightedTaskId = task.id;
 
     if (task.completed) {
