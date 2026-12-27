@@ -1,0 +1,27 @@
+/* Note suggestions measure the visible keyboard viewport themselves. */
+body:has(.belki-task-sheet) > .belki-wikilink-dropdown.setup-note-suggestions {
+  transform: none;
+}
+
+.setup-note-suggestions {
+  overscroll-behavior: contain;
+  border-radius: 12px;
+}
+
+.setup-note-suggestions .belki-wikilink-item {
+  align-items: center;
+  min-height: 34px;
+  overflow-wrap: anywhere;
+}
+
+.setup-note-suggestions .belki-wikilink-item-folder {
+  margin-inline-start: auto;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.is-mobile .setup-note-suggestions .belki-wikilink-item {
+  min-height: 44px;
+}

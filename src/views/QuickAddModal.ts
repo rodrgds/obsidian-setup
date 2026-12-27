@@ -1,3 +1,4 @@
+import { attachWikilinkAutocomplete } from "./wikilinkAutocomplete";
 import { getRepeatLabel } from "../repeatUtils";
 import { App, Modal } from "obsidian";
 import { formatDueDateChip } from "../dateUtils";
@@ -13,13 +14,15 @@ import {
 } from "./quickAddAutocomplete";
 
 export class QuickAddModal extends Modal {
+  private closeTitleLinks?: () => void;
   private closeDropdown?: () => void;
 
   constructor(
     app: App,
     private labels: string[],
     private projects: string[],
-    private onSubmit: (input: CreateTaskInput) => Promise<void>
+    private onSubmit: (input: CreateTaskInput) => Promise<void>,
+    private defaultDue?: string
   ) {
     super(app);
   }
@@ -39,6 +42,7 @@ export class QuickAddModal extends Modal {
         enterkeyhint: "done"
       }
     });
+    this.closeTitleLinks = attachWikilinkAutocomplete(input, this.app);
     this.closeDropdown = attachQuickAddAutocomplete(input, () => this.labels, () => this.projects);
     const chips = contentEl.createDiv({ cls: "belki-quick-preview", attr: { "aria-live": "polite" } });
     const actions = contentEl.createDiv({ cls: "belki-quick-add-actions" });
@@ -55,7 +59,10 @@ export class QuickAddModal extends Modal {
 
     let saving = false;
     const date = new TitleDate();
-    const read = () => resolveTaskTitle(input.value, date, this.projects);
+    const read = () => {
+      const parsed = resolveTaskTitle(input.value, date, this.projects);
+      return { ...parsed, due: parsed.due ?? this.defaultDue };
+    };
     const chip = (text: string, clear: () => void) => {
       const button = chips.createEl("button", {
         cls: "belki-quick-date",
@@ -72,8 +79,8 @@ export class QuickAddModal extends Modal {
       const { title, due, repeat, project, labels } = read();
       addButton.disabled = saving || !title;
       chips.empty();
-      if (due) chip(formatDueDateChip(due), () => date.pick(""));
-      if (repeat) chip(getRepeatLabel(repeat), () => date.pick(""));
+      if (due) chip(formatDueDateChip(due), () => { this.defaultDue = undefined; date.pick(""); });
+      if (repeat) chip(getRepeatLabel(repeat), () => { this.defaultDue = undefined; date.pick(""); });
       if (project) chip("//" + project, () => { input.value = removeTitleProject(input.value); });
       for (const label of labels) {
         chip(displayLabel(label), () => { input.value = removeTitleLabel(input.value, label); });
@@ -110,6 +117,7 @@ export class QuickAddModal extends Modal {
   }
 
   onClose(): void {
+    this.closeTitleLinks?.();
     this.closeDropdown?.();
   }
 }

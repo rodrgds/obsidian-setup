@@ -124,6 +124,15 @@ function recurringTitle(title: string, today: string): TaskDate | undefined {
 
 /** Only consume a trailing phrase when there is a separate task title. */
 export function parseTaskDate(title: string, today = todayIso()): TaskDate {
+  // Only words after the last link can be a schedule. Keep the closing
+  // brackets in the suffix so a link alone counts as the required task title.
+  const link = title.lastIndexOf("[[");
+  if (link >= 0) {
+    const end = title.indexOf("]]", link);
+    if (end < 0) return { title };
+    const parsed = parseTaskDate(title.slice(end), today);
+    return { ...parsed, title: title.slice(0, end) + parsed.title };
+  }
   const recurring = recurringTitle(title, today);
   if (recurring) return recurring;
   // Never peel a bare weekday off a schedule we don't understand.

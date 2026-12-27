@@ -1,3 +1,4 @@
+import { attachWikilinkAutocomplete } from "../wikilinkAutocomplete";
 import { Menu, Notice, Platform, type App } from "obsidian";
 import { beginSubtaskDrag } from "../tasks/subtaskDrag";
 import { bindTaskTouch } from "../tasks/taskTouch";
@@ -22,7 +23,8 @@ export interface SubtaskSectionOptions {
   openTaskDetail: (task: BelkiTask, onChange: () => void) => void;
 }
 
-export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectionOptions): void {
+export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectionOptions): () => void {
+  let closeLinks: (() => void) | undefined;
   const allTasks = options.store.getTasks();
   const subTasks = allTasks.filter((t) => t.parentId === options.parentTask.id);
   const doneCount = subTasks.filter((t) => t.completed).length;
@@ -273,6 +275,7 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
       attr: { type: "text", placeholder: "Sub-task title" }
     });
 
+    closeLinks = attachWikilinkAutocomplete(input, options.app, options.parentTask.sourcePath);
     const chipsRow = addRow.createDiv({ cls: "belki-subtask-chips" });
     const expandPanel = addRow.createDiv({ cls: "belki-subtask-expand-panel is-hidden" });
 
@@ -399,6 +402,7 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
 
     addBtn.addEventListener("click", submit);
     input.addEventListener("keydown", (e) => {
+      if (e.defaultPrevented || e.isComposing) return;
       if (e.key === "Enter") { e.preventDefault(); submit(); }
       if (e.key === "Escape") { e.preventDefault(); showAddButton(); }
     });
@@ -407,6 +411,7 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
   };
 
   const showAddButton = () => {
+    closeLinks?.();
     addRow.empty();
     const btn = addRow.createEl("button", {
       cls: "belki-subtask-add-btn",
@@ -418,6 +423,7 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
   };
 
   showAddButton();
+  return () => closeLinks?.();
 }
 
 function createSubTaskDragImage(row: HTMLElement): HTMLElement {

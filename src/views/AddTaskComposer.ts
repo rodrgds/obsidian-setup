@@ -96,6 +96,7 @@ export class AddTaskComposer {
       descriptionInput.oninput = () => toggle.toggleClass("has-content", !!descriptionInput.value);
     }
 
+    const closeTitleLinks = attachWikilinkAutocomplete(this.titleInput, options.app);
     const closeWikilinkDropdown = attachWikilinkAutocomplete(descriptionInput, options.app);
     const closeQuickAddDropdown = attachQuickAddAutocomplete(
       this.titleInput,
@@ -340,6 +341,7 @@ export class AddTaskComposer {
     const cleanup = () => {
       closeComposerPopovers();
       projects.remove();
+      closeTitleLinks();
       closeWikilinkDropdown();
       closeQuickAddDropdown();
     };

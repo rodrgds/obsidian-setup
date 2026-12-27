@@ -56,6 +56,8 @@ export class TaskDetailModal extends Modal {
   private draft: BelkiTask;
   private mobileProject?: HTMLElement;
   private sideEl: HTMLElement | null = null;
+  private closeTitleLinks?: () => void;
+  private closeSubtaskLinks?: () => void;
   private closeWikilinkDropdown: (() => void) | null = null;
   private closeQuickAddDropdown: (() => void) | null = null;
   private closeDescriptionToolbar: (() => void) | null = null;
@@ -209,6 +211,7 @@ export class TaskDetailModal extends Modal {
       this.draft.title = titleInput.value;
     });
 
+    this.closeTitleLinks = attachWikilinkAutocomplete(titleInput, this.app, this.draft.sourcePath);
     this.closeQuickAddDropdown = attachQuickAddAutocomplete(
       titleInput,
       () => this.options.labels,
@@ -383,7 +386,7 @@ export class TaskDetailModal extends Modal {
       this.draft.description = descriptionInput.value;
     });
 
-    this.closeWikilinkDropdown = attachWikilinkAutocomplete(descriptionInput, this.app);
+    this.closeWikilinkDropdown = attachWikilinkAutocomplete(descriptionInput, this.app, this.draft.sourcePath);
     this.closeDescriptionToolbar?.();
     this.closeDescriptionToolbar = this.attachDescriptionFormattingToolbar(descriptionInput);
 
@@ -395,7 +398,7 @@ export class TaskDetailModal extends Modal {
     });
 
     const extras = Platform.isMobile ? shell.createDiv({ cls: "belki-mobile-extras" }) : main;
-    renderSubtaskSection(extras, {
+    this.closeSubtaskLinks = renderSubtaskSection(extras, {
       app: this.app,
       store: this.options.store,
       parentTask: this.draft,
@@ -496,6 +499,8 @@ export class TaskDetailModal extends Modal {
 
   onClose(): void {
     this.closeQuickAddDropdown?.();
+    this.closeTitleLinks?.();
+    this.closeSubtaskLinks?.();
     this.closeWikilinkDropdown?.();
     this.closeDescriptionToolbar?.();
     this.closeProjectMenu?.();

@@ -5,7 +5,8 @@ const labelRe = /^#([^\d\s#][^\s]*)$/;
 
 // Keep wiki links and quoted project names together, including spaces and '#'.
 function titleParts(raw: string): string[] {
-  return raw.match(/\[\[[^\]]+\]\]|\/\/"[^"]+"(?=\s|$)|\S+/g) ?? [];
+  // A link may be unfinished, embedded in a word or followed by punctuation.
+  return raw.match(/\/\/"[^"]+"(?=\s|$)|(?:\[\[[^\]\n]*\]{0,2}|[^\s\[]|\[(?!\[))+/g) ?? [];
 }
 
 export function removeTitleLabel(raw: string, label: string): string {
@@ -68,6 +69,7 @@ function getActiveToken(input: QuickAddInput): TokenInfo | null {
   let end = pos;
   while (end < text.length && !/\s/.test(text[end])) end++;
   const word = text.slice(start, end);
+  if (/\[\[[^\]\n]*$/.test(text.slice(0, start))) return null;
 
   if (word === "#" || /^#[^\d\s#]/.test(word)) {
     return { type: "label", query: word.slice(1), start, end };
