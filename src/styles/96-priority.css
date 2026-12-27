@@ -27,11 +27,12 @@ button.belki-priority-picker {
   color: inherit;
 }
 
-.belki-task-sheet .belki-priority-picker:not(.has-priority) .belki-priority-caption {
+.belki-task-sheet .belki-priority-picker .belki-priority-caption {
   display: none;
 }
 
 .belki-task-sheet .belki-composer-chip-row > button.belki-priority-picker {
   min-width: 42px;
-  order: 0;
+  justify-content: center;
+  order: -2;
 }

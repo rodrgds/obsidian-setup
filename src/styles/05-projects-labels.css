@@ -9,28 +9,6 @@
   position: relative;
 }
 
-.belki-project-picker {
-  align-items: center;
-  appearance: none;
-  background: var(--belki-surface);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  box-shadow: none;
-  color: var(--belki-text);
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  font-size: 13px;
-  gap: 8px;
-  min-height: 36px;
-  max-width: 240px;
-  padding: 0 10px;
-}
-
-.belki-project-picker:focus-within {
-  box-shadow: 0 0 0 1px var(--belki-faint);
-}
-
 .belki-composer-project-dot {
   flex: 0 0 auto;
 }
@@ -426,15 +404,6 @@
 .belki-project-color-custom input[type="color"]::-webkit-color-swatch {
   border: 1px solid var(--belki-border);
   border-radius: 999px;
-}
-
-.belki-button-destructive {
-  background: var(--color-red, #e05252);
-  color: #fff;
-}
-
-.belki-button-destructive:hover {
-  background: color-mix(in srgb, var(--color-red, #e05252) 85%, black);
 }
 
 .belki-detail-project-create {

@@ -229,9 +229,7 @@ export function renderComposerLabels(options: ComposerLabelsOptions): ComposerLa
 function createLabelsButton(parent: HTMLElement): HTMLButtonElement {
   const button = parent.createEl("button", {
     cls: "belki-chip-button",
-    attr: {
-      type: "button"
-    }
+    attr: { type: "button", "aria-label": "Labels" }
   });
 
   createBelkiIcon(button, "tag", { className: "belki-chip-icon" });

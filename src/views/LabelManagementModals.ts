@@ -46,7 +46,7 @@ export class RenameLabelModal extends Modal {
       .addEventListener("click", () => this.close());
 
     const submitButton = actions.createEl("button", {
-      cls: "belki-button belki-button-primary",
+      cls: "belki-button mod-cta",
       text: "Rename",
       attr: { type: "button" }
     });
@@ -118,7 +118,7 @@ export class DeleteLabelModal extends Modal {
 
     actions
       .createEl("button", {
-        cls: "belki-button belki-button-destructive",
+        cls: "belki-button mod-warning",
         text: "Delete label",
         attr: { type: "button" }
       })

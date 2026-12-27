@@ -42,7 +42,7 @@ export class DuplicateTaskModal extends Modal {
       attr: { type: "button" }
     });
     const includeSubtasksButton = actions.createEl("button", {
-      cls: "belki-button belki-button-primary",
+      cls: "belki-button mod-cta",
       text: "Include sub-tasks",
       attr: { type: "button" }
     });

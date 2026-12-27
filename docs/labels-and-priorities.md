@@ -40,12 +40,11 @@ Tasks & Goals uses four priority levels:
 | P3 | Priority 3 |
 | P4 | Default / normal priority |
 
-P4 is treated as the default state. It appears as **Priority** in closed selectors and does not create a strong visual badge. Older tasks that store `priority:: none` are still supported and render like P4.
+P4 is the default. Older tasks with `priority:: none` also use P4.
 
 ### Setting priority
 
-- In the quick-add composer: use the **Priority** selector chip.
-- In the task detail view: use the **Priority** field in the right panel.
+Select the flag in quick add, task details or the subtask editor, or choose **Set priority** from a task’s context menu. The menu checks the current priority. Choose P4 to clear a higher priority.
 
 ### How priority appears
 

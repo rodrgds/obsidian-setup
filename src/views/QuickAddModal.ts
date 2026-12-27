@@ -54,7 +54,7 @@ export class QuickAddModal extends Modal {
       attr: { type: "button" }
     }).onclick = () => this.close();
     const addButton = actions.createEl("button", {
-      cls: "belki-button belki-button-primary",
+      cls: "belki-button mod-cta",
       text: "Add task",
       attr: { type: "button" }
     });

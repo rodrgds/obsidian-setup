@@ -316,7 +316,7 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
       chipsRow.empty();
 
       const dateChip = chipsRow.createEl("button", {
-        cls: "belki-subtask-chip" + (composerDue ? " is-active" : ""),
+        cls: "belki-chip-button belki-subtask-chip" + (composerDue ? " is-active" : ""),
         attr: { type: "button" }
       });
       createBelkiIcon(dateChip, "calendar", { className: "belki-chip-icon" });
@@ -334,7 +334,7 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
         }
       });
 
-      renderPriorityPicker(chipsRow, "belki-subtask-chip", composerPriority, value => {
+      renderPriorityPicker(chipsRow, "belki-chip-button belki-subtask-chip", composerPriority, value => {
         composerPriority = value;
       }, () => {
         hideDatePanel();
@@ -346,7 +346,7 @@ export function renderSubtaskSection(parent: HTMLElement, options: SubtaskSectio
 
     const btnRow = addRow.createDiv({ cls: "belki-subtask-btn-row" });
     const addBtn = btnRow.createEl("button", {
-      cls: "belki-button belki-button-primary",
+      cls: "belki-button mod-cta",
       text: "Add task",
       attr: { type: "button" }
     });

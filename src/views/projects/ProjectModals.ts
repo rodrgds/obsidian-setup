@@ -46,7 +46,7 @@ export class RenameProjectModal extends Modal {
       .addEventListener("click", () => this.close());
 
     const submitButton = actions.createEl("button", {
-      cls: "belki-button belki-button-primary",
+      cls: "belki-button mod-cta",
       text: "Rename",
       attr: { type: "button" }
     });
@@ -95,7 +95,7 @@ export class DeleteProjectModal extends Modal {
     actions.createEl("button", { cls: "belki-button", text: "Cancel", attr: { type: "button" } })
       .addEventListener("click", () => this.close());
     actions.createEl("button", {
-      cls: "belki-button belki-button-destructive",
+      cls: "belki-button mod-warning",
       text: "Delete project",
       attr: { type: "button" }
     }).addEventListener("click", () => {
@@ -212,7 +212,7 @@ export class CreateProjectModal extends Modal {
       .addEventListener("click", () => this.close());
 
     const submitButton = actions.createEl("button", {
-      cls: "belki-button belki-button-primary",
+      cls: "belki-button mod-cta",
       text: "Create",
       attr: { type: "button" }
     });

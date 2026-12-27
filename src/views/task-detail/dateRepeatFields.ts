@@ -53,7 +53,7 @@ function renderDueDatePicker(
 
     const btnRow = wrap.createDiv({ cls: "belki-date-btn-row" });
     const btn = btnRow.createEl("button", {
-      cls: `belki-detail-date-btn${hasDate ? " is-active" : ""}`,
+      cls: `belki-chip-button belki-detail-date-btn${hasDate ? " is-active" : ""}`,
       attr: { type: "button" }
     });
     createBelkiIcon(btn, "calendar", { className: "belki-chip-icon" });
@@ -167,7 +167,7 @@ function renderDueDatePicker(
       const fullRepeatLabel = getRepeatLabel(repeatState);
       const repeatRow = wrap.createDiv({ cls: "belki-date-btn-row belki-detail-repeat-row" });
       const repeatChip = repeatRow.createEl("button", {
-        cls: "belki-detail-date-btn is-active belki-repeat-active-btn",
+        cls: "belki-chip-button belki-detail-date-btn is-active belki-repeat-active-btn",
         attr: { type: "button", title: fullRepeatLabel, "aria-label": fullRepeatLabel }
       });
       createBelkiIcon(repeatChip, "recurring", { className: "belki-chip-icon" });
@@ -221,12 +221,12 @@ function renderDeadlinePicker(
 
     const btnRow = wrap.createDiv({ cls: "belki-date-btn-row" });
     const btn = btnRow.createEl("button", {
-      cls: `belki-detail-date-btn${hasDate ? " is-active" : ""}`,
+      cls: `belki-chip-button belki-detail-date-btn${hasDate ? " is-active" : ""}`,
       attr: { type: "button" }
     });
     createBelkiIcon(btn, "deadline", { className: "belki-chip-icon" });
     if (hasDate) btn.setAttr("aria-label", "Deadline " + formatDueDateChip(state.deadline));
-    btn.createSpan({ text: hasDate ? formatDueDateChip(state.deadline) : "No deadline" });
+    btn.createSpan({ text: hasDate ? formatDueDateChip(state.deadline) : "Deadline" });
 
     if (hasDate) {
       const clearBtn = btnRow.createEl("button", {

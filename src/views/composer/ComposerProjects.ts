@@ -37,7 +37,7 @@ export function renderComposerProjects(
 ): ComposerProjectsController {
   const projectArea = options.footer.createDiv({ cls: "belki-composer-project" });
   const projectPicker = projectArea.createEl("button", {
-    cls: "belki-project-picker belki-location-picker",
+    cls: "belki-chip-button belki-project-picker belki-location-picker",
     attr: {
       type: "button",
       "aria-haspopup": "listbox",
@@ -101,21 +101,14 @@ export function renderComposerProjects(
     const displayValue = selectedProjectValue === "__new__" ? previousProjectValue : selectedProjectValue;
     const project = normalizeTaskProject(displayValue) || "";
     projectLabel.setText(project || "Inbox");
+    projectPicker.setAttr("aria-label", "Project: " + (project || "Inbox"));
     if (!project) {
       projectMark(projectDot, "var(--belki-faint)");
-      projectPicker.setCssStyles({
-        backgroundColor: "var(--belki-hover)",
-        borderColor: "var(--belki-border)"
-      });
       return;
     }
 
     const color = getProjectColor(project, options.projectColors);
     projectMark(projectDot, color.regular, projectIcons?.[project]);
-    projectPicker.setCssStyles({
-      backgroundColor: color.light,
-      borderColor: color.light
-    });
   };
 
   const confirmProject = () => {

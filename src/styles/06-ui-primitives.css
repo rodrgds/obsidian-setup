@@ -53,69 +53,49 @@
   background: color-mix(in srgb, #2f9e44 10%, transparent);
 }
 
-.belki-button,
-.belki-ui-button {
-  background: var(--belki-hover);
-  border: 0;
-  border-radius: var(--belki-radius);
-  box-shadow: none;
-  color: var(--belki-text);
-  font-size: 13px;
-  font-weight: 600;
-  min-height: var(--belki-button-height);
-  padding: 0 12px;
-  transition: background var(--belki-transition), color var(--belki-transition), opacity var(--belki-transition);
+/* Inline actions share the theme's control sizes without the raised button bevel. */
+.belki-root,
+.belki-quick-add-modal,
+button.belki-button {
+  --input-shadow: none;
+  --input-shadow-hover: none;
 }
 
-.belki-button:hover,
-.belki-ui-button:hover {
-  background: var(--belki-border);
+.belki-root button:focus-visible,
+button.belki-button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
 }
 
-.belki-button-primary,
-.belki-ui-button-primary {
-  background: var(--belki-accent);
-  color: var(--belki-on-accent);
+.belki-root button.mod-cta:focus-visible {
+  outline-color: var(--text-on-accent);
+  outline-offset: -4px;
 }
 
-.belki-root button.belki-button.belki-button-primary,
-.belki-root button.belki-button.belki-button-primary:hover,
-.belki-root button.belki-button.belki-button-primary:focus-visible,
-.belki-root button.belki-button.belki-button-primary:active,
-.belki-root button.belki-ui-button.belki-ui-button-primary,
-.belki-root button.belki-ui-button.belki-ui-button-primary:hover,
-.belki-root button.belki-ui-button.belki-ui-button-primary:focus-visible,
-.belki-root button.belki-ui-button.belki-ui-button-primary:active {
-  background: var(--belki-accent);
-  border-color: transparent;
-  color: var(--belki-on-accent);
+button.belki-button {
+  min-height: var(--input-height);
+  border-radius: var(--input-radius);
+  font-size: var(--font-ui-small);
+  font-weight: var(--input-font-weight);
+  transition: none;
 }
 
-.belki-root button.belki-button.belki-button-primary:hover,
-.belki-root button.belki-button.belki-button-primary:focus-visible,
-.belki-root button.belki-ui-button.belki-ui-button-primary:hover,
-.belki-root button.belki-ui-button.belki-ui-button-primary:focus-visible {
-  background: var(--belki-accent-hover);
+button.belki-button:not(.mod-cta, .mod-warning, .belki-ui-button-ghost, .belki-button-danger) {
+  background: var(--background-modifier-hover);
 }
 
-.belki-root button.belki-button.belki-button-primary:disabled,
-.belki-root button.belki-ui-button.belki-ui-button-primary:disabled {
-  background: var(--belki-accent);
-  color: var(--belki-on-accent);
-  opacity: 0.72;
-}
-
-.belki-button-danger,
-.belki-ui-button-danger {
+button.belki-button:is(.belki-ui-button-ghost, .belki-button-danger) {
   background: transparent;
-  color: var(--belki-danger);
-  border-color: var(--belki-danger);
 }
 
-.belki-button-danger:hover,
-.belki-ui-button-danger:hover {
-  background: var(--belki-danger);
-  color: #fff;
+button.belki-button.belki-button-danger {
+  color: var(--text-error);
+}
+
+@media (hover: hover) {
+  button.belki-button:not(.mod-cta, .mod-warning, .belki-ui-button-ghost, .belki-button-danger):hover {
+    background: var(--background-modifier-active-hover);
+  }
 }
 
 /* BelkiUI primitives */

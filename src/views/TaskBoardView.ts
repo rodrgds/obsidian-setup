@@ -528,12 +528,12 @@ export class TaskBoardView extends ItemView {
       this.sidebarScrollLeft = sidebar.scrollLeft;
     });
 
-    this.renderSidebarHeader(sidebar);
+    const header = sidebar.createDiv({ cls: "belki-sidebar-top" });
 
     if (!Platform.isMobile && this.shouldShowContextualAddTask()) {
       const shortcutHint = this.getQuickAddShortcutHint();
       const accessibleLabel = this.getSidebarAddTaskAccessibleLabel(shortcutHint);
-      const sidebarAdd = sidebar.createEl("button", {
+      const sidebarAdd = header.createEl("button", {
         cls: "belki-add-sidebar",
         attr: {
           type: "button",
@@ -556,6 +556,8 @@ export class TaskBoardView extends ItemView {
         this.openContextualTaskComposer();
       });
     }
+
+    this.renderSidebarToggle(header);
 
     const tasks = this.store.getTasks();
     const activeTopLevel = this.getActiveTopLevelTasks(tasks);
@@ -701,8 +703,7 @@ export class TaskBoardView extends ItemView {
     });
   }
 
-  private renderSidebarHeader(parent: HTMLElement): void {
-    const header = parent.createDiv({ cls: "belki-sidebar-top" });
+  private renderSidebarToggle(header: HTMLElement): void {
     const toggle = header.createEl("button", {
       cls: "belki-sidebar-collapse-button",
       attr: {
@@ -2757,7 +2758,7 @@ class LabelPromptModal extends Modal {
       .addEventListener("click", () => this.close());
 
     const submitButton = actions.createEl("button", {
-      cls: "belki-button belki-button-primary",
+      cls: "belki-button mod-cta",
       text: "Create",
       attr: { type: "button" }
     });

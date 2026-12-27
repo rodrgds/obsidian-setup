@@ -159,43 +159,25 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 8px), transparent);
+  scroll-padding-inline: 8px;
 }
 
 .belki-task-sheet .belki-composer-chip-row > * {
   flex: none;
 }
 
-.belki-task-sheet .belki-composer-chip-row :is(.belki-chip-button, .belki-project-picker) {
-  white-space: nowrap;
-  height: 40px;
-  margin: 0;
-  min-height: 40px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 10px;
-  font-size: 14px;
-  box-shadow: none;
-  gap: 6px;
-}
-
-.belki-task-sheet .belki-composer-chip-row .belki-chip-button.is-icon-only {
-  min-width: 42px;
-  justify-content: center;
-}
-
-.belki-task-sheet .belki-composer-chip-row > .belki-chip-button {
+/* Keep the date and flag reachable even with a long project name. */
+.belki-task-sheet .belki-composer-chip-row :is(.belki-composer-labels-wrap, .belki-composer-attachment-button, .belki-composer-deadline-wrap) {
   order: 1;
 }
 
-.belki-task-sheet .belki-composer-deadline-wrap {
-  order: 2;
+.belki-task-sheet .belki-composer-chip-row button.belki-chip-button:not(.belki-date-chip, .belki-repeat-chip, .has-priority) {
+  min-width: 40px;
+  justify-content: center;
 }
 
-.belki-task-sheet .belki-chip-button:not(.is-selected) {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  border: 0;
+.belki-task-sheet :is(.belki-composer-labels-wrap, .belki-composer-attachment-button) .belki-chip-label {
+  display: none;
 }
 
 .belki-task-sheet :is(.belki-date-picker-wrap, .belki-repeat-chip-wrap, .belki-composer-deadline-wrap) {
@@ -205,19 +187,46 @@
 }
 
 .belki-task-sheet .belki-composer .belki-date-chip-clear {
-  margin-left: -6px;
   height: 40px;
   width: 32px;
 }
 
-.belki-task-sheet .belki-composer-chip-row > :is(.belki-date-picker-wrap, .belki-repeat-chip-wrap) {
-  order: -2;
+.belki-task-sheet .belki-composer-chip-row > .belki-date-picker-wrap {
+  order: -3;
+}
+
+.belki-task-sheet .belki-composer-chip-row .belki-date-chip {
+  font-size: 13px;
+  padding-inline-start: 8px;
+  gap: 4px;
 }
 
 .belki-task-sheet .belki-composer-project {
   order: -1;
+  max-width: clamp(40px, 100% - 180px, 148px);
   width: auto;
   flex-wrap: nowrap;
+}
+
+.belki-task-sheet .belki-composer-project button.belki-project-picker {
+  padding-inline: 8px;
+  max-width: 100%;
+  gap: 4px;
+}
+
+@media (max-width: 349px) {
+  .belki-task-sheet .belki-composer-project button.belki-project-picker {
+    min-width: 40px;
+    justify-content: center;
+  }
+
+  .belki-task-sheet .belki-project-trigger-label {
+    display: none;
+  }
+}
+
+.belki-task-sheet .belki-composer-project:has(.belki-custom-project-wrap:not(.is-hidden)) {
+  max-width: none;
 }
 
 .belki-task-sheet .belki-composer-project:has(.belki-custom-project-wrap:not(.is-hidden)) .belki-project-picker {

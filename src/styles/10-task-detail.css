@@ -91,6 +91,11 @@
   margin: 0 0 4px;
 }
 
+/* The desktop side panel has fixed field labels and aligned controls. */
+body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date-btn {
+  flex: 1;
+}
+
 .belki-detail-close {
   align-items: center;
   appearance: none;
@@ -129,20 +134,21 @@
   margin-top: 6px;
 }
 
-.belki-detail-title {
+.belki-detail-modal .belki-detail-main input.belki-detail-title {
   background: transparent;
   border: 0;
   box-shadow: none;
   color: var(--belki-text);
   font-family: var(--belki-font-task-title);
-  font-size: 24px;
-  font-weight: 650;
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  padding: 0 4px;
   line-height: 1.25;
   outline: none;
   width: 100%;
 }
 
-.belki-detail-description {
+.belki-detail-modal textarea.belki-detail-description {
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -299,8 +305,8 @@
 
 .belki-detail-label {
   color: var(--belki-muted);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
 }
 
 .belki-detail-input {
@@ -322,7 +328,7 @@
   gap: 6px;
 }
 
-.belki-detail-delete {
+.belki-detail-modal button.belki-detail-delete {
   appearance: none;
   background: transparent;
   border: 0;
@@ -338,7 +344,7 @@
   text-align: left;
 }
 
-.belki-detail-delete:hover {
+.belki-detail-modal button.belki-detail-delete:hover {
   background: var(--belki-danger-light);
   text-decoration: none;
 }
@@ -368,9 +374,8 @@
   gap: 8px;
 }
 
-.belki-attachments-empty {
-  color: var(--belki-muted);
-  font-size: 13px;
+.belki-attachments-list:empty {
+  display: none;
 }
 
 .belki-attachment-image-grid {
@@ -592,7 +597,7 @@
   color: var(--belki-danger);
 }
 
-.belki-add-attachment-inline {
+.belki-detail-modal button:is(.belki-add-attachment-inline, .belki-subtask-add-btn) {
   align-items: center;
   appearance: none;
   background: transparent;
@@ -610,7 +615,7 @@
   padding: 0 8px;
 }
 
-.belki-add-attachment-inline:hover {
+.belki-detail-modal button:is(.belki-add-attachment-inline, .belki-subtask-add-btn):hover {
   background: var(--belki-hover);
   color: var(--belki-text);
 }

@@ -70,10 +70,8 @@ export function renderComposerAttachments(
 
 function createAttachmentButton(parent: HTMLElement): HTMLButtonElement {
   const button = parent.createEl("button", {
-    cls: "belki-chip-button",
-    attr: {
-      type: "button"
-    }
+    cls: "belki-chip-button belki-composer-attachment-button",
+    attr: { type: "button", "aria-label": "Attachment" }
   });
 
   createBelkiIcon(button, "paperclip", { className: "belki-chip-icon" });

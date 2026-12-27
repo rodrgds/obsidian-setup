@@ -87,9 +87,3 @@ body.minimal-theme:is(.theme-dark.minimal-flexoki-dark.minimal-dark, .theme-ligh
   .belki-root.is-mobile .belki-task-item {
   --row-background: var(--bg2);
 }
-
-/* Compact navigation tooltips use an inverted text background. */
-body.minimal-theme:is(.theme-dark.minimal-flexoki-dark.minimal-dark, .theme-light.minimal-flexoki-light.minimal-light)
-  .belki-root.is-sidebar-collapsed .belki-sidebar [data-sidebar-label]::after {
-  color: var(--background-primary);
-}

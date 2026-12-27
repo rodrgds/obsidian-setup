@@ -802,13 +802,6 @@ export class TaskDetailModal extends Modal {
         return isImagePath(path) && file instanceof TFile;
       });
 
-      if (this.draft.attachments.length === 0) {
-        list.createDiv({
-          cls: "belki-attachments-empty",
-          text: "No attachments yet."
-        });
-      }
-
       if (imagePaths.length > 0) {
         this.renderImagePreviews(list, imagePaths, renderList);
       }
@@ -1026,7 +1019,7 @@ export class TaskDetailModal extends Modal {
     const field = this.createField(parent, "Project");
     field.addClass("belki-detail-project-field");
     const projectPicker = field.createEl("button", {
-      cls: "belki-project-picker belki-detail-project-picker",
+      cls: "belki-chip-button belki-project-picker belki-detail-project-picker",
       attr: {
         type: "button",
         "aria-haspopup": "listbox",
@@ -1169,19 +1162,11 @@ export class TaskDetailModal extends Modal {
       projectLabel.setText(project || (Platform.isMobile ? "Inbox" : "No project"));
       if (!project) {
         projectMark(projectDot, "var(--belki-faint)");
-        projectPicker.setCssStyles({
-          backgroundColor: "var(--belki-hover)",
-          borderColor: "var(--belki-border)"
-        });
         return;
       }
 
       const color = getProjectColor(project, this.options.settings.projectColors);
       projectMark(projectDot, color.regular, projectIcons?.[project]);
-      projectPicker.setCssStyles({
-        backgroundColor: color.light,
-        borderColor: color.light
-      });
     };
 
     const hideCreateRow = () => {
@@ -1235,7 +1220,7 @@ export class TaskDetailModal extends Modal {
     const field = this.createField(parent, "Labels");
     if (Platform.isMobile) {
       const toggle = field.createEl("button", {
-        cls: "belki-mobile-label-toggle",
+        cls: "belki-chip-button belki-mobile-label-toggle",
         attr: { type: "button", "aria-label": "Edit labels", "aria-haspopup": "dialog" }
       });
       createBelkiIcon(toggle, "labels");
@@ -1310,10 +1295,7 @@ export class TaskDetailModal extends Modal {
 
       suggestions.empty();
       const query = normalizeLabelName(input.value);
-      if (!query) {
-        suggestions.createDiv({ cls: "belki-label-empty", text: "Type a label name" });
-        return;
-      }
+      if (!query) return;
 
       const labels = dedupeLabels(this.options.labels);
       const matches = labels

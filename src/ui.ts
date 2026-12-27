@@ -1,3 +1,4 @@
+import { ButtonComponent } from "obsidian";
 import { createBelkiIcon } from "./ui/components/BelkiIcon";
 
 export type BelkiButtonVariant = "default" | "primary" | "danger" | "destructive" | "ghost";
@@ -40,14 +41,6 @@ interface BelkiActionRowOptions {
   className?: string;
 }
 
-const BUTTON_VARIANTS: Record<BelkiButtonVariant, string> = {
-  default: "",
-  primary: "belki-ui-button-primary belki-button-primary",
-  danger: "belki-ui-button-danger belki-button-danger",
-  destructive: "belki-ui-button-destructive belki-button-destructive",
-  ghost: "belki-ui-button-ghost"
-};
-
 const BUTTON_SIZES: Record<BelkiButtonSize, string> = {
   sm: "belki-ui-button-sm",
   md: "belki-ui-button-md"
@@ -63,19 +56,21 @@ export function createBelkiButton(
   parent: HTMLElement,
   options: BelkiButtonOptions = {}
 ): HTMLButtonElement {
-  const button = parent.createEl("button", {
-    cls: classNames(
-      "belki-ui-button",
-      "belki-button",
-      BUTTON_VARIANTS[options.variant || "default"],
-      BUTTON_SIZES[options.size || "md"],
-      options.className
-    ),
-    attr: {
-      type: "button",
-      ...(options.attr || {})
-    }
-  });
+  const control = new ButtonComponent(parent);
+  if (options.variant === "primary") control.setCta();
+  if (options.variant === "destructive") control.setWarning();
+  const button = control.buttonEl;
+  const classes = classNames(
+    "belki-ui-button",
+    "belki-button",
+    BUTTON_SIZES[options.size || "md"],
+    options.variant === "ghost" && "belki-ui-button-ghost",
+    options.variant === "danger" && "belki-button-danger",
+    options.className
+  );
+  button.classList.add(...classes.split(/\s+/));
+  button.type = "button";
+  for (const [name, value] of Object.entries(options.attr ?? {})) button.setAttr(name, value);
 
   if (options.icon) {
     createBelkiIcon(button, options.icon, { className: "belki-ui-icon" });

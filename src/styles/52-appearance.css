@@ -47,7 +47,7 @@
     animation: setup-check var(--setup-timing);
   }
 
-  .setup-buttons :where(button, .clickable-icon),
+  .setup-buttons :where(button, .clickable-icon):where(:not(.belki-root *, .belki-button)),
   .setup-dropdowns :where(.dropdown, .suggestion-item),
   .setup-checks :where(input[type="checkbox"], .belki-task-checkbox),
   .setup-tabs .workspace-tab-header-inner,
@@ -57,7 +57,7 @@
       border-color var(--setup-timing), scale var(--setup-timing);
   }
 
-  .setup-buttons :where(button, .clickable-icon):not(:disabled, .is-disabled, [draggable="true"]):active,
+  .setup-buttons :where(button, .clickable-icon):where(:not(.belki-root *, .belki-button)):not(:disabled, .is-disabled, [draggable="true"]):active,
   .setup-checks :where(input[type="checkbox"], .belki-task-checkbox):active,
   .setup-dropdowns .dropdown:active {
     scale: .97;

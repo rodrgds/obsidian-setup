@@ -225,21 +225,12 @@
 .is-mobile .belki-modal-detail .belki-detail-label { display: none; }
 .is-mobile .belki-modal-detail .belki-detail-field:has(.belki-date-popover-inline:not(.is-hidden)) { flex-basis: 100%; }
 .is-mobile .belki-modal-detail .belki-date-btn-row { gap: 0; }
-.is-mobile .belki-modal-detail :is(button.belki-detail-date-btn, .belki-detail-priority-wrap, button.belki-mobile-label-toggle) {
-  box-shadow: none;
-  border-radius: 10px;
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  font-weight: 400;
-  padding-inline: 10px;
-  font-size: 13px;
-  height: 38px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.is-mobile .belki-modal-detail .belki-date-chip-clear { width: 32px; }
+.is-mobile .belki-modal-detail .belki-detail-priority-wrap:not(.has-priority) .belki-priority-caption { display: none; }
+.is-mobile .belki-modal-detail button.belki-detail-priority-wrap {
+  min-width: 40px;
+  justify-content: center;
 }
-.is-mobile .belki-modal-detail .belki-date-chip-clear { width: 32px; height: 36px; }
 .is-mobile .belki-modal-detail .belki-detail-input { scroll-margin-block: 12px; }
 .is-mobile .belki-mobile-label-toggle { max-width: 100%; }
 .is-mobile .belki-mobile-label-toggle > span:last-child {
@@ -249,7 +240,7 @@
 }
 .is-mobile .belki-mobile-extras .belki-subtasks-section:has(.belki-subtasks-list:empty) .belki-attachments-header,
 .is-mobile .belki-mobile-extras .belki-subtasks-list:empty,
-.is-mobile .belki-mobile-extras .belki-attachments-section:has(.belki-attachments-empty) :is(.belki-attachments-header, .belki-attachments-list) {
+.is-mobile .belki-mobile-extras .belki-attachments-section:has(.belki-attachments-list:empty) :is(.belki-attachments-header, .belki-attachments-list) {
   display: none;
 }
 .is-mobile .belki-mobile-extras :is(.belki-attachments-section, .belki-subtasks-section) {

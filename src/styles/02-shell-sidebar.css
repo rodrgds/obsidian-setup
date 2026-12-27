@@ -15,7 +15,7 @@
   background: var(--belki-sidebar-bg);
   border-right: 1px solid var(--belki-border-soft);
   overflow: auto;
-  padding: 22px 14px;
+  padding: 12px 8px;
 }
 
 .belki-root.is-sidebar-collapsed .belki-sidebar {
@@ -32,81 +32,48 @@
   width: 0;
 }
 
-.belki-add-sidebar,
-.belki-add-inline,
-.belki-sidebar-collapse-button,
-.belki-button,
-.belki-nav-button,
-.belki-project-button,
-.belki-reschedule,
-.belki-chip-button,
-.belki-menu-item {
-  appearance: none;
-  border: 0;
-  box-shadow: none;
-  cursor: pointer;
-  font: inherit;
-}
-
+/* Task navigation uses the same flat rows as the vault navigator. */
 .belki-sidebar-top {
-  align-items: center;
   display: flex;
-  justify-content: flex-end;
-  min-height: 34px;
-}
-
-.belki-sidebar-collapse-button {
   align-items: center;
-  background: transparent;
-  border-radius: 6px;
-  color: var(--belki-faint);
-  display: inline-flex;
-  font-size: 13px;
-  font-weight: 600;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 8px;
-  position: relative;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
-.belki-sidebar-collapse-button:hover,
-.belki-sidebar-collapse-button:focus-visible {
+.belki-sidebar button {
   background: transparent;
-  color: color-mix(in srgb, var(--belki-muted) 82%, transparent);
-  outline: none;
-}
-
-.belki-root button.belki-sidebar-collapse-button,
-.belki-root button.belki-sidebar-collapse-button:hover,
-.belki-root button.belki-sidebar-collapse-button:focus-visible,
-.belki-root button.belki-sidebar-collapse-button:active {
-  background: transparent;
-  border-color: transparent;
+  border: none;
+  border-radius: var(--nav-item-radius, var(--radius-s));
+  color: var(--belki-text);
+  height: auto;
   box-shadow: none;
+  transition: none;
 }
 
-.belki-root button.belki-sidebar-collapse-button,
-.belki-root button.belki-sidebar-collapse-button:active {
-  color: var(--belki-faint);
+@media (hover: hover) {
+  .belki-sidebar button:hover {
+    background: var(--belki-nav-hover-bg);
+  }
 }
 
-.belki-root button.belki-sidebar-collapse-button:hover,
-.belki-root button.belki-sidebar-collapse-button:focus-visible {
-  color: color-mix(in srgb, var(--belki-muted) 82%, transparent);
+.belki-sidebar button:is(:active, :focus-visible) {
+  background: var(--belki-nav-hover-bg);
+}
+
+.belki-sidebar :is(.belki-sidebar-collapse-button, .belki-sidebar-add-project) {
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  color: var(--belki-muted);
 }
 
 .belki-sidebar-collapse-icon {
-  color: inherit;
-  flex: 0 0 auto;
-}
-
-.belki-sidebar-collapse-icon svg {
-  color: inherit;
-  stroke: currentColor;
+  display: inline-flex;
 }
 
 .belki-root.is-sidebar-collapsed .belki-sidebar-top {
   justify-content: center;
+  flex-direction: column;
 }
 
 .belki-root.is-sidebar-collapsed .belki-sidebar-collapse-button {
@@ -116,46 +83,34 @@
   width: 40px;
 }
 
-.belki-root.is-sidebar-collapsed .belki-sidebar-collapse-label {
-  display: none;
-}
-
-.belki-add-sidebar {
-  align-items: center;
-  background: var(--belki-surface);
-  border: 1px solid var(--belki-border-soft);
-  border-radius: 13px;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--belki-border-soft) 55%, transparent);
-  color: var(--belki-text);
-  display: flex;
-  font-size: 14px;
-  font-weight: 650;
-  gap: 12px;
-  justify-content: space-between;
-  margin: 12px 0 2px;
-  min-height: 44px;
-  padding: 0 12px;
-  text-align: left;
-  transition:
-    background var(--belki-transition),
-    border-color var(--belki-transition),
-    box-shadow var(--belki-transition),
-    color var(--belki-transition),
-    transform var(--belki-transition);
-  width: 100%;
-}
-
 button.belki-add-sidebar {
-  background: var(--belki-surface);
-  border: 1px solid var(--belki-border-soft);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--belki-border-soft) 55%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: var(--font-medium);
 }
 
 .belki-add-sidebar-main {
-  align-items: center;
   display: inline-flex;
-  gap: 10px;
-  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.belki-sidebar .belki-add-plus {
+  color: var(--text-accent);
+  width: 20px;
+}
+
+.belki-add-shortcut {
+  color: var(--belki-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: normal;
 }
 
 .belki-root.is-sidebar-collapsed .belki-add-sidebar,
@@ -173,7 +128,8 @@ button.belki-add-sidebar {
   aspect-ratio: 1;
   box-shadow: none;
   justify-content: center;
-  margin: 12px auto 0;
+  margin: 0 auto;
+  flex: none;
   width: 40px;
 }
 
@@ -181,61 +137,19 @@ button.belki-add-sidebar {
   justify-content: center;
 }
 
-.belki-add-plus {
-  color: var(--belki-muted);
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1;
-}
-
-.belki-add-text {
+.belki-add-inline {
   color: var(--belki-muted);
 }
 
-.belki-add-sidebar .belki-add-text {
-  text-transform: capitalize;
-}
-
-.belki-add-shortcut {
-  color: var(--belki-faint);
-  flex: 0 0 auto;
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.belki-add-sidebar:hover .belki-add-text,
-.belki-add-inline:hover .belki-add-text,
-.belki-add-sidebar:hover .belki-add-plus,
-.belki-add-inline:hover .belki-add-plus {
-  color: var(--belki-accent);
-}
-
-.belki-add-sidebar:hover,
-.belki-add-sidebar:focus-visible {
-  background: var(--belki-hover);
-  border-color: var(--belki-border);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--belki-border-soft) 65%, transparent);
-  outline: none;
-}
-
-.belki-add-sidebar:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-}
-
-.belki-add-sidebar:active {
-  box-shadow: none;
-  transform: translateY(1px);
+.belki-add-inline:hover {
+  color: var(--text-accent);
 }
 
 .belki-nav,
 .belki-sidebar-section {
   display: grid;
   gap: 2px;
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
 .belki-root.is-sidebar-collapsed .belki-nav,
@@ -247,21 +161,18 @@ button.belki-add-sidebar {
 .belki-nav-button,
 .belki-project-button {
   align-items: center;
-  background: transparent;
-  border-radius: 8px;
-  color: var(--belki-text);
   display: grid;
   font-size: 14px;
-  column-gap: 10px;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  min-height: 34px;
-  padding: 6px 8px;
+  column-gap: 8px;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  min-height: 30px;
+  padding: 4px 8px;
   text-align: left;
-  transition:
-    background var(--belki-transition),
-    box-shadow var(--belki-transition),
-    color var(--belki-transition);
   width: 100%;
+}
+
+.belki-project-button .belki-project-dot {
+  justify-self: center;
 }
 
 .belki-root.is-sidebar-collapsed .belki-nav-button::after,
@@ -271,7 +182,7 @@ button.belki-add-sidebar {
 .belki-root.is-sidebar-collapsed .belki-sidebar-collapse-button::after {
   background: var(--belki-text);
   border-radius: 6px;
-  color: var(--belki-on-accent);
+  color: var(--background-primary);
   content: attr(data-sidebar-label);
   font-size: 12px;
   font-weight: 600;
@@ -284,7 +195,6 @@ button.belki-add-sidebar {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  transition: opacity var(--belki-transition);
   white-space: nowrap;
   z-index: 200;
 }
@@ -302,39 +212,13 @@ button.belki-add-sidebar {
   opacity: 1;
 }
 
-.belki-project-button {
-  background: transparent;
-}
-
-button.belki-nav-button,
-button.belki-project-button {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.belki-nav-button:hover,
-.belki-nav-button:focus-visible,
-.belki-project-button:hover,
-.belki-project-button:focus-visible {
-  background: var(--belki-nav-hover-bg);
-  color: var(--belki-text);
-  outline: none;
-}
-
-.belki-project-button:hover,
-.belki-project-button:focus-visible {
-  background: color-mix(in srgb, var(--belki-project-color, var(--belki-muted)) 12%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--belki-project-color, var(--belki-muted)) 16%, transparent);
-}
-
-.belki-project-button.is-drop-available {
+.belki-sidebar button.belki-project-button.is-drop-available {
   background: var(--belki-project-bg, var(--belki-hover));
   outline: 1px dashed color-mix(in srgb, var(--belki-project-color, var(--belki-muted)) 50%, transparent);
   outline-offset: 2px;
 }
 
-.belki-project-button.is-drop-target {
+.belki-sidebar button.belki-project-button.is-drop-target {
   background: var(--belki-project-bg, var(--belki-hover));
   color: var(--belki-text);
   box-shadow:
@@ -354,34 +238,10 @@ button.belki-project-button {
   outline-color: var(--belki-text);
 }
 
-.belki-nav-button.is-active,
-.belki-project-button.is-active {
+.belki-sidebar button.is-active {
   background: var(--belki-nav-active-bg);
-  box-shadow: inset 0 0 0 1px var(--belki-nav-active-border);
-  color: var(--belki-text);
-  font-weight: 600;
-}
-
-button.belki-nav-button.is-active,
-button.belki-project-button.is-active {
-  background: var(--belki-nav-active-bg);
-  box-shadow: inset 0 0 0 1px var(--belki-nav-active-border);
-}
-
-button.belki-project-button.is-active {
-  background: color-mix(in srgb, var(--belki-project-color, var(--belki-muted)) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--belki-project-color, var(--belki-muted)) 20%, transparent);
-}
-
-.belki-nav-button.is-active:hover,
-.belki-nav-button.is-active:focus-visible {
-  background: var(--belki-nav-hover-bg);
-}
-
-.belki-project-button.is-active:hover,
-.belki-project-button.is-active:focus-visible {
-  background: color-mix(in srgb, var(--belki-project-color, var(--belki-muted)) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--belki-project-color, var(--belki-muted)) 20%, transparent);
+  color: var(--text-normal);
+  font-weight: var(--font-medium);
 }
 
 .belki-nav-label {
@@ -404,7 +264,7 @@ button.belki-project-button.is-active {
   justify-content: center;
   line-height: 1;
   text-align: center;
-  width: 26px;
+  width: 20px;
 }
 
 .belki-root.is-sidebar-collapsed .belki-nav-icon {
@@ -438,10 +298,8 @@ button.belki-project-button.is-active {
 .belki-sidebar-heading {
   color: var(--belki-muted);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0;
-  padding: 16px 8px 6px;
-  text-transform: uppercase;
+  font-weight: var(--font-semibold);
+  padding: 8px;
 }
 
 .belki-root.is-sidebar-collapsed .belki-sidebar-heading {
@@ -449,30 +307,10 @@ button.belki-project-button.is-active {
 }
 
 .belki-sidebar-add-project {
-  background: none;
-  border: none;
-  box-shadow: none;
-  color: var(--belki-muted);
-  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
-  padding: 0;
-  margin-top: 10px;
-  flex-shrink: 0;
   position: relative;
-}
-
-button.belki-sidebar-add-project,
-button.belki-sidebar-add-project:hover,
-button.belki-sidebar-add-project:focus-visible,
-button.belki-sidebar-add-project:active {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
 }
 
 .belki-root.is-sidebar-collapsed .belki-sidebar-add-project {

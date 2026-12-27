@@ -48,6 +48,10 @@
   }
 
   .belki-sidebar-top {
+    display: contents;
+  }
+
+  .belki-sidebar-collapse-button {
     display: none;
   }
 
