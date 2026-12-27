@@ -333,12 +333,6 @@ function daysBetweenIsoDates(from, to) {
 function isBeforeToday(value) {
   return isIsoDate(value) && value < todayIso();
 }
-function isToday(value) {
-  return isIsoDate(value) && value === todayIso();
-}
-function isAfterToday(value) {
-  return isIsoDate(value) && value > todayIso();
-}
 function nextWeekdayIso(targetDay) {
   const today = /* @__PURE__ */ new Date();
   const current = today.getDay();
@@ -359,6 +353,18 @@ function formatDueDateChip(value) {
     month: "short",
     day: "numeric",
     ...year !== thisYear ? { year: "numeric" } : {}
+  }).format(date);
+}
+function formatDateLabel(value) {
+  if (!isIsoDate(value)) {
+    return value;
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return new Intl.DateTimeFormat(void 0, {
+    weekday: "short",
+    month: "short",
+    day: "numeric"
   }).format(date);
 }
 function isoDateToUtcDay(value) {
@@ -1520,7 +1526,7 @@ var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     applyBelkiFontSettings(containerEl, this.plugin.settings);
-    new import_obsidian6.Setting(containerEl).setName("Radar").setDesc("Show a private feed on Today. Settings stay on this device.").addButton((button) => button.setButtonText("Configure").onClick(() => {
+    new import_obsidian6.Setting(containerEl).setName("Radar").setDesc("Show a private feed on Upcoming. Settings stay on this device.").addButton((button) => button.setButtonText("Configure").onClick(() => {
       new Radar(this.app, () => this.plugin.refreshBelkiViews()).openSettings();
     }));
     new import_obsidian6.Setting(containerEl).setName("Old task file").setDesc("Legacy Markdown file used by older belki versions.").addText((text) => {
@@ -1557,7 +1563,7 @@ var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
         text.inputEl.blur();
       });
     });
-    new import_obsidian6.Setting(containerEl).setName("Default overdue range").setDesc("Default range used by the Today overdue section.").addDropdown((dropdown) => {
+    new import_obsidian6.Setting(containerEl).setName("Default overdue range").setDesc("Default range used by the Upcoming overdue section.").addDropdown((dropdown) => {
       for (const range of OVERDUE_RANGES) {
         dropdown.addOption(range, overdueRangeLabel(range));
       }
@@ -1667,7 +1673,7 @@ var BelkiSettingTab = class extends import_obsidian6.PluginSettingTab {
     new import_obsidian6.Setting(this.containerEl).setName("Calendar").setHeading();
     this.containerEl.createDiv({
       cls: "setting-item-description belki-calendar-settings-description",
-      text: "Display read-only calendar events inside Today and Upcoming by subscribing to private or public iCal feeds."
+      text: "Display read-only calendar events in Upcoming by subscribing to private or public iCal feeds."
     });
     this.containerEl.createDiv({
       cls: "setting-item-description belki-calendar-help",
@@ -2078,6 +2084,49 @@ function formatDuration(ms) {
 // src/taskStore.ts
 var import_obsidian10 = require("obsidian");
 
+// src/taskOrdering.ts
+function dayRank(task) {
+  return task.dayOrder && task.dayOrder.date === task.due ? task.dayOrder.rank : void 0;
+}
+function parseDayOrder(value) {
+  const match = /^(\d{4}-\d{2}-\d{2}) ([1-9]\d*)$/.exec(value != null ? value : "");
+  if (!match || !Number.isSafeInteger(Number(match[2]))) return;
+  return { date: match[1], rank: Number(match[2]) };
+}
+function orderDayTasks(tasks) {
+  const last = Number.MAX_SAFE_INTEGER;
+  return [...tasks].sort((a, b) => {
+    var _a, _b;
+    return ((_a = dayRank(a)) != null ? _a : last) - ((_b = dayRank(b)) != null ? _b : last);
+  });
+}
+function createDayMovePlan(tasks, id, due, orderedIds, beforeId, archivedProjects = []) {
+  const unchanged = { tasks, changedIds: [] };
+  if (!isIsoDate(due) || beforeId === id) return unchanged;
+  const date = /* @__PURE__ */ new Date(due + "T00:00:00Z");
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== due) return unchanged;
+  const archived = new Set(archivedProjects);
+  const visible = tasks.filter((task) => !task.completed && !task.parentId && !archived.has(task.project || ""));
+  if (!visible.some((task) => task.id === id)) return unchanged;
+  const day = visible.filter((task) => task.due === due);
+  const targetIds = new Set(orderedIds);
+  if (day.length !== orderedIds.length || targetIds.size !== day.length || day.some((task) => !targetIds.has(task.id))) return unchanged;
+  const result = orderedIds.filter((taskId) => taskId !== id);
+  const index = beforeId === null ? result.length : result.indexOf(beforeId);
+  if (index < 0 || orderedIds.indexOf(id) === index) return unchanged;
+  result.splice(index, 0, id);
+  const ranks = new Map(result.map((taskId, i) => [taskId, i + 1]));
+  if (tasks.filter((task) => ranks.has(task.id)).length !== ranks.size) return unchanged;
+  const changedIds = [];
+  const updated = tasks.map((task) => {
+    const rank2 = ranks.get(task.id);
+    if (!rank2 || task.due === due && dayRank(task) === rank2) return task;
+    changedIds.push(task.id);
+    return { ...task, due, dayOrder: { date: due, rank: rank2 } };
+  });
+  return { tasks: updated, changedIds };
+}
+
 // src/repeatUtils.ts
 var WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 var WEEKDAY_SHORT_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -2119,9 +2168,9 @@ function normalizeWeekdays(values) {
   ).sort(sortWeekdaysForDisplay);
 }
 function getRepeatWeekdays(rule) {
-  const weekdays = normalizeWeekdays(rule.weekdays);
-  if (weekdays.length > 0) {
-    return weekdays;
+  const weekdays2 = normalizeWeekdays(rule.weekdays);
+  if (weekdays2.length > 0) {
+    return weekdays2;
   }
   return normalizeWeekdays(rule.weekday);
 }
@@ -2133,10 +2182,10 @@ function normalizeRepeatRule(rule) {
   if (normalized.ends === "afterOccurrences" && normalized.endsCount === void 0) {
     normalized.endsCount = 1;
   }
-  const weekdays = getRepeatWeekdays(normalized);
-  if (normalized.frequency === "weekly" && normalized.mode === "scheduledDate" && weekdays.length > 0) {
-    normalized.weekdays = weekdays;
-    normalized.weekday = weekdays[0];
+  const weekdays2 = getRepeatWeekdays(normalized);
+  if (normalized.frequency === "weekly" && normalized.mode === "scheduledDate" && weekdays2.length > 0) {
+    normalized.weekdays = weekdays2;
+    normalized.weekday = weekdays2[0];
   } else {
     delete normalized.weekdays;
     if (normalized.frequency !== "weekly" || normalized.mode !== "scheduledDate") {
@@ -2200,10 +2249,10 @@ function serializeRepeat(rule) {
     m: normalized.mode === "completedDate" ? "c" : "s",
     e: normalized.ends === "onDate" ? "d" : normalized.ends === "afterOccurrences" ? "o" : "n"
   };
-  const weekdays = getRepeatWeekdays(normalized);
-  if (normalized.frequency === "weekly" && normalized.mode === "scheduledDate" && weekdays.length > 0) {
-    obj.ws = weekdays;
-    obj.w = weekdays[0];
+  const weekdays2 = getRepeatWeekdays(normalized);
+  if (normalized.frequency === "weekly" && normalized.mode === "scheduledDate" && weekdays2.length > 0) {
+    obj.ws = weekdays2;
+    obj.w = weekdays2[0];
   }
   if (normalized.dayOfMonth !== void 0) obj.dom = normalized.dayOfMonth;
   if (normalized.month !== void 0) obj.mo = normalized.month;
@@ -2221,13 +2270,13 @@ function getRepeatLabel(rule) {
     case "weekdays":
       return i === 1 ? "Every weekday" : `Every ${i} weekdays`;
     case "weekly": {
-      const weekdays = getRepeatWeekdays(normalized);
-      if (weekdays.length === 1) {
-        const day = WEEKDAY_NAMES[weekdays[0]];
+      const weekdays2 = getRepeatWeekdays(normalized);
+      if (weekdays2.length === 1) {
+        const day = WEEKDAY_NAMES[weekdays2[0]];
         return i === 1 ? `Every week on ${day}` : `Every ${i} weeks on ${day}`;
       }
-      if (weekdays.length > 1) {
-        const days = weekdays.map((weekday) => WEEKDAY_SHORT_NAMES[weekday]).join(", ");
+      if (weekdays2.length > 1) {
+        const days = weekdays2.map((weekday) => WEEKDAY_SHORT_NAMES[weekday]).join(", ");
         return i === 1 ? `Every week on ${days}` : `Every ${i} weeks on ${days}`;
       }
       return i === 1 ? "Every week" : `Every ${i} weeks`;
@@ -2259,16 +2308,16 @@ function getRepeatChipLabel(rule) {
     case "weekdays":
       return i === 1 ? "Weekdays" : `Every ${i} weekdays`;
     case "weekly": {
-      const weekdays = getRepeatWeekdays(normalized);
-      if (weekdays.length === 1) {
-        const day = WEEKDAY_SHORT_NAMES[weekdays[0]];
+      const weekdays2 = getRepeatWeekdays(normalized);
+      if (weekdays2.length === 1) {
+        const day = WEEKDAY_SHORT_NAMES[weekdays2[0]];
         return i === 1 ? `Weekly ${day}` : `${i}w \xB7 ${day}`;
       }
-      if (weekdays.length > 1) {
-        if (weekdays.length > 3) {
-          return i === 1 ? `Weekly \xB7 ${weekdays.length} days` : `${i}w \xB7 ${weekdays.length} days`;
+      if (weekdays2.length > 1) {
+        if (weekdays2.length > 3) {
+          return i === 1 ? `Weekly \xB7 ${weekdays2.length} days` : `${i}w \xB7 ${weekdays2.length} days`;
         }
-        const days = weekdays.map((weekday) => WEEKDAY_SHORT_NAMES[weekday]).join(", ");
+        const days = weekdays2.map((weekday) => WEEKDAY_SHORT_NAMES[weekday]).join(", ");
         return i === 1 ? `Weekly \xB7 ${days}` : `${i}w \xB7 ${days}`;
       }
       return i === 1 ? "Weekly" : `${i}w`;
@@ -2317,9 +2366,9 @@ function nextOccurrence(rule, fromDate) {
       break;
     case "weekly":
       if (normalized.mode === "scheduledDate") {
-        const weekdays = getRepeatWeekdays(normalized);
-        if (weekdays.length > 0) {
-          date.setDate(date.getDate() + nextWeeklyWeekdayDelta(date.getDay(), weekdays, interval));
+        const weekdays2 = getRepeatWeekdays(normalized);
+        if (weekdays2.length > 0) {
+          date.setDate(date.getDate() + nextWeeklyWeekdayDelta(date.getDay(), weekdays2, interval));
           break;
         }
       }
@@ -2378,13 +2427,13 @@ function applyRepeatCompletion(task, patch, today) {
 function weekdayDisplayIndex(weekday) {
   return WEEKDAY_DISPLAY_ORDER.indexOf(weekday);
 }
-function nextWeeklyWeekdayDelta(currentWeekday, weekdays, interval) {
+function nextWeeklyWeekdayDelta(currentWeekday, weekdays2, interval) {
   const currentDisplayIndex = weekdayDisplayIndex(currentWeekday);
-  const laterThisWeek = weekdays.filter((weekday) => weekdayDisplayIndex(weekday) > currentDisplayIndex).map((weekday) => (weekday - currentWeekday + 7) % 7).filter((delta) => delta > 0).sort((a, b) => a - b);
+  const laterThisWeek = weekdays2.filter((weekday) => weekdayDisplayIndex(weekday) > currentDisplayIndex).map((weekday) => (weekday - currentWeekday + 7) % 7).filter((delta) => delta > 0).sort((a, b) => a - b);
   if (laterThisWeek.length > 0) {
     return laterThisWeek[0];
   }
-  const nextCycleDeltas = weekdays.map((weekday) => {
+  const nextCycleDeltas = weekdays2.map((weekday) => {
     const delta = (weekday - currentWeekday + 7) % 7;
     return delta === 0 ? interval * 7 : (interval - 1) * 7 + delta;
   }).sort((a, b) => a - b);
@@ -2414,6 +2463,7 @@ var KNOWN_PROPERTIES = /* @__PURE__ */ new Set([
   "completed",
   "created",
   "due",
+  "dayorder",
   "deadline",
   "project",
   "priority",
@@ -2479,6 +2529,7 @@ function parseTaskDocument(markdown, sourcePath) {
       completedDate: completed ? properties.completed : void 0,
       created: properties.created || void 0,
       due: properties.due || void 0,
+      dayOrder: parseDayOrder(properties.dayorder),
       deadline: properties.deadline || void 0,
       project: normalizeTaskProject(properties.project),
       priority: parsePriority(properties.priority),
@@ -2573,6 +2624,7 @@ var KNOWN_PROPERTIES2 = /* @__PURE__ */ new Set([
   "completed",
   "created",
   "due",
+  "dayorder",
   "deadline",
   "project",
   "priority",
@@ -2622,6 +2674,8 @@ function serializeTaskLines(task) {
   }
   if (task.due) {
     lines.push(`  due:: ${singleLine(task.due)}`);
+    const rank2 = dayRank(task);
+    if (rank2 !== void 0) lines.push(`  dayOrder:: ${singleLine(task.due)} ${rank2}`);
   }
   if (task.deadline) {
     lines.push(`  deadline:: ${singleLine(task.deadline)}`);
@@ -3576,15 +3630,23 @@ var TaskStore = class {
     if (!normalizedDue || taskIds.length === 0) {
       return;
     }
-    const previousTasks = this.tasks;
-    const previousDocuments = new Map(this.documents);
-    const plan = createTaskDueDateUpdatePlan(this.tasks, taskIds, normalizedDue);
+    await this.saveDateChanges(createTaskDueDateUpdatePlan(this.tasks, taskIds, normalizedDue));
+  }
+  async moveTask(id, due, orderedIds, beforeId) {
+    await this.saveDateChanges(
+      createDayMovePlan(this.tasks, id, due, orderedIds, beforeId, this.settings.archivedProjects)
+    );
+  }
+  async saveDateChanges(plan) {
     if (plan.changedIds.length === 0) {
       return;
     }
+    const previousTasks = this.tasks;
+    const previousDocuments = new Map(this.documents);
+    const changedIds = new Set(plan.changedIds);
     const changedSources = /* @__PURE__ */ new Set();
     for (const task of plan.tasks) {
-      if (plan.changedIds.includes(task.id)) {
+      if (changedIds.has(task.id)) {
         changedSources.add(task.sourcePath || this.monthlyPathForDate(task.created || todayIso()));
       }
     }
@@ -4267,6 +4329,122 @@ function cloneTask(task) {
   };
 }
 
+// src/views/tasks/taskDrag.ts
+function startTaskDrag(start, root, row, task, drop) {
+  const grip = start.currentTarget;
+  const doc = grip.ownerDocument;
+  const win = doc.defaultView;
+  const main = root.querySelector(".belki-main");
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  let preview;
+  let days;
+  let highlight = null;
+  let insertion = null;
+  let frame = 0;
+  let x = start.clientX;
+  let y = start.clientY;
+  function begin() {
+    row.addClass("is-dragging");
+    preview = doc.body.createDiv({ cls: "belki-moving-task", text: task.title });
+    const bounds = main.getBoundingClientRect();
+    days = doc.body.createDiv({ cls: "belki-drop-days" });
+    days.setCssStyles({
+      left: bounds.left + "px",
+      top: bounds.top + "px",
+      width: bounds.width + "px"
+    });
+    for (let i = 0; i < 7; i++) {
+      const due = addDaysIso(i);
+      const date = /* @__PURE__ */ new Date(due + "T12:00:00");
+      const cell = days.createDiv();
+      cell.dataset.due = due;
+      cell.createSpan({ text: i === 0 ? "Today" : date.toLocaleDateString(void 0, { weekday: "short" }) });
+      cell.createEl("strong", { text: String(date.getDate()) });
+    }
+  }
+  function clearTarget() {
+    highlight == null ? void 0 : highlight.removeClass("is-drop-target");
+    insertion == null ? void 0 : insertion.removeClass("belki-insert-before", "belki-insert-after");
+    highlight = insertion = null;
+  }
+  function targetAtPointer() {
+    var _a, _b;
+    clearTarget();
+    const el = doc.elementFromPoint(x, y);
+    const zone = el == null ? void 0 : el.closest("[data-due], .belki-project-drop-zone");
+    if (!zone || !root.contains(zone) && !(days == null ? void 0 : days.contains(zone))) return;
+    const { project, due } = zone.dataset;
+    if (project === task.project && project !== void 0) return;
+    highlight = zone;
+    zone.addClass("is-drop-target");
+    if (project !== void 0) return { project };
+    if (!due) return;
+    if (days == null ? void 0 : days.contains(zone)) return due === task.due ? void 0 : { due };
+    const rows = Array.from(zone.querySelectorAll(".belki-task-row[data-task-id]"));
+    const others = rows.filter((candidate) => candidate !== row);
+    const before = others.find((candidate) => {
+      const box = candidate.getBoundingClientRect();
+      return y < box.top + box.height / 2;
+    });
+    insertion = (_a = before != null ? before : others[others.length - 1]) != null ? _a : null;
+    insertion == null ? void 0 : insertion.addClass(before ? "belki-insert-before" : "belki-insert-after");
+    return { due, orderedIds: rows.map((r) => r.dataset.taskId), beforeId: (_b = before == null ? void 0 : before.dataset.taskId) != null ? _b : null };
+  }
+  function update() {
+    if (!preview || !days) return;
+    preview.setCssStyles({
+      left: Math.max(4, Math.min(x - 24, win.innerWidth - preview.offsetWidth - 4)) + "px",
+      top: (y < 90 ? y + 28 : y - 60) + "px"
+    });
+    targetAtPointer();
+    const bounds = main.getBoundingClientRect();
+    const top = days.getBoundingClientRect().bottom;
+    if (x < bounds.left || x > bounds.right || y < top || y > bounds.bottom) return;
+    const delta = y < top + 36 ? -9 : y > bounds.bottom - 56 ? 9 : 0;
+    if (!delta) return;
+    const previous = main.scrollTop;
+    main.scrollTop += delta;
+    if (previous !== main.scrollTop) frame = win.requestAnimationFrame(update);
+  }
+  function cancel() {
+    controller.abort();
+    win.cancelAnimationFrame(frame);
+    if (grip.hasPointerCapture(start.pointerId)) grip.releasePointerCapture(start.pointerId);
+    row.removeClass("is-dragging");
+    clearTarget();
+    preview == null ? void 0 : preview.remove();
+    days == null ? void 0 : days.remove();
+  }
+  grip.setPointerCapture(start.pointerId);
+  grip.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== start.pointerId) return;
+    x = e.clientX;
+    y = e.clientY;
+    if (!preview) {
+      if (Math.hypot(x - start.clientX, y - start.clientY) < 5) return;
+      begin();
+    }
+    win.cancelAnimationFrame(frame);
+    frame = win.requestAnimationFrame(update);
+  }, options);
+  grip.addEventListener("pointerup", (e) => {
+    if (e.pointerId !== start.pointerId) return;
+    x = e.clientX;
+    y = e.clientY;
+    const target = preview && targetAtPointer();
+    cancel();
+    if (target) void drop(target);
+  }, options);
+  grip.addEventListener("pointercancel", cancel, options);
+  grip.addEventListener("lostpointercapture", cancel, options);
+  win.addEventListener("blur", cancel, options);
+  doc.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") cancel();
+  }, options);
+  return cancel;
+}
+
 // src/views/TaskBoardView.ts
 var import_obsidian20 = require("obsidian");
 
@@ -4412,6 +4590,123 @@ function toLocalIsoDate(date) {
 
 // src/views/AddTaskComposer.ts
 var import_obsidian14 = require("obsidian");
+
+// src/naturalDate.ts
+var weekdays = [
+  ["sun", "sunday", "domingo"],
+  ["mon", "monday", "segunda"],
+  ["tue", "tuesday", "terca"],
+  ["wed", "wednesday", "quarta"],
+  ["thu", "thursday", "quinta"],
+  ["fri", "friday", "sexta"],
+  ["sat", "saturday", "sabado"]
+];
+var months = [
+  ["jan", "january", "janeiro"],
+  ["feb", "february", "fev", "fevereiro"],
+  ["mar", "march", "marco"],
+  ["apr", "april", "abr", "abril"],
+  ["may", "mai", "maio"],
+  ["jun", "june", "junho"],
+  ["jul", "july", "julho"],
+  ["aug", "august", "ago", "agosto"],
+  ["sep", "sept", "september", "set", "setembro"],
+  ["oct", "october", "out", "outubro"],
+  ["nov", "november", "novembro"],
+  ["dec", "december", "dez", "dezembro"]
+];
+function calendarDay(day, month, year, today) {
+  const [thisYear, thisMonth, thisDay] = today.split("-").map(Number);
+  const passed = month < thisMonth || month === thisMonth && day < thisDay;
+  const date = new Date(year != null ? year : passed ? thisYear + 1 : thisYear, month - 1, day, 12);
+  if (date.getMonth() + 1 !== month || date.getDate() !== day || year && year !== date.getFullYear()) return;
+  return toIsoDate(date);
+}
+function parseNaturalDate(text, today = todayIso()) {
+  var _a;
+  const phrase = text.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").replace(/^(on|by|para|na|no|ate) /, "");
+  const date = /* @__PURE__ */ new Date(today + "T12:00:00");
+  const after = (days) => {
+    date.setDate(date.getDate() + days);
+    return toIsoDate(date);
+  };
+  const afterMonths = (months2) => {
+    const day2 = date.getDate();
+    date.setMonth(date.getMonth() + months2, 1);
+    const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(day2, last));
+    return toIsoDate(date);
+  };
+  switch (phrase) {
+    case "today":
+    case "hoje":
+      return today;
+    case "tomorrow":
+    case "tmr":
+    case "tmrw":
+    case "amanha":
+      return after(1);
+    case "day after tomorrow":
+    case "depois de amanha":
+      return after(2);
+    case "next week":
+    case "proxima semana":
+    case "semana que vem":
+      return after(7);
+    case "next month":
+    case "proximo mes":
+    case "mes que vem":
+      return afterMonths(1);
+    case "next weekend":
+    case "proximo fim de semana":
+      return after(6 - date.getDay() || 7);
+  }
+  const relative = /^(?:in|daqui a|em) (\d{1,3}|a|one|um|uma|two|dois|duas|three|tres) (days?|dias?|weeks?|semanas?|months?|mes|meses)$/.exec(phrase);
+  if (relative) {
+    const value = relative[1];
+    const count = /^\d/.test(value) ? Number(value) : /^(two|dois|duas)$/.test(value) ? 2 : /^(three|tres)$/.test(value) ? 3 : 1;
+    if (/^m/.test(relative[2])) return afterMonths(count);
+    return after(count * (/^(week|semana)/.test(relative[2]) ? 7 : 1));
+  }
+  const day = /^(?:(next|this|proxim[oa]|est[ae]) )?([a-z]+)(?:-feira)?$/.exec(phrase);
+  if (day) {
+    const weekday = weekdays.findIndex((names) => names.includes(day[2]));
+    if (weekday < 0) return;
+    const distance = (weekday - date.getDay() + 7) % 7;
+    return after(distance || (((_a = day[1]) == null ? void 0 : _a.match(/^(next|proxim)/)) ? 7 : 0));
+  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(phrase);
+  if (iso) return calendarDay(Number(iso[3]), Number(iso[2]), Number(iso[1]), today);
+  const numeric = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(phrase);
+  if (numeric) return calendarDay(Number(numeric[1]), Number(numeric[2]), numeric[3] ? Number(numeric[3]) : void 0, today);
+  const named = /^(?:(\d{1,2})(?:st|nd|rd|th)? (?:de |of )?([a-z]+)|([a-z]+) (\d{1,2})(?:st|nd|rd|th)?)(?:,? (?:de )?(\d{4}))?$/.exec(phrase);
+  if (!named) return;
+  const month = months.findIndex((names) => names.includes(named[2] || named[3])) + 1;
+  if (month) return calendarDay(Number(named[1] || named[4]), month, named[5] ? Number(named[5]) : void 0, today);
+}
+function parseTaskDate(title, today = todayIso()) {
+  const words = title.trim().split(/\s+/);
+  for (let i = Math.max(0, words.length - 6); i < words.length; i++) {
+    const due = parseNaturalDate(words.slice(i).join(" "), today);
+    if (!due) continue;
+    if (!i || /^(every|each|cada|todas?|todos?|last|not)$/i.test(words[i - 1])) break;
+    return { title: words.slice(0, i).join(" "), due };
+  }
+  return { title };
+}
+var TitleDate = class {
+  pick(due) {
+    this.picked = due;
+    if (!due) this.ignored = this.suggestion;
+  }
+  resolve(title, today = todayIso()) {
+    const parsed = parseTaskDate(title, today);
+    this.suggestion = parsed.due;
+    if (this.ignored !== parsed.due) this.ignored = void 0;
+    if (this.ignored || !parsed.due) return { title, due: this.picked };
+    return { title: parsed.title, due: this.picked || parsed.due };
+  }
+};
 
 // src/priority.ts
 var PRIORITY_COLORS = {
@@ -4930,6 +5225,40 @@ function isImageFile(file) {
 // src/views/composer/ComposerDateRepeat.ts
 var import_obsidian13 = require("obsidian");
 
+// src/views/dateInput.ts
+function renderDateInput(parent, select) {
+  const box = parent.createDiv({ cls: "belki-date-input" });
+  const input = box.createEl("input", {
+    attr: { type: "text", "aria-label": "Type a date", placeholder: "Try \u201Cnext Friday\u201D", enterkeyhint: "done" }
+  });
+  const result = box.createEl("button", { attr: { type: "button", "aria-live": "polite" } });
+  const preview = () => {
+    const date = parseNaturalDate(input.value);
+    result.hidden = !input.value.trim();
+    result.disabled = !date;
+    result.textContent = date ? formatDateLabel(date) : "Date not recognized";
+    return date;
+  };
+  const submit = () => {
+    const date = preview();
+    if (date) {
+      input.value = "";
+      result.hidden = true;
+      select(date);
+    }
+  };
+  input.oninput = preview;
+  input.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      submit();
+    }
+  };
+  result.onclick = submit;
+  preview();
+}
+
 // src/views/CustomRepeatModal.ts
 var import_obsidian12 = require("obsidian");
 var FREQ_LABELS = {
@@ -5117,13 +5446,13 @@ var CustomRepeatModal = class extends import_obsidian12.Modal {
     delete this.draft.weekdays;
   }
   setWeekdays(values) {
-    const weekdays = DISPLAY_DAYS.map(({ value }) => value).filter((value) => values.includes(value));
-    if (weekdays.length === 0) {
+    const weekdays2 = DISPLAY_DAYS.map(({ value }) => value).filter((value) => values.includes(value));
+    if (weekdays2.length === 0) {
       this.clearWeekdays();
       return;
     }
-    this.draft.weekdays = weekdays;
-    this.draft.weekday = weekdays[0];
+    this.draft.weekdays = weekdays2;
+    this.draft.weekday = weekdays2[0];
   }
 };
 
@@ -5187,6 +5516,7 @@ function renderComposerDateRepeat(options) {
         selectDeadline(value);
       });
     };
+    renderDateInput(panel, selectDeadline);
     addPreset("Today", todayIso());
     addPreset("Tomorrow", addDaysIso(1));
     addPreset("Next week", addDaysIso(7));
@@ -5231,6 +5561,7 @@ function renderComposerDateRepeat(options) {
         event.stopPropagation();
         if (selectedRepeat) new import_obsidian13.Notice("Date and repeat rule removed.");
         selectedDue = "";
+        options.onPickDue(selectedDue);
         selectedRepeat = void 0;
         closeDueDatePopover();
         renderDueDateButton();
@@ -5244,6 +5575,7 @@ function renderComposerDateRepeat(options) {
     };
     const selectDate = (value) => {
       selectedDue = value;
+      options.onPickDue(value);
       closeDueDatePopover();
       options.clearOutsideListener();
       renderDueDateButton();
@@ -5261,6 +5593,7 @@ function renderComposerDateRepeat(options) {
         selectDate(value);
       });
     };
+    renderDateInput(datePopover, selectDate);
     addPreset("Today", todayIso());
     addPreset("Tomorrow", addDaysIso(1));
     addPreset("Next week", addDaysIso(7));
@@ -5355,6 +5688,12 @@ function renderComposerDateRepeat(options) {
     close,
     isOpen: () => Boolean(options.deadlineWrap.querySelector(".belki-composer-popover:not(.is-hidden)")) || Boolean(options.dueDateWrap.querySelector(".belki-date-popover:not(.is-hidden)")),
     getSelectedDue: () => selectedDue,
+    updateTitleDue: (value) => {
+      const due = (value != null ? value : options.defaultDue) || (selectedRepeat ? todayIso() : "");
+      if (due === selectedDue) return;
+      selectedDue = due;
+      renderDueDateButton();
+    },
     getSelectedDeadline: () => selectedDeadline,
     getSelectedRepeat: () => selectedRepeat
   };
@@ -5860,7 +6199,8 @@ var AddTaskComposer = class {
     this.titleInput = form.createEl("textarea", {
       cls: "belki-composer-title",
       attr: {
-        placeholder: "Task title",
+        placeholder: "Task title, e.g. Call Alex tomorrow",
+        "aria-label": "Task title",
         rows: "1"
       }
     });
@@ -5895,7 +6235,7 @@ var AddTaskComposer = class {
       () => options.projects
     );
     this.titleInput.addEventListener("keydown", (event) => {
-      if (event.defaultPrevented || event.key !== "Enter" || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) {
+      if (event.defaultPrevented || event.isComposing || event.key !== "Enter" || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
       event.preventDefault();
@@ -5943,6 +6283,7 @@ var AddTaskComposer = class {
       close: () => void 0,
       isOpen: () => false,
       getSelectedDue: () => "",
+      updateTitleDue: () => void 0,
       getSelectedDeadline: () => "",
       getSelectedRepeat: () => void 0
     };
@@ -6002,12 +6343,14 @@ var AddTaskComposer = class {
       }
     });
     const deadlineWrap = chipRow.createDiv({ cls: "belki-composer-deadline-wrap" });
+    const titleDate = new TitleDate();
     dateRepeat = renderComposerDateRepeat({
       app: options.app,
       dueDateWrap,
       repeatChipWrap,
       deadlineWrap,
       defaultDue: options.defaultDue,
+      onPickDue: (value) => titleDate.pick(value),
       popoverSide: mobilePanelSide,
       closePopovers: closeComposerPopovers,
       clearOutsideListener,
@@ -6018,6 +6361,14 @@ var AddTaskComposer = class {
         });
       }
     });
+    const readTitle = () => {
+      var _a;
+      const parsed = parseQuickAddTokens(((_a = this.titleInput) == null ? void 0 : _a.value) || "");
+      const { title, due } = titleDate.resolve(parsed.title);
+      dateRepeat.updateTitleDue(due);
+      return { ...parsed, title };
+    };
+    this.titleInput.addEventListener("input", readTitle);
     const footer = form.createDiv({ cls: "belki-composer-footer" });
     const projectPopoverSide = options.presentation === "floating" ? "below" : "above";
     projects = renderComposerProjects({
@@ -6064,12 +6415,11 @@ var AddTaskComposer = class {
     });
     form.addEventListener("submit", () => cleanup());
     form.addEventListener("submit", (event) => {
-      var _a, _b;
+      var _a;
       event.preventDefault();
-      const rawTitle = ((_a = this.titleInput) == null ? void 0 : _a.value) || "";
-      const parsed = parseQuickAddTokens(rawTitle);
+      const parsed = readTitle();
       if (!parsed.title.trim()) {
-        (_b = this.titleInput) == null ? void 0 : _b.focus();
+        (_a = this.titleInput) == null ? void 0 : _a.focus();
         return;
       }
       addButton.setAttr("disabled", "true");
@@ -6265,11 +6615,8 @@ function renderDesktopFloatingTaskComposer(parent, options) {
 // src/views/composer/composerContext.ts
 function getBaseAddTaskComposerContext(options) {
   const defaultProject = options.mode === "projects" ? options.selectedProject || "" : "";
-  if (options.mode === "today") {
-    return { defaultProject, defaultDue: options.today };
-  }
   if (options.mode === "upcoming") {
-    return { defaultProject, defaultDue: options.tomorrow };
+    return { defaultProject, defaultDue: options.today };
   }
   return { defaultProject };
 }
@@ -6496,6 +6843,7 @@ function renderDueDatePicker(parent, options) {
         selectDate(value);
       });
     };
+    renderDateInput(popover, selectDate);
     addPreset("Today", todayIso());
     addPreset("Tomorrow", addDaysIso(1));
     addPreset("Next week", addDaysIso(7));
@@ -6643,11 +6991,12 @@ function renderDeadlinePicker(parent, options) {
         selectDate(value);
       });
     };
+    renderDateInput(popover, selectDate);
     addPreset("Today", todayIso());
     addPreset("Tomorrow", addDaysIso(1));
     addPreset("Next week", addDaysIso(7));
     addPreset("Next weekend", nextWeekdayIso(6));
-    renderCustomDatePicker(popover, state.deadline, selectDate);
+    renderCustomDatePicker(popover, state.deadline, selectDate, { triggerLabel: "Pick a date\u2026", alwaysShowTriggerLabel: true });
     btn.addEventListener("click", () => {
       const isHidden = popover.hasClass("is-hidden");
       closePopover();
@@ -9061,6 +9410,7 @@ function renderTaskActionMenu(options) {
     });
   }
   if (!options.task.completed) {
+    renderDateInput(menu, options.onMoveDue);
     const datePickerWrap = menu.createDiv({ cls: "belki-task-action-date-picker" });
     renderCustomDatePicker(datePickerWrap, options.task.due, (value) => {
       options.onMoveDue(value);
@@ -9184,6 +9534,7 @@ function renderBulkReschedulePopover(options) {
       cls: "belki-bulk-reschedule-title",
       text: `Reschedule ${options.count} task${options.count === 1 ? "" : "s"}`
     });
+    renderDateInput(popover, (date) => selectDue(date, date));
     createPresetButton(popover, "Today", dueDateForBulkRescheduleShortcut("today"), selectDue);
     createPresetButton(popover, "Tomorrow", dueDateForBulkRescheduleShortcut("tomorrow"), selectDue);
     createPresetButton(popover, "Next week", dueDateForBulkRescheduleShortcut("nextWeek"), selectDue);
@@ -9565,7 +9916,7 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     this.saveSettings = saveSettings;
     this.calendarService = calendarService;
     this.storageInitialization = storageInitialization;
-    this.mode = "today";
+    this.mode = "upcoming";
     this.selectedProject = null;
     this.searchQuery = "";
     this.searchOpen = false;
@@ -9579,7 +9930,6 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     this.dailyNoteSourcePath = null;
     this.activitySelectedDate = null;
     this.activityCache = null;
-    this.draggedTaskId = null;
     this.sortPopoverOpen = false;
     this.projectActionsOpen = null;
     this.labelActionsOpen = null;
@@ -9683,6 +10033,14 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
       }
       this.stopEscape(event);
     };
+    this.updateSidebarLayout = () => {
+      const { containerEl } = this;
+      const ownerWindow = containerEl.ownerDocument.defaultView || window;
+      const stacked = import_obsidian20.Platform.isMobile || ownerWindow.innerWidth <= 700;
+      const compact = !stacked && containerEl.clientWidth < 680;
+      containerEl.toggleClass("belki-compact", compact);
+      containerEl.toggleClass("is-sidebar-collapsed", !stacked && (compact || this.settings.sidebarCollapsed));
+    };
     this.radar = new Radar(this.app);
   }
   getViewType() {
@@ -9727,7 +10085,13 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     });
     const ownerWindow = this.containerEl.ownerDocument.defaultView || window;
     this.registerDomEvent(ownerWindow, "focus", () => this.refreshSidebarAddTaskShortcut());
-    this.registerDomEvent(ownerWindow, "resize", () => this.refreshSidebarAddTaskShortcut());
+    const observer = new ResizeObserver(this.updateSidebarLayout);
+    observer.observe(this.containerEl);
+    this.register(() => observer.disconnect());
+    this.registerDomEvent(ownerWindow, "resize", () => {
+      this.updateSidebarLayout();
+      this.refreshSidebarAddTaskShortcut();
+    });
     this.registerDomEvent(this.containerEl, "focusin", () => this.refreshSidebarAddTaskShortcut());
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
@@ -9739,17 +10103,18 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     this.render();
   }
   async onClose() {
-    var _a, _b, _c;
+    var _a, _b, _c, _d;
+    (_a = this.cancelDrag) == null ? void 0 : _a.call(this);
     this.radar.destroy();
-    (_a = this.composerCleanup) == null ? void 0 : _a.call(this);
+    (_b = this.composerCleanup) == null ? void 0 : _b.call(this);
     this.composerCleanup = null;
     this.removeProjectMenu();
     this.removeLabelMenu();
     this.removeTaskActionMenu();
     this.containerEl.removeEventListener("keydown", this.handleRootKeyDown, true);
     this.containerEl.removeEventListener("click", this.handleRootClick, true);
-    (_b = this.unsubscribe) == null ? void 0 : _b.call(this);
-    (_c = this.unsubscribeCalendar) == null ? void 0 : _c.call(this);
+    (_c = this.unsubscribe) == null ? void 0 : _c.call(this);
+    (_d = this.unsubscribeCalendar) == null ? void 0 : _d.call(this);
   }
   removeProjectMenu() {
     var _a;
@@ -9785,8 +10150,8 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
   refresh() {
     this.render();
   }
-  openToday() {
-    this.mode = "today";
+  openUpcoming() {
+    this.mode = "upcoming";
     this.selectedProject = null;
     this.activeFilter = null;
     this.activeLabel = null;
@@ -9824,21 +10189,22 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     return this.mode === "daily-note";
   }
   render() {
-    var _a, _b, _c, _d;
-    (_a = this.composerCleanup) == null ? void 0 : _a.call(this);
+    var _a, _b, _c, _d, _e;
+    (_a = this.cancelDrag) == null ? void 0 : _a.call(this);
+    (_b = this.composerCleanup) == null ? void 0 : _b.call(this);
     this.composerCleanup = null;
-    (_b = this.bulkRescheduleCleanup) == null ? void 0 : _b.call(this);
+    (_c = this.bulkRescheduleCleanup) == null ? void 0 : _c.call(this);
     this.bulkRescheduleCleanup = null;
     this.removeProjectMenu();
     this.removeLabelMenu();
     this.removeTaskActionMenu();
     const { containerEl } = this;
-    const sidebarScrollLeft = (_d = (_c = containerEl.querySelector(".belki-sidebar")) == null ? void 0 : _c.scrollLeft) != null ? _d : this.sidebarScrollLeft;
+    const sidebarScrollLeft = (_e = (_d = containerEl.querySelector(".belki-sidebar")) == null ? void 0 : _d.scrollLeft) != null ? _e : this.sidebarScrollLeft;
     containerEl.empty();
     containerEl.addClass("belki-root");
     containerEl.addClass("belki-view");
     containerEl.toggleClass("is-mobile", import_obsidian20.Platform.isMobile);
-    containerEl.toggleClass("is-sidebar-collapsed", this.settings.sidebarCollapsed && !import_obsidian20.Platform.isMobile);
+    this.updateSidebarLayout();
     applyBelkiFontSettings(containerEl, this.settings);
     containerEl.addEventListener("keydown", this.handleRootKeyDown, true);
     containerEl.addEventListener("click", this.handleRootClick, true);
@@ -9939,7 +10305,6 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     const nav = sidebar.createDiv({ cls: "belki-nav" });
     this.renderNavButton(nav, "Search", "search", void 0, "search");
     this.renderNavButton(nav, "Inbox", "inbox", this.getInboxTasks(activeTopLevel).length, "inbox");
-    this.renderNavButton(nav, "Today", "today", this.getTodayTasks(activeTopLevel).length, "today");
     this.renderNavButton(nav, "Upcoming", "upcoming", this.getUpcomingTasks(activeTopLevel).length, "upcoming");
     this.renderNavButton(nav, "Filters & Labels", "filters", void 0, "filters");
     this.renderNavButton(nav, "Projects", "projects", void 0, "projects");
@@ -10149,15 +10514,15 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     const header = main.createDiv({ cls: "belki-main-header" });
     const titleWrap = header.createDiv();
     titleWrap.createEl("h1", { text: this.getTitle() });
-    if (this.mode !== "today") titleWrap.createDiv({
+    if (this.mode !== "upcoming") titleWrap.createDiv({
       cls: "belki-subtitle",
       text: activityData ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}` : `${visible.length} task${visible.length === 1 ? "" : "s"}`
     });
     if (this.mode !== "activity" && this.mode !== "daily-note") {
       this.renderSortingControl(header);
     }
-    if (this.mode === "today") {
-      const strip = main.createDiv({ cls: "belki-today-tools" });
+    if (this.mode === "upcoming") {
+      const strip = main.createDiv({ cls: "belki-upcoming-tools" });
       this.progress = strip.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
       this.progress.onclick = () => new QuarterGoals(this.app).open();
       void showProgress(this.app, this.progress);
@@ -10346,14 +10711,13 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     if (this.mode === "projects") {
       return Boolean(this.selectedProject);
     }
-    return this.mode === "inbox" || this.mode === "today" || this.mode === "upcoming";
+    return this.mode === "inbox" || this.mode === "upcoming";
   }
   getBaseComposerContext() {
     return getBaseAddTaskComposerContext({
       mode: this.mode,
       selectedProject: this.selectedProject,
-      today: todayIso(),
-      tomorrow: addDaysIso2(1)
+      today: todayIso()
     });
   }
   getCurrentComposerContext() {
@@ -10474,46 +10838,39 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
   renderTaskSections(parent, allTasks) {
     parent.empty();
     const active = this.getActiveTopLevelTasks(allTasks);
-    if (this.mode === "today") {
+    if (this.mode === "upcoming") {
       const today = todayIso();
-      this.ensureCalendarRangeLoaded(this.calendarService.getTaskViewCalendarRange(today));
-      const todayTasks = this.sortTasks(active.filter((task) => isToday(task.due)));
-      const todaySection = this.createSection(parent, formatGroupHeader(today), todayTasks.length);
-      this.enableTodayDrop(todaySection);
-      this.renderCalendarEventsForDate(todaySection, today);
-      this.renderTaskList(todaySection, todayTasks);
-      const overdue = this.sortTasks(this.getOverdueTasks(active));
-      const hasAnyOverdue = active.some((task) => task.due && task.due < todayIso());
-      if (hasAnyOverdue) {
+      const range = this.calendarService.getTaskViewCalendarRange(today);
+      this.ensureCalendarRangeLoaded(range);
+      if (active.some((task) => isBeforeToday(task.due))) {
+        const overdue = this.sortTasks(this.getOverdueTasks(active));
         const section2 = this.createSection(parent, "Overdue", overdue.length, (header) => {
           this.renderOverdueRangeSelect(header);
           this.renderBulkRescheduleAction(header, overdue);
         });
         this.renderTaskList(section2, overdue);
       }
-      return;
-    }
-    if (this.mode === "upcoming") {
-      const today = todayIso();
-      const upcomingRange = this.calendarService.getUpcomingRange(today);
-      this.ensureCalendarRangeLoaded(this.calendarService.getTaskViewCalendarRange(today));
-      const groups = groupByDueDate(
-        active.filter((task) => isAfterToday(task.due))
-      );
-      const taskGroups = new Map(groups);
+      const groups = new Map(groupByDueDate(active.filter((task) => task.due && task.due >= today)));
       const dates = collectUpcomingSectionDates(
-        taskGroups.keys(),
-        this.calendarService.getEventDatesInRange(upcomingRange)
+        [today, addDaysIso(1), ...groups.keys()],
+        this.calendarService.getEventDatesInRange(range)
       );
       for (const date of dates) {
-        const tasks = taskGroups.get(date) || [];
-        const section2 = this.createSection(parent, formatGroupHeader(date), tasks.length);
-        this.enableDueDateDrop(section2, date);
+        const tasks = this.sortTasks(groups.get(date) || []);
+        const title = formatGroupHeader(date);
+        const section2 = this.createSection(parent, title, null, (header) => {
+          const add = header.createEl("button", {
+            cls: "belki-day-add",
+            attr: { "aria-label": "Add task for " + title, type: "button" }
+          });
+          createBelkiIcon(add, "add", { size: 18 });
+          add.onclick = () => this.openContextualTaskComposer({ defaultDue: date });
+        });
+        section2.dataset.due = date;
         this.renderCalendarEventsForDate(section2, date);
-        this.renderTaskList(section2, this.sortTasks(tasks));
-      }
-      if (dates.length === 0) {
-        this.renderEmptySection(parent, "No upcoming tasks.");
+        if (tasks.length) {
+          this.renderTaskList(section2, this.settings.sortMode === "smart" ? orderDayTasks(tasks) : tasks);
+        }
       }
       return;
     }
@@ -10835,7 +11192,7 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     const section = parent.createDiv({ cls: "belki-section" });
     const header = section.createDiv({ cls: "belki-section-header" });
     header.createEl("h2", { text: title });
-    header.createSpan({ cls: "belki-section-count", text: String(count) });
+    if (count !== null) header.createSpan({ cls: "belki-section-count", text: String(count) });
     renderHeaderAction == null ? void 0 : renderHeaderAction(header);
     return section;
   }
@@ -11030,154 +11387,9 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
       new import_obsidian20.Notice("belki could not reschedule those tasks. Please try again.");
     }
   }
-  enableTodayDrop(section) {
-    section.addClass("belki-drop-zone");
-    section.addEventListener("dragover", (event) => {
-      const task = this.getDraggedTask(event);
-      if (!task || task.completed || isToday(task.due) || !isBeforeToday(task.due)) {
-        return;
-      }
-      event.preventDefault();
-      section.addClass("is-drop-target");
-      if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = "move";
-      }
-    });
-    section.addEventListener("dragleave", (event) => {
-      if (event.relatedTarget instanceof Node && section.contains(event.relatedTarget)) {
-        return;
-      }
-      section.removeClass("is-drop-target");
-    });
-    section.addEventListener("drop", (event) => {
-      const task = this.getDraggedTask(event);
-      this.clearDropTargets();
-      if (!task || task.completed || isToday(task.due) || !isBeforeToday(task.due)) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      void this.store.updateTask(task.id, { due: todayIso() });
-    });
-  }
-  enableProjectDrop(button, project) {
-    button.addClass("belki-project-drop-zone");
-    button.dataset.project = project;
-    button.addEventListener("dragover", (event) => {
-      const task = this.getDraggedTask(event);
-      if (!task || task.completed || normalizeTaskProject(task.project) === project) {
-        return;
-      }
-      event.preventDefault();
-      button.addClass("is-drop-target");
-      if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = "move";
-      }
-    });
-    button.addEventListener("dragleave", (event) => {
-      if (event.relatedTarget instanceof Node && button.contains(event.relatedTarget)) {
-        return;
-      }
-      button.removeClass("is-drop-target");
-    });
-    button.addEventListener("drop", (event) => {
-      const task = this.getDraggedTask(event);
-      this.clearDropTargets();
-      if (!task || task.completed || normalizeTaskProject(task.project) === project) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      void this.store.updateTask(task.id, { project });
-    });
-  }
-  enableDueDateDrop(section, due) {
-    section.addClass("belki-date-drop-zone");
-    section.dataset.due = due;
-    section.addEventListener("dragover", (event) => {
-      const task = this.getDraggedTask(event);
-      if (!task || task.completed || task.due === due) {
-        return;
-      }
-      event.preventDefault();
-      section.addClass("is-drop-target");
-      if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = "move";
-      }
-    });
-    section.addEventListener("dragleave", (event) => {
-      if (event.relatedTarget instanceof Node && section.contains(event.relatedTarget)) {
-        return;
-      }
-      section.removeClass("is-drop-target");
-    });
-    section.addEventListener("drop", (event) => {
-      const task = this.getDraggedTask(event);
-      this.clearDropTargets();
-      if (!task || task.completed || task.due === due) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      void this.store.updateTask(task.id, { due });
-    });
-  }
-  clearDropTargets() {
-    this.containerEl.querySelectorAll(".is-drop-target, .is-drop-available").forEach((element) => {
-      element.removeClass("is-drop-target");
-      element.removeClass("is-drop-available");
-    });
-  }
-  showDropTargets(task) {
-    var _a;
-    this.clearDropTargets();
-    for (const projectTarget of Array.from(
-      this.containerEl.querySelectorAll(".belki-project-drop-zone")
-    )) {
-      if (normalizeTaskProject(task.project) !== projectTarget.dataset.project) {
-        projectTarget.addClass("is-drop-available");
-      }
-    }
-    if (!task.completed && !isToday(task.due) && isBeforeToday(task.due)) {
-      (_a = this.containerEl.querySelector(".belki-drop-zone")) == null ? void 0 : _a.addClass("is-drop-available");
-    }
-    for (const dateTarget of Array.from(
-      this.containerEl.querySelectorAll(".belki-date-drop-zone")
-    )) {
-      if (task.due !== dateTarget.dataset.due) {
-        dateTarget.addClass("is-drop-available");
-      }
-    }
-  }
-  createDragImage(row) {
-    const dragImage = row.cloneNode(true);
-    dragImage.addClass("belki-drag-preview");
-    dragImage.setCssStyles({
-      position: "absolute",
-      top: "-9999px",
-      left: "-9999px",
-      width: `${row.offsetWidth}px`
-    });
-    activeDocument.body.appendChild(dragImage);
-    return dragImage;
-  }
-  getDraggedTask(event) {
-    var _a, _b;
-    const taskId = this.draggedTaskId || ((_a = event.dataTransfer) == null ? void 0 : _a.getData("application/x-belki-task-id")) || ((_b = event.dataTransfer) == null ? void 0 : _b.getData("text/plain"));
-    if (!taskId) {
-      return void 0;
-    }
-    return this.store.getTasks().find((task) => task.id === taskId);
-  }
-  hasDragTarget(task) {
-    if (task.completed) {
-      return false;
-    }
-    const canMoveToToday = !isToday(task.due) && isBeforeToday(task.due);
-    const canMoveToUpcomingDate = this.mode === "upcoming" && this.getUpcomingDropDates().some((date) => date !== task.due);
-    const currentProject = normalizeTaskProject(task.project);
-    const canMoveToProject = this.getActiveProjects().some((project) => project !== currentProject);
-    return canMoveToToday || canMoveToUpcomingDate || canMoveToProject;
+  enableProjectDrop(target, project) {
+    target.addClass("belki-project-drop-zone");
+    target.dataset.project = project;
   }
   renderEmptySection(parent, text) {
     const section = parent.createDiv({ cls: "belki-section" });
@@ -11230,35 +11442,37 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
       }
     });
     createBelkiIcon(dragHandle, "dragHandle");
-    if (task.completed || !this.hasDragTarget(task)) {
+    if (task.completed) {
       dragHandle.addClass("is-disabled");
-      dragHandle.setAttr("disabled", "true");
+      dragHandle.disabled = true;
     } else {
-      dragHandle.setAttr("draggable", "true");
-      dragHandle.addEventListener("click", (event) => {
-        event.preventDefault();
+      dragHandle.onclick = (event) => {
         event.stopPropagation();
-      });
-      dragHandle.addEventListener("dragstart", (event) => {
-        var _a, _b;
-        event.stopPropagation();
-        this.draggedTaskId = task.id;
-        const dragImage = this.createDragImage(row);
-        row.addClass("is-dragging");
-        (_a = event.dataTransfer) == null ? void 0 : _a.setData("application/x-belki-task-id", task.id);
-        (_b = event.dataTransfer) == null ? void 0 : _b.setData("text/plain", task.id);
-        if (event.dataTransfer) {
-          event.dataTransfer.effectAllowed = "move";
-          event.dataTransfer.setDragImage(dragImage, 24, 24);
-        }
-        this.showDropTargets(task);
-        window.setTimeout(() => dragImage.remove(), 0);
-      });
-      dragHandle.addEventListener("dragend", () => {
-        this.draggedTaskId = null;
-        row.removeClass("is-dragging");
-        this.clearDropTargets();
-      });
+        if (event.detail === 0) this.toggleTaskActionMenu(task, dragHandle);
+      };
+      dragHandle.onpointerdown = (event) => {
+        var _a;
+        if (!event.isPrimary || event.button !== 0) return;
+        (_a = this.cancelDrag) == null ? void 0 : _a.call(this);
+        this.cancelDrag = startTaskDrag(event, this.containerEl, row, task, async (target) => {
+          try {
+            if ("project" in target) {
+              await this.store.updateTask(task.id, { project: target.project });
+            } else if ("orderedIds" in target) {
+              if (this.settings.sortMode !== "smart" && target.orderedIds.length) {
+                this.settings.sortMode = "smart";
+                await this.saveSettings();
+                new import_obsidian20.Notice("Switched to Smart sorting to keep your order.");
+              }
+              await this.store.moveTask(task.id, target.due, target.orderedIds, target.beforeId);
+            } else {
+              await this.store.updateTask(task.id, { due: target.due });
+            }
+          } catch (e) {
+            new import_obsidian20.Notice("Couldn\u2019t move the task. Please try again.");
+          }
+        });
+      };
     }
     const checkbox = row.createEl("button", {
       cls: `belki-task-checkbox ${getPriorityClass(task.priority)}`,
@@ -11293,10 +11507,11 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
       );
     }
     const meta = content.createDiv({ cls: "belki-task-meta" });
-    if (task.due) {
+    const inDay = this.mode === "upcoming" && !isBeforeToday(task.due);
+    if (task.due && (!inDay || task.repeat)) {
       const dateSpan = meta.createSpan({
         cls: `belki-task-date${isBeforeToday(task.due) ? " is-overdue" : ""}`,
-        text: formatDueChip(task.due)
+        text: inDay && task.repeat ? getRepeatChipLabel(task.repeat) : formatDueChip(task.due)
       });
       if (task.repeat) {
         createBelkiIcon(dateSpan, "recurring", { className: "belki-task-repeat-icon" });
@@ -11351,7 +11566,7 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
         this.toggleSubtaskPreview(task.id, parent, subTasks);
       });
     }
-    if (!task.completed && task.completedOccurrences && task.completedOccurrences.length > 0) {
+    if (!inDay && !task.completed && task.completedOccurrences && task.completedOccurrences.length > 0) {
       const last = task.completedOccurrences[task.completedOccurrences.length - 1];
       const lastSpan = meta.createSpan({ cls: "belki-task-last-completed" });
       createBelkiIcon(lastSpan, "completed", { className: "belki-chip-icon" });
@@ -11589,9 +11804,6 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     if (this.mode === "inbox") {
       return this.getInboxTasks(active);
     }
-    if (this.mode === "today") {
-      return this.getTodayTasks(active);
-    }
     if (this.mode === "upcoming") {
       return this.getUpcomingTasks(active);
     }
@@ -11655,18 +11867,6 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
       (task) => task.completed && !archivedSet.has(normalizeTaskProject(task.project) || "")
     ));
   }
-  getTodayTasks(tasks) {
-    const today = todayIso();
-    return [
-      ...tasks.filter((task) => task.due === today),
-      ...this.getOverdueTasks(tasks)
-    ].sort((a, b) => {
-      if (a.due && b.due && a.due !== b.due) {
-        return compareIsoDates(b.due, a.due);
-      }
-      return this.compareTasks(a, b);
-    });
-  }
   getOverdueTasks(tasks) {
     return getVisibleOverdueTasksForBulkReschedule(
       tasks,
@@ -11681,29 +11881,16 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
       return task.due === yesterdayIso();
     }
     if (this.settings.defaultOverdueRange === "last7") {
-      return task.due >= addDaysIso2(-7);
+      return task.due >= addDaysIso(-7);
     }
     if (this.settings.defaultOverdueRange === "last30") {
-      return task.due >= addDaysIso2(-30);
+      return task.due >= addDaysIso(-30);
     }
-    return task.due < addDaysIso2(-30);
+    return task.due < addDaysIso(-30);
   }
   getUpcomingTasks(tasks) {
-    return tasks.filter((task) => isAfterToday(task.due)).sort((a, b) => {
-      if (a.due && b.due && a.due !== b.due) {
-        return compareIsoDates(a.due, b.due);
-      }
-      return this.compareTasks(a, b);
-    });
-  }
-  getUpcomingDropDates() {
-    const taskDates = [...new Set(
-      this.store.getTasks().filter((task) => !task.completed && isAfterToday(task.due)).map((task) => task.due).filter((due) => Boolean(due))
-    )];
-    const calendarDates = this.calendarService.getEventDatesInRange(
-      this.calendarService.getUpcomingRange(todayIso())
-    );
-    return [.../* @__PURE__ */ new Set([...taskDates, ...calendarDates])].sort(compareIsoDates);
+    const today = todayIso();
+    return [...this.getOverdueTasks(tasks), ...tasks.filter((task) => task.due && task.due >= today)];
   }
   sortTasks(tasks) {
     return [...tasks].sort((a, b) => this.compareTasks(a, b));
@@ -11715,9 +11902,6 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     var _a;
     if (this.mode === "inbox") {
       return "Inbox";
-    }
-    if (this.mode === "today") {
-      return "Today";
     }
     if (this.mode === "upcoming") {
       return "Upcoming";
@@ -11937,10 +12121,7 @@ var TaskBoardView = class extends import_obsidian20.ItemView {
     if (task.completed) {
       this.mode = "completed";
       this.selectedProject = null;
-    } else if (task.due === todayIso() || this.isInSelectedOverdueRange(task)) {
-      this.mode = "today";
-      this.selectedProject = null;
-    } else if (task.due && isAfterToday(task.due)) {
+    } else if (task.due && (task.due >= todayIso() || this.isInSelectedOverdueRange(task))) {
       this.mode = "upcoming";
       this.selectedProject = null;
     } else if (!normalizeTaskProject(task.project)) {
@@ -12106,12 +12287,12 @@ function formatGroupHeader(value) {
   const day = formatShortDate2(value);
   const weekday = formatWeekday2(value);
   if (value === todayIso()) {
-    return `${day} - Today - ${weekday}`;
+    return `Today \xB7 ${day}`;
   }
-  if (value === addDaysIso2(1)) {
-    return `${day} - Tomorrow - ${weekday}`;
+  if (value === addDaysIso(1)) {
+    return `Tomorrow \xB7 ${day}`;
   }
-  return `${day} - ${weekday}`;
+  return `${weekday} \xB7 ${day}`;
 }
 function formatCompletedHeader(date) {
   if (date === todayIso()) return "Today";
@@ -12145,14 +12326,6 @@ function parseIsoDate2(value) {
     return null;
   }
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-}
-function addDaysIso2(offset) {
-  const date = /* @__PURE__ */ new Date();
-  date.setDate(date.getDate() + offset);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 function groupByDueDate(tasks) {
   const map = /* @__PURE__ */ new Map();
@@ -12195,7 +12368,7 @@ var QuickAddModal = class extends import_obsidian21.Modal {
     contentEl.createEl("h2", { text: "Quick add task" });
     contentEl.createEl("p", {
       cls: "belki-quick-add-desc",
-      text: "Capture a task now. It will appear in Inbox."
+      text: "Add to Inbox. Try \u201CCall Alex tomorrow\u201D."
     });
     const input = contentEl.createEl("input", {
       cls: "belki-quick-add-input",
@@ -12204,6 +12377,24 @@ var QuickAddModal = class extends import_obsidian21.Modal {
         placeholder: "Task title"
       }
     });
+    const titleDate = new TitleDate();
+    const dateButton = contentEl.createEl("button", {
+      cls: "belki-quick-date",
+      attr: { type: "button", "aria-live": "polite" }
+    });
+    const preview = () => {
+      const { due } = titleDate.resolve(input.value.trim());
+      dateButton.hidden = !due;
+      dateButton.setText(due ? formatDueDateChip(due) + " \xD7" : "");
+      dateButton.setAttr("aria-label", `Due ${formatDueDateChip(due)}. Clear date and keep the original title`);
+    };
+    dateButton.onclick = () => {
+      titleDate.pick("");
+      preview();
+      input.focus();
+    };
+    input.addEventListener("input", preview);
+    preview();
     const actions = contentEl.createDiv({ cls: "belki-quick-add-actions" });
     actions.createEl("button", {
       cls: "belki-button",
@@ -12216,14 +12407,14 @@ var QuickAddModal = class extends import_obsidian21.Modal {
       attr: { type: "button" }
     });
     const submit = async () => {
-      const title = input.value.trim();
+      const { title, due } = titleDate.resolve(input.value.trim());
       if (!title || this.isSubmitting) {
         return;
       }
       this.isSubmitting = true;
       addButton.disabled = true;
       try {
-        await this.onSubmit(title);
+        await this.onSubmit(title, due || void 0);
         this.close();
       } finally {
         this.isSubmitting = false;
@@ -12239,7 +12430,7 @@ var QuickAddModal = class extends import_obsidian21.Modal {
         this.close();
         return;
       }
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
         void submit();
       }
@@ -20990,7 +21181,7 @@ var BelkiPlugin = class extends import_obsidian24.Plugin {
     if (leaves.length > 0) {
       const view = leaves[0].view;
       if (view instanceof TaskBoardView) {
-        view.openToday();
+        view.openUpcoming();
       }
       this.app.workspace.setActiveLeaf(leaves[0], { focus: true });
       return;
@@ -21048,8 +21239,8 @@ var BelkiPlugin = class extends import_obsidian24.Plugin {
     this.openQuickAddModal();
   }
   openQuickAddModal() {
-    new QuickAddModal(this.app, async (title) => {
-      await this.store.createTask({ title });
+    new QuickAddModal(this.app, async (title, due) => {
+      await this.store.createTask({ title, due });
       new import_obsidian24.Notice("Task added to Inbox");
     }).open();
   }

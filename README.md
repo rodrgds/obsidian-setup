@@ -19,7 +19,10 @@
 
 ---
 
-Belki Today is a fork of [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. It opens on Today, with two small controls above the list.
+Belki Today is a fork of [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. It opens on **Upcoming**, with overdue tasks, today and future dates in one list.
+
+- Drag a task by its dotted handle to reorder it within a day or move it to another date. A strip with the next seven dates appears while dragging, including empty days.
+- End a title with a date like `Call Ana tomorrow` or `Comprar pão daqui a 3 dias`. Check the suggested date before saving. To reschedule an existing task, type a date like `next Friday` or `amanhã` in the date picker.
 
 - **Quarterly goals** shows progress from the Markdown checkboxes in `quarters/YYYY-QN.md`, for example `quarters/2027-Q1.md`. Tap to switch quarters, add or check off goals, or open the note. Looking ahead never creates an empty note.
 - **Radar** appears once you configure a feed in Settings → Belki Today. It accepts a JSON array or an object with `generatedAt` and `items`. Each item has a title and can include an ID (`id`), severity (`info`, `warning`, `critical`), detail, URL (`url`) and `since` timestamp. The feed refreshes every five minutes while visible. You can snooze items until tomorrow. Feed settings including the optional bearer token stay in local Obsidian storage on each device. Use HTTPS or a literal Tailscale IP on a connected tailnet. Radar requires Obsidian 1.8.7 or later.
@@ -62,8 +65,7 @@ The screenshots and linked guides below refer to upstream belki. Use the install
 ### Views
 
 - **Inbox** — tasks without a project.
-- **Today** — today's tasks, overdue tasks, and optional read-only calendar events.
-- **Upcoming** — future tasks grouped by date, plus optional calendar-only dates.
+- **Upcoming** includes overdue, current and future tasks grouped by date, plus optional calendar-only dates.
 - **Projects** — all projects or one focused project.
 - **Filters & Labels** — browse by priority, date, label, or saved smart filters.
 - **Activity** — completed-task stats and a 26-week activity heatmap.
@@ -129,7 +131,7 @@ The screenshots and linked guides below refer to upstream belki. Use the install
 
 ### Optional Integrations
 
-- Multiple iCal calendar subscription events can appear read-only inline inside Today and Upcoming.
+- Multiple iCal calendar subscription events can appear read-only inline in Upcoming.
 - Google Calendar, Apple/iCloud Calendar, and other HTTPS or `webcal://` iCal feeds are supported when they expose a valid iCal feed URL.
 - No Calendar page or sidebar item is added.
 - Calendar events are not stored as belki tasks and are not written to task Markdown files.

@@ -9,7 +9,6 @@ export interface AddTaskComposerContextOptions {
   mode: BoardViewMode;
   selectedProject: string | null;
   today: string;
-  tomorrow: string;
 }
 
 export interface AddTaskComposerContextOverride {
@@ -23,12 +22,8 @@ export function getBaseAddTaskComposerContext(
   const defaultProject =
     options.mode === "projects" ? options.selectedProject || "" : "";
 
-  if (options.mode === "today") {
-    return { defaultProject, defaultDue: options.today };
-  }
-
   if (options.mode === "upcoming") {
-    return { defaultProject, defaultDue: options.tomorrow };
+    return { defaultProject, defaultDue: options.today };
   }
 
   return { defaultProject };

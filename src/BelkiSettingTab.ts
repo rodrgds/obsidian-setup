@@ -62,7 +62,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Radar")
-      .setDesc("Show a private feed on Today. Settings stay on this device.")
+      .setDesc("Show a private feed on Upcoming. Settings stay on this device.")
       .addButton(button => button.setButtonText("Configure").onClick(() => {
         new Radar(this.app, () => this.plugin.refreshBelkiViews()).openSettings();
       }));
@@ -121,7 +121,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Default overdue range")
-      .setDesc("Default range used by the Today overdue section.")
+      .setDesc("Default range used by the Upcoming overdue section.")
       .addDropdown((dropdown) => {
         for (const range of OVERDUE_RANGES) {
           dropdown.addOption(range, overdueRangeLabel(range));
@@ -278,7 +278,7 @@ export class BelkiSettingTab extends PluginSettingTab {
     new Setting(this.containerEl).setName("Calendar").setHeading();
     this.containerEl.createDiv({
       cls: "setting-item-description belki-calendar-settings-description",
-      text: "Display read-only calendar events inside Today and Upcoming by subscribing to private or public iCal feeds."
+      text: "Display read-only calendar events in Upcoming by subscribing to private or public iCal feeds."
     });
 
     this.containerEl.createDiv({

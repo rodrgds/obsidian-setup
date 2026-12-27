@@ -1,3 +1,6 @@
+import { orderDayTasks } from "../taskOrdering";
+import { getRepeatChipLabel } from "../repeatUtils";
+import { startTaskDrag } from "./tasks/taskDrag";
 import { QuarterGoals, quarterPath, showProgress } from "./QuarterGoals";
 import { Radar } from "./Radar";
 import { App, ItemView, Modal, Notice, Platform, WorkspaceLeaf } from "obsidian";
@@ -12,9 +15,8 @@ import { getLabelColor, getProjectColor } from "../colors";
 import {
   compareIsoDates,
   daysBetweenIsoDates,
-  isAfterToday,
   isBeforeToday,
-  isToday,
+  addDaysIso,
   todayIso,
   yesterdayIso
 } from "../dateUtils";
@@ -110,7 +112,7 @@ const SORT_OPTIONS: Array<{ mode: BelkiSortMode; label: string }> = [
 export class TaskBoardView extends ItemView {
   private radar: Radar;
   private progress?: HTMLButtonElement;
-  private mode: BoardViewMode = "today";
+  private mode: BoardViewMode = "upcoming";
   private selectedProject: string | null = null;
   private unsubscribe?: () => void;
   private unsubscribeCalendar?: () => void;
@@ -126,7 +128,7 @@ export class TaskBoardView extends ItemView {
   private dailyNoteSourcePath: string | null = null;
   private activitySelectedDate: string | null = null;
   private activityCache: { signature: string; data: ActivityData } | null = null;
-  private draggedTaskId: string | null = null;
+  private cancelDrag?: () => void;
   private sortPopoverOpen = false;
   private projectActionsOpen: string | null = null;
   private labelActionsOpen: string | null = null;
@@ -309,7 +311,13 @@ export class TaskBoardView extends ItemView {
     });
     const ownerWindow = this.containerEl.ownerDocument.defaultView || window;
     this.registerDomEvent(ownerWindow, "focus", () => this.refreshSidebarAddTaskShortcut());
-    this.registerDomEvent(ownerWindow, "resize", () => this.refreshSidebarAddTaskShortcut());
+    const observer = new ResizeObserver(this.updateSidebarLayout);
+    observer.observe(this.containerEl);
+    this.register(() => observer.disconnect());
+    this.registerDomEvent(ownerWindow, "resize", () => {
+      this.updateSidebarLayout();
+      this.refreshSidebarAddTaskShortcut();
+    });
     this.registerDomEvent(this.containerEl, "focusin", () => this.refreshSidebarAddTaskShortcut());
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
@@ -322,6 +330,7 @@ export class TaskBoardView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.cancelDrag?.();
     this.radar.destroy();
     this.composerCleanup?.();
     this.composerCleanup = null;
@@ -371,8 +380,8 @@ export class TaskBoardView extends ItemView {
     this.render();
   }
 
-  openToday(): void {
-    this.mode = "today";
+  openUpcoming(): void {
+    this.mode = "upcoming";
     this.selectedProject = null;
     this.activeFilter = null;
     this.activeLabel = null;
@@ -413,6 +422,7 @@ export class TaskBoardView extends ItemView {
   }
 
   private render(): void {
+    this.cancelDrag?.();
     this.composerCleanup?.();
     this.composerCleanup = null;
     this.bulkRescheduleCleanup?.();
@@ -428,7 +438,7 @@ export class TaskBoardView extends ItemView {
     containerEl.addClass("belki-root");
     containerEl.addClass("belki-view");
     containerEl.toggleClass("is-mobile", Platform.isMobile);
-    containerEl.toggleClass("is-sidebar-collapsed", this.settings.sidebarCollapsed && !Platform.isMobile);
+    this.updateSidebarLayout();
     applyBelkiFontSettings(containerEl, this.settings);
     containerEl.addEventListener("keydown", this.handleRootKeyDown, true);
     containerEl.addEventListener("click", this.handleRootClick, true);
@@ -502,6 +512,15 @@ export class TaskBoardView extends ItemView {
     });
   }
 
+  private updateSidebarLayout = () => {
+    const { containerEl } = this;
+    const ownerWindow = containerEl.ownerDocument.defaultView || window;
+    const stacked = Platform.isMobile || ownerWindow.innerWidth <= 700;
+    const compact = !stacked && containerEl.clientWidth < 680;
+    containerEl.toggleClass("belki-compact", compact);
+    containerEl.toggleClass("is-sidebar-collapsed", !stacked && (compact || this.settings.sidebarCollapsed));
+  };
+
   private renderSidebar(parent: HTMLElement): void {
     const sidebar = parent.createEl("aside", { cls: "belki-sidebar" });
     sidebar.scrollLeft = this.sidebarScrollLeft;
@@ -544,7 +563,6 @@ export class TaskBoardView extends ItemView {
 
     this.renderNavButton(nav, "Search", "search", undefined, "search");
     this.renderNavButton(nav, "Inbox", "inbox", this.getInboxTasks(activeTopLevel).length, "inbox");
-    this.renderNavButton(nav, "Today", "today", this.getTodayTasks(activeTopLevel).length, "today");
     this.renderNavButton(nav, "Upcoming", "upcoming", this.getUpcomingTasks(activeTopLevel).length, "upcoming");
     this.renderNavButton(nav, "Filters & Labels", "filters", undefined, "filters");
     this.renderNavButton(nav, "Projects", "projects", undefined, "projects");
@@ -785,7 +803,7 @@ export class TaskBoardView extends ItemView {
     const header = main.createDiv({ cls: "belki-main-header" });
     const titleWrap = header.createDiv();
     titleWrap.createEl("h1", { text: this.getTitle() });
-    if (this.mode !== "today") titleWrap.createDiv({
+    if (this.mode !== "upcoming") titleWrap.createDiv({
       cls: "belki-subtitle",
       text: activityData
         ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}`
@@ -795,8 +813,8 @@ export class TaskBoardView extends ItemView {
       this.renderSortingControl(header);
     }
 
-    if (this.mode === "today") {
-      const strip = main.createDiv({ cls: "belki-today-tools" });
+    if (this.mode === "upcoming") {
+      const strip = main.createDiv({ cls: "belki-upcoming-tools" });
       this.progress = strip.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
       this.progress.onclick = () => new QuarterGoals(this.app).open();
       void showProgress(this.app, this.progress);
@@ -1017,15 +1035,14 @@ export class TaskBoardView extends ItemView {
       return Boolean(this.selectedProject);
     }
 
-    return this.mode === "inbox" || this.mode === "today" || this.mode === "upcoming";
+    return this.mode === "inbox" || this.mode === "upcoming";
   }
 
   private getBaseComposerContext(): AddTaskComposerContext {
     return getBaseAddTaskComposerContext({
       mode: this.mode,
       selectedProject: this.selectedProject,
-      today: todayIso(),
-      tomorrow: addDaysIso(1)
+      today: todayIso()
     });
   }
 
@@ -1160,52 +1177,39 @@ export class TaskBoardView extends ItemView {
 
     const active = this.getActiveTopLevelTasks(allTasks);
 
-    if (this.mode === "today") {
+    if (this.mode === "upcoming") {
       const today = todayIso();
-      this.ensureCalendarRangeLoaded(this.calendarService.getTaskViewCalendarRange(today));
-      const todayTasks = this.sortTasks(active.filter((task) => isToday(task.due)));
-
-      const todaySection = this.createSection(parent, formatGroupHeader(today), todayTasks.length);
-      this.enableTodayDrop(todaySection);
-      this.renderCalendarEventsForDate(todaySection, today);
-      this.renderTaskList(todaySection, todayTasks);
-
-      const overdue = this.sortTasks(this.getOverdueTasks(active));
-      const hasAnyOverdue = active.some((task) => task.due && task.due < todayIso());
-
-      if (hasAnyOverdue) {
-        const section = this.createSection(parent, "Overdue", overdue.length, (header) => {
+      const range = this.calendarService.getTaskViewCalendarRange(today);
+      this.ensureCalendarRangeLoaded(range);
+      if (active.some(task => isBeforeToday(task.due))) {
+        const overdue = this.sortTasks(this.getOverdueTasks(active));
+        const section = this.createSection(parent, "Overdue", overdue.length, header => {
           this.renderOverdueRangeSelect(header);
           this.renderBulkRescheduleAction(header, overdue);
         });
         this.renderTaskList(section, overdue);
       }
-      return;
-    }
 
-    if (this.mode === "upcoming") {
-      const today = todayIso();
-      const upcomingRange = this.calendarService.getUpcomingRange(today);
-      this.ensureCalendarRangeLoaded(this.calendarService.getTaskViewCalendarRange(today));
-      const groups = groupByDueDate(
-        active.filter((task) => isAfterToday(task.due))
-      );
-      const taskGroups = new Map(groups);
+      const groups = new Map(groupByDueDate(active.filter(task => task.due && task.due >= today)));
       const dates = collectUpcomingSectionDates(
-        taskGroups.keys(),
-        this.calendarService.getEventDatesInRange(upcomingRange)
+        [today, addDaysIso(1), ...groups.keys()],
+        this.calendarService.getEventDatesInRange(range)
       );
-
       for (const date of dates) {
-        const tasks = taskGroups.get(date) || [];
-        const section = this.createSection(parent, formatGroupHeader(date), tasks.length);
-        this.enableDueDateDrop(section, date);
+        const tasks = this.sortTasks(groups.get(date) || []);
+        const title = formatGroupHeader(date);
+        const section = this.createSection(parent, title, null, header => {
+          const add = header.createEl("button", {
+            cls: "belki-day-add", attr: { "aria-label": "Add task for " + title, type: "button" }
+          });
+          createBelkiIcon(add, "add", { size: 18 });
+          add.onclick = () => this.openContextualTaskComposer({ defaultDue: date });
+        });
+        section.dataset.due = date;
         this.renderCalendarEventsForDate(section, date);
-        this.renderTaskList(section, this.sortTasks(tasks));
-      }
-
-      if (dates.length === 0) {
-        this.renderEmptySection(parent, "No upcoming tasks.");
+        if (tasks.length) {
+          this.renderTaskList(section, this.settings.sortMode === "smart" ? orderDayTasks(tasks) : tasks);
+        }
       }
       return;
     }
@@ -1583,13 +1587,13 @@ export class TaskBoardView extends ItemView {
   private createSection(
     parent: HTMLElement,
     title: string,
-    count: number,
+    count: number | null,
     renderHeaderAction?: (header: HTMLElement) => void
   ): HTMLElement {
     const section = parent.createDiv({ cls: "belki-section" });
     const header = section.createDiv({ cls: "belki-section-header" });
     header.createEl("h2", { text: title });
-    header.createSpan({ cls: "belki-section-count", text: String(count) });
+    if (count !== null) header.createSpan({ cls: "belki-section-count", text: String(count) });
     renderHeaderAction?.(header);
     return section;
   }
@@ -1811,192 +1815,9 @@ export class TaskBoardView extends ItemView {
     }
   }
 
-  private enableTodayDrop(section: HTMLElement): void {
-    section.addClass("belki-drop-zone");
-    section.addEventListener("dragover", (event) => {
-      const task = this.getDraggedTask(event);
-      if (!task || task.completed || isToday(task.due) || !isBeforeToday(task.due)) {
-        return;
-      }
-
-      event.preventDefault();
-      section.addClass("is-drop-target");
-      if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = "move";
-      }
-    });
-    section.addEventListener("dragleave", (event) => {
-      if (
-        event.relatedTarget instanceof Node &&
-        section.contains(event.relatedTarget)
-      ) {
-        return;
-      }
-
-      section.removeClass("is-drop-target");
-    });
-    section.addEventListener("drop", (event) => {
-      const task = this.getDraggedTask(event);
-      this.clearDropTargets();
-      if (!task || task.completed || isToday(task.due) || !isBeforeToday(task.due)) {
-        return;
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-      void this.store.updateTask(task.id, { due: todayIso() });
-    });
-  }
-
-  private enableProjectDrop(button: HTMLElement, project: string): void {
-    button.addClass("belki-project-drop-zone");
-    button.dataset.project = project;
-    button.addEventListener("dragover", (event) => {
-      const task = this.getDraggedTask(event);
-      if (!task || task.completed || normalizeTaskProject(task.project) === project) {
-        return;
-      }
-
-      event.preventDefault();
-      button.addClass("is-drop-target");
-      if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = "move";
-      }
-    });
-    button.addEventListener("dragleave", (event) => {
-      if (
-        event.relatedTarget instanceof Node &&
-        button.contains(event.relatedTarget)
-      ) {
-        return;
-      }
-
-      button.removeClass("is-drop-target");
-    });
-    button.addEventListener("drop", (event) => {
-      const task = this.getDraggedTask(event);
-      this.clearDropTargets();
-      if (!task || task.completed || normalizeTaskProject(task.project) === project) {
-        return;
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-      void this.store.updateTask(task.id, { project });
-    });
-  }
-
-  private enableDueDateDrop(section: HTMLElement, due: string): void {
-    section.addClass("belki-date-drop-zone");
-    section.dataset.due = due;
-    section.addEventListener("dragover", (event) => {
-      const task = this.getDraggedTask(event);
-      if (!task || task.completed || task.due === due) {
-        return;
-      }
-
-      event.preventDefault();
-      section.addClass("is-drop-target");
-      if (event.dataTransfer) {
-        event.dataTransfer.dropEffect = "move";
-      }
-    });
-    section.addEventListener("dragleave", (event) => {
-      if (
-        event.relatedTarget instanceof Node &&
-        section.contains(event.relatedTarget)
-      ) {
-        return;
-      }
-
-      section.removeClass("is-drop-target");
-    });
-    section.addEventListener("drop", (event) => {
-      const task = this.getDraggedTask(event);
-      this.clearDropTargets();
-      if (!task || task.completed || task.due === due) {
-        return;
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-      void this.store.updateTask(task.id, { due });
-    });
-  }
-
-  private clearDropTargets(): void {
-    this.containerEl
-      .querySelectorAll<HTMLElement>(".is-drop-target, .is-drop-available")
-      .forEach((element) => {
-        element.removeClass("is-drop-target");
-        element.removeClass("is-drop-available");
-      });
-  }
-
-  private showDropTargets(task: BelkiTask): void {
-    this.clearDropTargets();
-    for (const projectTarget of Array.from(
-      this.containerEl.querySelectorAll<HTMLElement>(".belki-project-drop-zone")
-    )) {
-      if (normalizeTaskProject(task.project) !== projectTarget.dataset.project) {
-        projectTarget.addClass("is-drop-available");
-      }
-    }
-
-    if (!task.completed && !isToday(task.due) && isBeforeToday(task.due)) {
-      this.containerEl
-        .querySelector<HTMLElement>(".belki-drop-zone")
-        ?.addClass("is-drop-available");
-    }
-
-    for (const dateTarget of Array.from(
-      this.containerEl.querySelectorAll<HTMLElement>(".belki-date-drop-zone")
-    )) {
-      if (task.due !== dateTarget.dataset.due) {
-        dateTarget.addClass("is-drop-available");
-      }
-    }
-  }
-
-  private createDragImage(row: HTMLElement): HTMLElement {
-    const dragImage = row.cloneNode(true) as HTMLElement;
-    dragImage.addClass("belki-drag-preview");
-    dragImage.setCssStyles({
-      position: "absolute",
-      top: "-9999px",
-      left: "-9999px",
-      width: `${row.offsetWidth}px`
-    });
-    activeDocument.body.appendChild(dragImage);
-    return dragImage;
-  }
-
-  private getDraggedTask(event: DragEvent): BelkiTask | undefined {
-    const taskId =
-      this.draggedTaskId ||
-      event.dataTransfer?.getData("application/x-belki-task-id") ||
-      event.dataTransfer?.getData("text/plain");
-    if (!taskId) {
-      return undefined;
-    }
-
-    return this.store.getTasks().find((task) => task.id === taskId);
-  }
-
-  private hasDragTarget(task: BelkiTask): boolean {
-    if (task.completed) {
-      return false;
-    }
-
-    const canMoveToToday = !isToday(task.due) && isBeforeToday(task.due);
-    const canMoveToUpcomingDate =
-      this.mode === "upcoming" &&
-      this.getUpcomingDropDates().some((date) => date !== task.due);
-    const currentProject = normalizeTaskProject(task.project);
-    const canMoveToProject = this.getActiveProjects()
-      .some((project) => project !== currentProject);
-
-    return canMoveToToday || canMoveToUpcomingDate || canMoveToProject;
+  private enableProjectDrop(target: HTMLElement, project: string): void {
+    target.addClass("belki-project-drop-zone");
+    target.dataset.project = project;
   }
 
   private renderEmptySection(parent: HTMLElement, text: string): void {
@@ -2058,34 +1879,36 @@ export class TaskBoardView extends ItemView {
       }
     });
     createBelkiIcon(dragHandle, "dragHandle");
-    if (task.completed || !this.hasDragTarget(task)) {
+    if (task.completed) {
       dragHandle.addClass("is-disabled");
-      dragHandle.setAttr("disabled", "true");
+      dragHandle.disabled = true;
     } else {
-      dragHandle.setAttr("draggable", "true");
-      dragHandle.addEventListener("click", (event) => {
-        event.preventDefault();
+      dragHandle.onclick = event => {
         event.stopPropagation();
-      });
-      dragHandle.addEventListener("dragstart", (event) => {
-        event.stopPropagation();
-        this.draggedTaskId = task.id;
-        const dragImage = this.createDragImage(row);
-        row.addClass("is-dragging");
-        event.dataTransfer?.setData("application/x-belki-task-id", task.id);
-        event.dataTransfer?.setData("text/plain", task.id);
-        if (event.dataTransfer) {
-          event.dataTransfer.effectAllowed = "move";
-          event.dataTransfer.setDragImage(dragImage, 24, 24);
-        }
-        this.showDropTargets(task);
-        window.setTimeout(() => dragImage.remove(), 0);
-      });
-      dragHandle.addEventListener("dragend", () => {
-        this.draggedTaskId = null;
-        row.removeClass("is-dragging");
-        this.clearDropTargets();
-      });
+        if (event.detail === 0) this.toggleTaskActionMenu(task, dragHandle);
+      };
+      dragHandle.onpointerdown = event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        this.cancelDrag?.();
+        this.cancelDrag = startTaskDrag(event, this.containerEl, row, task, async target => {
+          try {
+            if ("project" in target) {
+              await this.store.updateTask(task.id, { project: target.project });
+            } else if ("orderedIds" in target) {
+              if (this.settings.sortMode !== "smart" && target.orderedIds.length) {
+                this.settings.sortMode = "smart";
+                await this.saveSettings();
+                new Notice("Switched to Smart sorting to keep your order.");
+              }
+              await this.store.moveTask(task.id, target.due, target.orderedIds, target.beforeId);
+            } else {
+              await this.store.updateTask(task.id, { due: target.due });
+            }
+          } catch {
+            new Notice("Couldn’t move the task. Please try again.");
+          }
+        });
+      };
     }
 
     const checkbox = row.createEl("button", {
@@ -2124,10 +1947,11 @@ export class TaskBoardView extends ItemView {
     }
 
     const meta = content.createDiv({ cls: "belki-task-meta" });
-    if (task.due) {
+    const inDay = this.mode === "upcoming" && !isBeforeToday(task.due);
+    if (task.due && (!inDay || task.repeat)) {
       const dateSpan = meta.createSpan({
         cls: `belki-task-date${isBeforeToday(task.due) ? " is-overdue" : ""}`,
-        text: formatDueChip(task.due)
+        text: inDay && task.repeat ? getRepeatChipLabel(task.repeat) : formatDueChip(task.due)
       });
       if (task.repeat) {
         createBelkiIcon(dateSpan, "recurring", { className: "belki-task-repeat-icon" });
@@ -2183,7 +2007,7 @@ export class TaskBoardView extends ItemView {
       });
     }
 
-    if (!task.completed && task.completedOccurrences && task.completedOccurrences.length > 0) {
+    if (!inDay && !task.completed && task.completedOccurrences && task.completedOccurrences.length > 0) {
       const last = task.completedOccurrences[task.completedOccurrences.length - 1];
       const lastSpan = meta.createSpan({ cls: "belki-task-last-completed" });
       createBelkiIcon(lastSpan, "completed", { className: "belki-chip-icon" });
@@ -2451,10 +2275,6 @@ export class TaskBoardView extends ItemView {
       return this.getInboxTasks(active);
     }
 
-    if (this.mode === "today") {
-      return this.getTodayTasks(active);
-    }
-
     if (this.mode === "upcoming") {
       return this.getUpcomingTasks(active);
     }
@@ -2541,21 +2361,6 @@ export class TaskBoardView extends ItemView {
     ));
   }
 
-  private getTodayTasks(tasks: BelkiTask[]): BelkiTask[] {
-    const today = todayIso();
-    return [
-      ...tasks.filter((task) => task.due === today),
-      ...this.getOverdueTasks(tasks)
-    ]
-      .sort((a, b) => {
-        if (a.due && b.due && a.due !== b.due) {
-          return compareIsoDates(b.due, a.due);
-        }
-
-        return this.compareTasks(a, b);
-      });
-  }
-
   private getOverdueTasks(tasks: BelkiTask[]): BelkiTask[] {
     return getVisibleOverdueTasksForBulkReschedule(
       tasks,
@@ -2584,30 +2389,8 @@ export class TaskBoardView extends ItemView {
   }
 
   private getUpcomingTasks(tasks: BelkiTask[]): BelkiTask[] {
-    return tasks
-      .filter((task) => isAfterToday(task.due))
-      .sort((a, b) => {
-        if (a.due && b.due && a.due !== b.due) {
-          return compareIsoDates(a.due, b.due);
-        }
-
-        return this.compareTasks(a, b);
-      });
-  }
-
-  private getUpcomingDropDates(): string[] {
-    const taskDates = [...new Set(
-      this.store
-        .getTasks()
-        .filter((task) => !task.completed && isAfterToday(task.due))
-        .map((task) => task.due)
-        .filter((due): due is string => Boolean(due))
-    )];
-    const calendarDates = this.calendarService.getEventDatesInRange(
-      this.calendarService.getUpcomingRange(todayIso())
-    );
-
-    return [...new Set([...taskDates, ...calendarDates])].sort(compareIsoDates);
+    const today = todayIso();
+    return [...this.getOverdueTasks(tasks), ...tasks.filter(task => task.due && task.due >= today)];
   }
 
   private sortTasks(tasks: BelkiTask[]): BelkiTask[] {
@@ -2621,9 +2404,6 @@ export class TaskBoardView extends ItemView {
   private getTitle(): string {
     if (this.mode === "inbox") {
       return "Inbox";
-    }
-    if (this.mode === "today") {
-      return "Today";
     }
     if (this.mode === "upcoming") {
       return "Upcoming";
@@ -2864,10 +2644,7 @@ export class TaskBoardView extends ItemView {
     if (task.completed) {
       this.mode = "completed";
       this.selectedProject = null;
-    } else if (task.due === todayIso() || this.isInSelectedOverdueRange(task)) {
-      this.mode = "today";
-      this.selectedProject = null;
-    } else if (task.due && isAfterToday(task.due)) {
+    } else if (task.due && (task.due >= todayIso() || this.isInSelectedOverdueRange(task))) {
       this.mode = "upcoming";
       this.selectedProject = null;
     } else if (!normalizeTaskProject(task.project)) {
@@ -3064,14 +2841,14 @@ function formatGroupHeader(value: string): string {
   const weekday = formatWeekday(value);
 
   if (value === todayIso()) {
-    return `${day} - Today - ${weekday}`;
+    return `Today · ${day}`;
   }
 
   if (value === addDaysIso(1)) {
-    return `${day} - Tomorrow - ${weekday}`;
+    return `Tomorrow · ${day}`;
   }
 
-  return `${day} - ${weekday}`;
+  return `${weekday} · ${day}`;
 }
 
 function formatCompletedHeader(date: string): string {
@@ -3112,15 +2889,6 @@ function parseIsoDate(value: string): Date | null {
   }
 
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-}
-
-function addDaysIso(offset: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function groupByDueDate(tasks: BelkiTask[]): Array<[string, BelkiTask[]]> {

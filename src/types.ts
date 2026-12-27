@@ -98,7 +98,6 @@ export type TaskPatch = Partial<Omit<BelkiTask, "id" | "order">>;
 
 export type BoardViewMode =
   | "inbox"
-  | "today"
   | "upcoming"
   | "projects"
   | "activity"

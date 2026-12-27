@@ -1,0 +1,170 @@
+
+.belki-root .belki-day-add {
+  margin: 0 0 0 auto;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--belki-muted);
+  box-shadow: none;
+  width: 36px;
+  height: 36px;
+}
+
+.belki-root .belki-day-add:hover {
+  background: var(--belki-hover);
+}
+
+.belki-root [data-due].belki-section {
+  margin-bottom: 20px;
+}
+
+.belki-root .belki-task-meta:empty {
+  display: none;
+}
+
+.belki-root .belki-task-drag-handle:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  opacity: 0.75;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.belki-root .belki-task-drag-handle:hover {
+  opacity: 1;
+  color: var(--text-accent);
+}
+
+.belki-root .belki-insert-before {
+  box-shadow: inset 0 2px var(--interactive-accent);
+}
+
+.belki-root .belki-insert-after {
+  box-shadow: inset 0 -2px var(--interactive-accent);
+}
+
+.belki-moving-task,
+.belki-drop-days {
+  position: fixed;
+  z-index: 10000;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-s);
+}
+
+.belki-moving-task {
+  z-index: 10001;
+  pointer-events: none;
+  max-width: min(80vw, 320px);
+  padding: 8px 14px;
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.belki-drop-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 4px;
+  user-select: none;
+}
+
+.belki-drop-days > div {
+  padding: 6px 0;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  font-size: var(--font-ui-smaller);
+  border-radius: 6px;
+}
+
+.belki-drop-days strong {
+  font-size: var(--font-ui-medium);
+}
+
+.belki-drop-days .is-drop-target {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.belki-root.belki-compact .belki-main {
+  padding: 18px 14px;
+}
+
+.belki-root.belki-compact .belki-sidebar-top {
+  display: none;
+}
+
+.belki-compact .belki-main h1 {
+  font-size: 22px;
+}
+
+.belki-compact .belki-main-header,
+.belki-compact .belki-section-header {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .belki-root .belki-task-row:has(.belki-task-drag-handle:not(:disabled)) {
+    grid-template-columns: 24px minmax(0, 1fr) 32px 32px;
+    gap: 6px;
+  }
+
+  .belki-root .belki-task-row .belki-task-drag-handle:not(:disabled) {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    width: 32px;
+    height: 44px;
+    margin: -10px 0;
+  }
+
+  .belki-root .belki-task-row:has(.belki-task-drag-handle:not(:disabled)) .belki-task-actions {
+    grid-column: 4;
+  }
+
+  .belki-root .belki-day-add {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.belki-date-input {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+}
+
+.belki-date-input input[type=text],
+.belki-date-input button {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  min-height: 34px;
+  font-size: var(--font-ui-small);
+}
+
+.belki-date-input button[hidden] {
+  display: none;
+}
+
+.belki-date-input button:enabled {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.is-mobile .belki-date-input input[type=text],
+.is-mobile .belki-date-input button {
+  min-height: 44px;
+}

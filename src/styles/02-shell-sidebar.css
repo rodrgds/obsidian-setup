@@ -391,7 +391,7 @@ button.belki-project-button.is-active {
 }
 
 .belki-root.is-sidebar-collapsed .belki-nav-label,
-.belki-root.is-sidebar-collapsed .belki-add-text,
+.belki-root.is-sidebar-collapsed .belki-add-sidebar .belki-add-text,
 .belki-root.is-sidebar-collapsed .belki-add-shortcut,
 .belki-root.is-sidebar-collapsed .belki-count {
   display: none;

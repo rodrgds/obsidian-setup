@@ -385,7 +385,7 @@ export default class BelkiPlugin extends Plugin {
     if (leaves.length > 0) {
       const view = leaves[0].view;
       if (view instanceof TaskBoardView) {
-        view.openToday();
+        view.openUpcoming();
       }
       this.app.workspace.setActiveLeaf(leaves[0], { focus: true });
       return;
@@ -454,8 +454,8 @@ export default class BelkiPlugin extends Plugin {
   }
 
   private openQuickAddModal(): void {
-    new QuickAddModal(this.app, async (title) => {
-      await this.store.createTask({ title });
+    new QuickAddModal(this.app, async (title, due) => {
+      await this.store.createTask({ title, due });
       new Notice("Task added to Inbox");
     }).open();
   }
