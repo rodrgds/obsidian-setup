@@ -14,3 +14,16 @@ export function collectUpcomingSectionDates(
 ): string[] {
   return getCalendarTaskDateUnion(taskDates, calendarDates);
 }
+
+export function upcomingCalendarEvents(events: CalendarEvent[], now = Date.now()) {
+  let nextExpiry = Infinity;
+  const visible = events.filter(event => {
+    if (event.allDay || !event.end) return true;
+    const expiresAt = Date.parse(event.end) + 60 * 60 * 1000;
+    if (!Number.isFinite(expiresAt)) return true;
+    if (expiresAt <= now) return false;
+    nextExpiry = Math.min(nextExpiry, expiresAt);
+    return true;
+  });
+  return { events: visible, nextExpiry };
+}

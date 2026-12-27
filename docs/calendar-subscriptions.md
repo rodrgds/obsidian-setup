@@ -6,7 +6,7 @@ This is a live subscription, not a one-time import. When the remote feed changes
 
 ## What It Does
 
-- Shows iCal events in Upcoming date sections.
+- Shows iCal events in Upcoming date sections. Timed events disappear from Upcoming one hour after they end. All-day events stay visible throughout the day.
 - Keeps Tasks & Goals tasks and calendar events separate.
 - Supports multiple private or public iCal feeds.
 - Supports Google Calendar private iCal links, Apple/iCloud Calendar iCal feeds, and other HTTPS or `webcal://` iCal feeds.

@@ -2,6 +2,7 @@ import { googleEventRef } from "../src/calendar/meetingLinks";
 import { parseCalendarSnapshot } from "../src/calendar/vaultCalendar";
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
+import { upcomingCalendarEvents } from "../src/calendar/calendarGrouping";
 import { CalendarCache } from "../src/calendar/calendarCache";
 import type {
   CalendarFetchRange,
@@ -638,6 +639,36 @@ test("filters enabled calendar definitions", () => {
     { id: "a", name: "A", color: "#111111", enabled: true, maskedUrl: "x", loading: false, consecutiveFailureCount: 0 },
     { id: "b", name: "B", color: "#222222", enabled: false, maskedUrl: "x", loading: false, consecutiveFailureCount: 0 }
   ]).map((item) => item.id), ["a"]);
+});
+
+test("Upcoming drops finished meetings after one hour without changing the source calendar", () => {
+  const events = parseIcalFeed(ics([
+    eventLines("early", "Early", "20260307T090000Z", "20260307T100000Z"),
+    eventLines("ongoing", "Ongoing", "20260307T103000Z", "20260307T113000Z"),
+    eventLines("later", "Later", "20260307T133000Z", "20260307T140000Z")
+  ]), feed, range).events;
+  const cutoff = Date.parse("2026-03-07T11:00:00Z");
+  const before = upcomingCalendarEvents(events, cutoff - 1);
+  assert.equal(before.events.length, 3);
+  assert.equal(before.nextExpiry, cutoff);
+  const after = upcomingCalendarEvents(events, cutoff);
+  assert.deepEqual(after.events.map(event => event.uid), ["ongoing", "later"]);
+  assert.equal(after.nextExpiry, Date.parse("2026-03-07T12:30:00Z"));
+  assert.equal(events.length, 3);
+});
+
+test("Upcoming keeps all-day events and entries without a usable end time", () => {
+  const [base] = parseIcalFeed(ics([
+    eventLines("base", "Base", "20260307T090000Z", "20260307T100000Z")
+  ]), feed, range).events;
+  const events = [
+    { ...base, allDay: true, start: "2026-03-07", end: "2026-03-08" },
+    { ...base, end: undefined },
+    { ...base, end: "invalid" }
+  ];
+  const result = upcomingCalendarEvents(events, Date.parse("2026-03-08T02:00:00Z"));
+  assert.deepEqual(result.events, events);
+  assert.equal(result.nextExpiry, Infinity);
 });
 
 test("event strip visible row count collapses to three rows", () => {

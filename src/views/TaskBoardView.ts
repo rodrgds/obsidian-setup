@@ -285,14 +285,16 @@ export class TaskBoardView extends ItemView {
     this.registerEvent(vault.on("delete", updateGoals));
     this.registerEvent(vault.on("rename", updateGoals));
     let date = todayIso();
-    const updateDay = () => {
-      if (date !== todayIso() && !this.composerOpen && !this.sheet) {
+    const updateClock = () => {
+      if (date !== todayIso() && !this.composerOpen && !this.sheet && !this.searchOpen) {
         date = todayIso();
         this.renderPreservingMainScroll();
+      } else if (this.mode === "upcoming") {
+        this.refreshExpiredCalendarStrips();
       }
     };
-    this.registerInterval(window.setInterval(updateDay, 60_000));
-    this.registerDomEvent(document, "visibilitychange", updateDay);
+    this.registerInterval(window.setInterval(updateClock, 60_000));
+    this.registerDomEvent(this.containerEl.ownerDocument, "visibilitychange", updateClock);
     this.unsubscribe = this.store.subscribe(() => {
       if (this.suppressNextStoreRender) {
         this.suppressNextStoreRender = false;
@@ -1460,9 +1462,22 @@ export class TaskBoardView extends ItemView {
     return section;
   }
 
-  private renderCalendarEventsForDate(section: HTMLElement, date: string): void {
+  private refreshExpiredCalendarStrips(): void {
+    // Update just the affected strip so typing, open menus and task drags survive.
+    const now = Date.now();
+    for (const strip of this.containerEl.querySelectorAll<HTMLElement>(".belki-calendar-event-strip[data-expires-at]")) {
+      if (Number(strip.dataset.expiresAt) > now) continue;
+      const section = strip.parentElement;
+      if (!section?.dataset.due) continue;
+      const replacement = this.renderCalendarEventsForDate(section, section.dataset.due);
+      if (replacement) strip.replaceWith(replacement);
+      else strip.remove();
+    }
+  }
+
+  private renderCalendarEventsForDate(section: HTMLElement, date: string): HTMLElement | null {
     const events = this.calendarService.getEventsForDate(date);
-    renderCalendarEventStrip(section, {
+    return renderCalendarEventStrip(section, {
       date,
       events,
       feedById: new Map(this.calendarService.getFeeds().map((feed) => [feed.id, feed])),

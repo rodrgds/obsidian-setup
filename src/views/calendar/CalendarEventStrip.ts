@@ -1,5 +1,6 @@
 import type { CalendarEvent } from "../../calendar/calendarTypes";
 import type { IcalCalendarFeed } from "../../calendar/calendarTypes";
+import { upcomingCalendarEvents } from "../../calendar/calendarGrouping";
 import { visibleCalendarEventCount } from "../../calendar/calendarUtils";
 import { renderCalendarEventRow } from "./CalendarEventRow";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
@@ -18,20 +19,23 @@ export function renderCalendarEventStrip(
   parent: HTMLElement,
   options: CalendarEventStripOptions
 ): HTMLElement | null {
-  if (options.events.length === 0) {
+  const { events, nextExpiry } = upcomingCalendarEvents(options.events);
+  if (events.length === 0) {
     return null;
   }
 
-  const canCollapse = options.events.length > DEFAULT_VISIBLE_EVENT_COUNT;
-  const visibleEvents = options.events.slice(
+  const canCollapse = events.length > DEFAULT_VISIBLE_EVENT_COUNT;
+  const visibleEvents = events.slice(
     0,
-    visibleCalendarEventCount(options.events.length, options.expanded, DEFAULT_VISIBLE_EVENT_COUNT)
+    visibleCalendarEventCount(events.length, options.expanded, DEFAULT_VISIBLE_EVENT_COUNT)
   );
-  const hiddenCount = options.events.length - DEFAULT_VISIBLE_EVENT_COUNT;
+  const hiddenCount = events.length - DEFAULT_VISIBLE_EVENT_COUNT;
 
   const strip = parent.createDiv({
     cls: `belki-calendar-event-strip${canCollapse ? " has-overflow" : ""}`
   });
+
+  if (Number.isFinite(nextExpiry)) strip.dataset.expiresAt = String(nextExpiry);
 
   if (canCollapse) {
     const toggle = strip.createEl("button", {
