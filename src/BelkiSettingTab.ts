@@ -115,7 +115,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Data folder")
-      .setDesc("Folder where Tasks & Goals stores tasks and attachments.")
+      .setDesc("Supporting files for daily tasks, attachments and calendar sync. Move these files before changing the folder.")
       .addText((text) => {
         let draftPath = this.plugin.settings.dataFolderPath;
         const commitPathChange = async () => {
@@ -170,8 +170,8 @@ export class BelkiSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Daily Notes").setHeading();
 
     new Setting(containerEl)
-      .setName("Enable Daily Notes integration")
-      .setDesc("Show tasks completed on the date of the active daily note.")
+      .setName("Show completion reports")
+      .setDesc("Enable the optional completed-task report. Daily checkboxes work independently.")
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.dailyNotesIntegrationEnabled)

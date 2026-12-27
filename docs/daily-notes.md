@@ -1,12 +1,8 @@
-# Daily Notes
+# Daily notes
 
-Tasks & Goals can show completed tasks for the active daily note date.
+Dated tasks live in the notes themselves. Edit a top-level checkbox or its tags and Upcoming picks up the change. See [Markdown storage](markdown-storage.md) for examples and migration details.
 
-By default, the integration is non-invasive: Tasks & Goals can show the list in its own panel or in a code block you add manually. If you enable auto-insert in settings, Tasks & Goals can append that code block to daily notes that do not already have it.
-
----
-
-## How to use it
+## Optional completion reports
 
 ### Tasks & Goals panel
 

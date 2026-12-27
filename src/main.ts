@@ -1,3 +1,4 @@
+import { taskMarkers } from "./storage/taskMarkers";
 import { installMobileCapture } from "./views/mobileCapture";
 import { openMobileTaskSheet } from "./views/MobileTaskSheet";
 import { installNavigation } from "./navigation";
@@ -67,6 +68,7 @@ export default class BelkiPlugin extends Plugin {
     await this.loadSettings();
 
     this.store = new TaskStore(this.app, this.settings);
+    this.registerEditorExtension(taskMarkers(path => this.store.isTaskStorageFile(path)));
     this.calendarService = new CalendarService({
       settings: this.settings,
       provider: new IcalCalendarProvider(),
@@ -534,6 +536,7 @@ export default class BelkiPlugin extends Plugin {
     if (target === "mobile-sheet") {
       if (this.globalSheet) return this.globalSheet.focus();
       this.globalSheet = openMobileTaskSheet(this.app, {
+        defaultDue: this.store.dateForNote(this.app.workspace.getActiveFile()?.path ?? ""),
         projects: this.getProjectNames().filter(p => !this.settings.archivedProjects.includes(p)),
         labels: this.getLabelNames(),
         labelColors: this.settings.labelColors,
@@ -560,7 +563,7 @@ export default class BelkiPlugin extends Plugin {
     new QuickAddModal(this.app, this.getLabelNames(), projects, async input => {
       await this.store.createTask(input);
       new Notice("Task added to " + (input.project || "Inbox"));
-    }).open();
+    }, this.store.dateForNote(this.app.workspace.getActiveFile()?.path ?? "")).open();
   }
 
   private async insertActiveDailyNoteCompletedBlock(): Promise<void> {
@@ -701,6 +704,9 @@ export default class BelkiPlugin extends Plugin {
       try {
         await this.store.load();
         this.storeInitialized = true;
+        if (toPluginData(await this.loadData()).settings.dataFolderPath === "_belki_files") {
+          await this.saveSettings();
+        }
         void this.loadVaultCalendar();
         void this.calendarService.refreshStartup();
       } catch (error) {

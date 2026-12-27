@@ -7,7 +7,7 @@ Choose **Open Tasks & Goals** in a new tab. If you sync your plugin files, resta
 Tap the list icon above Obsidian’s **+**. The keyboard opens with the task name focused. Type a date or repeat rule, such as `Water plants every Friday`, then tap the arrow to save. Scroll the toolbar sideways for more options.
 
 - In **Upcoming**, tap for today or drag the button onto a day to prefill the date. Nothing is saved until you submit.
-- In a project, new tasks are private to the vault. When reading a note, the button opens the Inbox composer.
+- In a project, new tasks are private to the vault. In a daily note the button uses that date. Elsewhere it defaults to Inbox.
 - The **Quick Add Task** command opens the same sheet.
 
 Pull down to dismiss quick add or task details. A short pull springs back. If you have unsaved edits in task details, choose **Save** or **Cancel** first.

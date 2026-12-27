@@ -15,7 +15,7 @@ import {
   SORT_MODES
 } from "./types";
 
-export const DEFAULT_DATA_FOLDER_PATH = "_belki_files";
+export const DEFAULT_DATA_FOLDER_PATH = "_setup";
 
 export interface BelkiSettings {
   tasksFilePath: string;
@@ -156,7 +156,7 @@ export function normalizeDataFolderPath(value: string | undefined): string {
   const normalized = normalizePath(trimmed || DEFAULT_DATA_FOLDER_PATH)
     .replace(/^\/+/, "")
     .replace(/\/+$/, "");
-  return normalized || DEFAULT_DATA_FOLDER_PATH;
+  return normalized === "_belki_files" ? DEFAULT_DATA_FOLDER_PATH : normalized || DEFAULT_DATA_FOLDER_PATH;
 }
 
 export function normalizeSortMode(value: string | undefined): BelkiSortMode {

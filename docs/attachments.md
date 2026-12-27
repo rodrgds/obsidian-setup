@@ -15,7 +15,7 @@ Open the task detail view. Scroll to the **Attachments** section. Click **+ Add 
 Attachments are copied into the vault at:
 
 ```
-_belki_files/Attachments/<task-id>/filename.ext
+_setup/Attachments/<task-id>/filename.ext
 ```
 
 The path uses your configured data folder. Attachments are referenced from the task file using the vault path.

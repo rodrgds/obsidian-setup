@@ -1,18 +1,15 @@
 import { App, normalizePath, Notice, TAbstractFile, TFile, TFolder } from "obsidian";
 import { formatDueDateChip, todayIso } from "./dateUtils";
 import { parseTaskDocument } from "./parser";
-import { serializeTaskDocument } from "./serializer";
+import { dateAt, migrateNotes, planNotes, readNotes, type Layout, type Snapshot } from "./storage/noteTasks";
+import { commitNotes } from "./storage/noteIO";
 import { applyRepeatCompletion } from "./repeatUtils";
 import { BelkiSettings, normalizeDataFolderPath } from "./settings";
-import { BelkiTask, CreateTaskInput, ParsedTaskDocument, TaskPatch } from "./types";
+import { BelkiTask, CreateTaskInput, TaskPatch } from "./types";
 import { dedupeLabels, normalizeLabelName } from "./labels";
-import { DEMO_MAIN_CONTENT, buildDemoSeedData } from "./demoData";
 import { normalizeTaskProject } from "./projects";
 import { createDuplicateTaskPlan } from "./taskDuplication";
-import {
-  cleanupCopiedDuplicateAttachments,
-  copyDuplicateTaskAttachments
-} from "./taskAttachmentDuplication";
+import { cleanupCopiedDuplicateAttachments, copyDuplicateTaskAttachments } from "./taskAttachmentDuplication";
 import {
   attachmentPathCandidate,
   numberedAttachmentPathCandidate,
@@ -21,13 +18,8 @@ import {
 } from "./storage/attachmentPaths";
 import {
   attachmentsDirForRoot,
-  dataDirForRoot,
-  isMonthlyDataFileName,
-  isMonthlyDataFilePath,
-  legacyBackupPathCandidate,
-  mainFilePathForRoot,
-  monthlyDataFilePath,
-  taskAttachmentFolderPath
+  taskAttachmentFolderPath,
+  isMonthlyDataFilePath
 } from "./storage/storagePaths";
 import {
   ensureIndexedPath,
@@ -41,13 +33,17 @@ import { createDeleteTaskPlan } from "./taskDeletion";
 type Listener = () => void;
 
 export class TaskStore {
-  private documents = new Map<string, ParsedTaskDocument>();
+  private snapshot?: Snapshot;
+  private queue: Promise<void> = Promise.resolve();
   private tasks: BelkiTask[] = [];
   private listeners = new Set<Listener>();
   private warnedStorageIssues = new Set<string>();
   private writingPaths = new Set<string>();
 
-  constructor(private app: App, private settings: BelkiSettings) {}
+  constructor(
+    private app: App,
+    private settings: BelkiSettings
+  ) {}
 
   get filePath(): string {
     return normalizePath(this.settings.tasksFilePath);
@@ -57,12 +53,28 @@ export class TaskStore {
     return normalizeDataFolderPath(this.settings.dataFolderPath);
   }
 
-  get mainFilePath(): string {
-    return mainFilePathForRoot(this.rootDir);
+  private get layout(): Layout {
+    const core = (
+      this.app as App & {
+        internalPlugins?: {
+          getPluginById(id: string): { instance?: { options?: { folder?: string } } } | undefined;
+        };
+      }
+    ).internalPlugins;
+    const folder = core?.getPluginById("daily-notes")?.instance?.options?.folder ?? "daily";
+    return {
+      folder: folder.replace(/^\/+|\/+$/g, ""),
+      inbox: "inbox/Tasks.md",
+      metadata: this.rootDir + "/tasks.json"
+    };
   }
 
-  get dataDir(): string {
-    return dataDirForRoot(this.rootDir);
+  dateForNote(path: string) {
+    return dateAt(path, this.layout);
+  }
+
+  private pathFor(due?: string): string {
+    return due ? normalizePath(this.layout.folder + "/" + due + ".md") : this.layout.inbox;
   }
 
   get attachmentsDir(): string {
@@ -74,11 +86,8 @@ export class TaskStore {
   }
 
   isTaskStorageFile(path: string): boolean {
-    const normalizedPath = normalizePath(path);
-    return (
-      normalizedPath === this.filePath ||
-      isMonthlyDataFilePath(this.dataDir, normalizedPath)
-    );
+    const layout = this.layout;
+    return path === layout.inbox || path === layout.metadata || !!dateAt(path, layout);
   }
 
   getTasks(): BelkiTask[] {
@@ -91,8 +100,7 @@ export class TaskStore {
 
     for (const task of this.tasks) {
       const completedOnDate =
-        task.completedDate === date ||
-        Boolean(task.completedOccurrences?.includes(date));
+        task.completedDate === date || Boolean(task.completedOccurrences?.includes(date));
       if (!completedOnDate || seen.has(task.id)) {
         continue;
       }
@@ -124,46 +132,119 @@ export class TaskStore {
     };
   }
 
-  async load(): Promise<void> {
-    console.debug("[belki] Loading task storage.", {
-      rootDir: this.rootDir,
-      dataDir: this.dataDir,
-      attachmentsDir: this.attachmentsDir,
-      mainFilePath: this.mainFilePath
-    });
-    await this.ensureTaskStructure();
+  private sequential<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(action);
+    this.queue = result.then(
+      () => {},
+      () => {}
+    );
+    return result;
+  }
 
-    const nextDocuments = new Map<string, ParsedTaskDocument>();
-    const nextTasks: BelkiTask[] = [];
-    let order = 0;
+  load(): Promise<void> {
+    return this.sequential(() => this.readVault());
+  }
 
-    const files = this.getDataFiles();
-    const legacyFile = this.getLegacyTaskFile();
-    if (legacyFile && !files.some((file) => file.path === legacyFile.path)) {
-      files.push(legacyFile);
-    }
-
-    for (const file of files.sort((a, b) => a.path.localeCompare(b.path))) {
-      const content = await this.app.vault.read(file);
-      const document = parseTaskDocument(content, file.path);
-      nextDocuments.set(file.path, document);
-
-      for (const task of document.tasks) {
-        nextTasks.push({
-          ...task,
-          created: task.created || todayIso(),
-          attachments: [...task.attachments],
-          labels: dedupeLabels(task.labels),
-          sourcePath: file.path,
-          order
-        });
-        order += 1;
+  private async readVault(): Promise<void> {
+    const vault = this.app.vault;
+    const layout = this.layout;
+    const notes = new Map<string, string>();
+    const files = vault
+      .getFiles()
+      .filter(
+        (f) =>
+          f.path === layout.inbox ||
+          f.path === layout.metadata ||
+          dateAt(f.path, layout) ||
+          f.path === layout.folder + "/Recurring.md"
+      )
+      .sort((a, b) => a.path.localeCompare(b.path));
+    for (const file of files) notes.set(file.path, await vault.cachedRead(file));
+    let state = readNotes(notes, layout, todayIso());
+    if (!notes.get(layout.metadata)?.trim() && !vault.getAbstractFileByPath(this.rootDir + "/legacy")) {
+      const legacy = await this.legacyTasks();
+      if (legacy.length) {
+        const changes = migrateNotes(state, legacy);
+        await commitNotes(vault, notes, changes, this.writingPaths);
+        state = readNotes(new Map([...notes, ...changes]), layout, state.today);
       }
     }
+    if (state.advance) {
+      const changes = planNotes(state, state.tasks);
+      await commitNotes(vault, state.notes, changes, this.writingPaths);
+      state = readNotes(new Map([...state.notes, ...changes]), layout, state.today);
+    }
+    this.accept(state);
+    if (this.rootDir === "_setup" && state.notes.get(layout.metadata)?.trim()) {
+      await this.archiveLegacyFolder().catch((error) => {
+        new Notice("Tasks loaded. Couldn’t move the old storage folder. Its files are intact.");
+        console.warn("Storage migration", error);
+      });
+    }
+  }
 
-    this.documents = nextDocuments;
-    this.tasks = nextTasks;
+  private async archiveLegacyFolder() {
+    const vault = this.app.vault;
+    const old = vault.getFolderByPath("_belki_files");
+    if (!old || vault.getAbstractFileByPath("_setup/legacy")) return;
+    if (!old.children.length) return;
+    if (old.children.some((child) => !["Data", "main.md", "Calendar", "Attachments"].includes(child.name)))
+      return;
+    // Keep the original Markdown as a recovery copy. Never merge over a synced file.
+    for (const name of ["Attachments", "Calendar"]) {
+      const folder = vault.getFolderByPath(old.path + "/" + name);
+      const target = this.rootDir + "/" + name;
+      if (folder && !vault.getAbstractFileByPath(target)) await vault.rename(folder, target);
+    }
+    await vault.rename(old, "_setup/legacy");
+  }
+
+  private accept(state: Snapshot) {
+    this.snapshot = state;
+    this.tasks = state.tasks.map(cloneTask);
     this.notify();
+  }
+
+  private async legacyTasks() {
+    const vault = this.app.vault;
+    const files = vault
+      .getFiles()
+      .filter(
+        (file) =>
+          file.path === this.filePath ||
+          isMonthlyDataFilePath(this.rootDir + "/Data", file.path) ||
+          (this.rootDir === "_setup" && isMonthlyDataFilePath("_belki_files/Data", file.path))
+      );
+    const legacy: BelkiTask[] = [];
+    for (const file of files) {
+      for (const t of parseTaskDocument(await vault.read(file), file.path).tasks) {
+        legacy.push({
+          ...t,
+          id: /^[a-zA-Z0-9-]+$/.test(t.id) ? t.id : createId(),
+          order: legacy.length,
+          attachments: t.attachments.map((path) =>
+            path.replace(/^_belki_files\/Attachments\//, this.attachmentsDir + "/")
+          )
+        });
+      }
+    }
+    return legacy;
+  }
+
+  private async save(): Promise<void> {
+    if (!this.snapshot) throw Error("Tasks are still loading.");
+    const pending = this.tasks;
+    const before = this.snapshot;
+    try {
+      const changes = planNotes(before, pending);
+      const after = readNotes(new Map([...before.notes, ...changes]), before.layout, todayIso());
+      await commitNotes(this.app.vault, before.notes, changes, this.writingPaths);
+      this.accept(after);
+    } catch (error) {
+      this.accept(before);
+      new Notice("Task couldn’t be saved. Check your notes and try again.");
+      throw error;
+    }
   }
 
   async reloadFromDisk(): Promise<void> {
@@ -171,48 +252,52 @@ export class TaskStore {
   }
 
   async createTask(input: CreateTaskInput): Promise<void> {
-    const title = input.title.trim();
-    if (!title) {
-      return;
-    }
+    return this.sequential(async () => {
+      const title = input.title.trim();
+      if (!title) {
+        return;
+      }
 
-    const created = todayIso();
-    const id = createId();
-    const sourcePath = this.monthlyPathForDate(created);
-    const sourceReady = await this.ensureSourceDocument(sourcePath);
-    if (!sourceReady) {
-      new Notice("Couldn’t create the task data file. Check the console for details.");
-      return;
-    }
-    const attachments = normalizeAttachments(input.attachments || []);
-    for (const file of input.pendingAttachments || []) {
-      const path = await this.copyAttachmentFile(id, file);
-      attachments.push(path);
-    }
+      const created = todayIso();
+      const id = createId();
+      const sourcePath = this.pathFor(input.due);
+      const attachments = normalizeAttachments(input.attachments || []);
+      for (const file of input.pendingAttachments || []) {
+        const path = await this.copyAttachmentFile(id, file);
+        attachments.push(path);
+      }
 
-    this.tasks.push({
-      id,
-      title,
-      completed: false,
-      created,
-      due: normalizeOptional(input.due),
-      deadline: normalizeOptional(input.deadline),
-      project: normalizeTaskProject(input.project),
-      priority: input.priority || "P4",
-      description: normalizeOptional(input.description),
-      labels: normalizeLabels(input.labels || []),
-      attachments: normalizeAttachments(attachments),
-      repeat: input.repeat,
-      parentId: input.parentId,
-      extraProperties: [],
-      order: this.nextOrder(),
-      sourcePath
+      this.tasks = [
+        ...this.tasks,
+        {
+          id,
+          title,
+          completed: false,
+          created,
+          due: normalizeOptional(input.due),
+          deadline: normalizeOptional(input.deadline),
+          project: normalizeTaskProject(input.project),
+          priority: input.priority || "P4",
+          description: normalizeOptional(input.description),
+          labels: normalizeLabels(input.labels || []),
+          attachments: normalizeAttachments(attachments),
+          repeat: input.repeat,
+          parentId: input.parentId,
+          extraProperties: [],
+          order: this.nextOrder(),
+          sourcePath
+        }
+      ];
+
+      await this.save();
     });
-
-    await this.saveSources([sourcePath]);
   }
 
   async updateTask(id: string, patch: TaskPatch): Promise<void> {
+    return this.sequential(() => this.applyTaskUpdate(id, patch));
+  }
+
+  private async applyTaskUpdate(id: string, patch: TaskPatch): Promise<void> {
     const task = this.tasks.find((candidate) => candidate.id === id);
     if (!task) {
       return;
@@ -221,7 +306,6 @@ export class TaskStore {
     const completion = applyRepeatCompletion(task, patch, todayIso());
     const rescheduled = patch.completed && completion.completed === false;
     patch = completion;
-    const sourcePath = task.sourcePath || this.monthlyPathForDate(task.created || todayIso());
     this.tasks = this.tasks.map((candidate) => {
       if (candidate.id !== id) {
         return candidate;
@@ -232,43 +316,39 @@ export class TaskStore {
         ...patch,
         created: "created" in patch ? normalizeOptional(patch.created) : candidate.created,
         due: "due" in patch ? normalizeOptional(patch.due) : candidate.due,
-        deadline:
-          "deadline" in patch ? normalizeOptional(patch.deadline) : candidate.deadline,
-        project:
-          "project" in patch ? normalizeTaskProject(patch.project) : candidate.project,
-        description:
-          "description" in patch
-            ? normalizeOptional(patch.description)
-            : candidate.description,
-        labels:
-          "labels" in patch ? normalizeLabels(patch.labels || []) : candidate.labels,
+        deadline: "deadline" in patch ? normalizeOptional(patch.deadline) : candidate.deadline,
+        project: "project" in patch ? normalizeTaskProject(patch.project) : candidate.project,
+        description: "description" in patch ? normalizeOptional(patch.description) : candidate.description,
+        labels: "labels" in patch ? normalizeLabels(patch.labels || []) : candidate.labels,
         attachments:
-          "attachments" in patch
-            ? normalizeAttachments(patch.attachments || [])
-            : candidate.attachments,
-        sourcePath
+          "attachments" in patch ? normalizeAttachments(patch.attachments || []) : candidate.attachments,
+        sourcePath: this.pathFor("due" in patch ? patch.due : candidate.due)
       };
     });
 
-    await this.saveSources([sourcePath]);
+    await this.save();
     if (rescheduled) {
       new Notice(`Recurring task rescheduled to ${formatDueDateChip(patch.due)}`);
     }
   }
 
   async updateTaskDueDates(taskIds: string[], due: string): Promise<void> {
-    const normalizedDue = normalizeOptional(due);
-    if (!normalizedDue || taskIds.length === 0) {
-      return;
-    }
+    return this.sequential(async () => {
+      const normalizedDue = normalizeOptional(due);
+      if (!normalizedDue || taskIds.length === 0) {
+        return;
+      }
 
-    await this.saveDateChanges(createTaskDueDateUpdatePlan(this.tasks, taskIds, normalizedDue));
+      await this.saveDateChanges(createTaskDueDateUpdatePlan(this.tasks, taskIds, normalizedDue));
+    });
   }
 
   async moveTask(id: string, due: string, orderedIds: string[], beforeId: string | null): Promise<void> {
-    await this.saveDateChanges(
-      createDayMovePlan(this.tasks, id, due, orderedIds, beforeId, this.settings.archivedProjects)
-    );
+    return this.sequential(async () => {
+      await this.saveDateChanges(
+        createDayMovePlan(this.tasks, id, due, orderedIds, beforeId, this.settings.archivedProjects)
+      );
+    });
   }
 
   private async saveDateChanges(plan: TaskDueDateUpdatePlan): Promise<void> {
@@ -276,241 +356,177 @@ export class TaskStore {
       return;
     }
 
-    const previousTasks = this.tasks;
-    const previousDocuments = new Map(this.documents);
-    const changedIds = new Set(plan.changedIds);
-    const changedSources = new Set<string>();
-    for (const task of plan.tasks) {
-      if (changedIds.has(task.id)) {
-        changedSources.add(task.sourcePath || this.monthlyPathForDate(task.created || todayIso()));
-      }
-    }
-
     this.tasks = plan.tasks;
-    try {
-      await this.saveBulkSources([...changedSources], previousTasks, previousDocuments);
-    } catch (error) {
-      this.tasks = previousTasks;
-      this.documents = previousDocuments;
-      throw error;
-    }
+    await this.save();
   }
 
   async toggleComplete(id: string): Promise<void> {
-    const task = this.tasks.find((candidate) => candidate.id === id);
-    if (!task) {
-      return;
-    }
+    return this.sequential(async () => {
+      const task = this.tasks.find((candidate) => candidate.id === id);
+      if (!task) {
+        return;
+      }
 
-    await this.updateTask(id, {
-      completed: !task.completed,
-      completedDate: task.completed ? undefined : todayIso()
+      await this.applyTaskUpdate(id, {
+        completed: !task.completed,
+        completedDate: task.completed ? undefined : todayIso()
+      });
     });
   }
 
   async deleteTask(id: string, options: { includeSubtasks?: boolean } = {}): Promise<void> {
-    const previousTasks = this.tasks;
-    const previousDocuments = new Map(this.documents);
-    const plan = createDeleteTaskPlan(this.tasks, id, {
-      ...options,
-      sourcePathForTask: (task) =>
-        task.sourcePath || this.monthlyPathForDate(task.created || todayIso())
+    return this.sequential(async () => {
+      const plan = createDeleteTaskPlan(this.tasks, id, options);
+      if (!plan) return;
+      this.tasks = plan.tasks;
+      await this.save();
     });
-    if (!plan) {
-      return;
-    }
-
-    this.tasks = plan.tasks;
-    try {
-      await this.saveBulkSources(plan.changedSourcePaths, previousTasks, previousDocuments);
-    } catch (error) {
-      this.tasks = previousTasks;
-      this.documents = previousDocuments;
-      throw error;
-    }
   }
 
   async duplicateTask(
     taskId: string,
     options: { includeSubtasks?: boolean } = {}
   ): Promise<BelkiTask | undefined> {
-    const previousTasks = this.tasks;
-    const previousDocuments = new Map(this.documents);
-    const today = todayIso();
-    const plan = createDuplicateTaskPlan(this.tasks, taskId, {
-      includeSubtasks: options.includeSubtasks,
-      today,
-      createId,
-      sourcePathForDate: (date) => this.monthlyPathForDate(date)
-    });
-    if (!plan) {
-      return undefined;
-    }
-
-    const sourcePath = plan.duplicatedParent.sourcePath || this.monthlyPathForDate(today);
-    const sourceReady = await this.ensureSourceDocument(sourcePath);
-    if (!sourceReady) {
-      throw new Error(`Couldn’t prepare "${sourcePath}" for the duplicate task.`);
-    }
-
-    let copiedAttachmentPaths: string[] = [];
-
-    try {
-      const attachmentsResult = await copyDuplicateTaskAttachments({
-        tasks: plan.tasks,
-        attachmentCopyPlans: plan.attachmentCopyPlans,
-        copyAttachment: (duplicateTaskId, attachmentPath) =>
-          this.copyExistingAttachmentFile(duplicateTaskId, attachmentPath),
-        cleanupAttachment: (attachmentPath) =>
-          this.deleteCopiedDuplicateAttachment(attachmentPath)
+    return this.sequential(async () => {
+      const today = todayIso();
+      const plan = createDuplicateTaskPlan(this.tasks, taskId, {
+        includeSubtasks: options.includeSubtasks,
+        today,
+        createId,
+        sourcePathForDate: () => this.layout.inbox
       });
-      copiedAttachmentPaths = attachmentsResult.copiedAttachmentPaths;
-
-      this.tasks = attachmentsResult.tasks;
-      this.insertDuplicateTaskBlocks(sourcePath, taskId, plan.duplicatedTasks.map((task) => task.id));
-      await this.saveBulkSources(plan.changedSourcePaths, previousTasks, previousDocuments);
-      const duplicatedParent = this.tasks.find((task) => task.id === plan.duplicatedParent.id);
-      return duplicatedParent ? cloneTask(duplicatedParent) : cloneTask(plan.duplicatedParent);
-    } catch (error) {
-      this.tasks = previousTasks;
-      this.documents = previousDocuments;
-      await cleanupCopiedDuplicateAttachments(
-        copiedAttachmentPaths,
-        (attachmentPath) => this.deleteCopiedDuplicateAttachment(attachmentPath)
-      );
-      throw error;
-    }
-  }
-
-  async reorderSubTask(
-    taskId: string,
-    targetTaskId: string,
-    placement: "before" | "after"
-  ): Promise<void> {
-    if (taskId === targetTaskId) {
-      return;
-    }
-
-    const dragged = this.tasks.find((candidate) => candidate.id === taskId);
-    const target = this.tasks.find((candidate) => candidate.id === targetTaskId);
-    if (!dragged || !target || !dragged.parentId || dragged.parentId !== target.parentId) {
-      return;
-    }
-
-    const siblings = this.tasks
-      .filter((candidate) => candidate.parentId === dragged.parentId)
-      .sort((a, b) => a.order - b.order);
-    const reorderedSiblings = siblings.filter((candidate) => candidate.id !== dragged.id);
-    const targetIndex = reorderedSiblings.findIndex((candidate) => candidate.id === target.id);
-    if (targetIndex === -1) {
-      return;
-    }
-
-    reorderedSiblings.splice(
-      placement === "after" ? targetIndex + 1 : targetIndex,
-      0,
-      dragged
-    );
-
-    const siblingIds = new Set(siblings.map((candidate) => candidate.id));
-    const orderedTasks = [...this.tasks].sort((a, b) => a.order - b.order);
-    const firstSiblingIndex = orderedTasks.findIndex((candidate) => siblingIds.has(candidate.id));
-    const withoutSiblings = orderedTasks.filter((candidate) => !siblingIds.has(candidate.id));
-    const insertIndex =
-      firstSiblingIndex === -1
-        ? withoutSiblings.length
-        : Math.min(firstSiblingIndex, withoutSiblings.length);
-    withoutSiblings.splice(insertIndex, 0, ...reorderedSiblings);
-
-    const changedSources = new Set<string>();
-    this.tasks = withoutSiblings.map((task, index) => {
-      if (task.order !== index) {
-        changedSources.add(task.sourcePath || this.monthlyPathForDate(task.created || todayIso()));
+      if (!plan) {
+        return undefined;
       }
 
-      return { ...task, order: index };
+      let copiedAttachmentPaths: string[] = [];
+
+      try {
+        const attachmentsResult = await copyDuplicateTaskAttachments({
+          tasks: plan.tasks,
+          attachmentCopyPlans: plan.attachmentCopyPlans,
+          copyAttachment: (duplicateTaskId, attachmentPath) =>
+            this.copyExistingAttachmentFile(duplicateTaskId, attachmentPath),
+          cleanupAttachment: (attachmentPath) => this.deleteCopiedDuplicateAttachment(attachmentPath)
+        });
+        copiedAttachmentPaths = attachmentsResult.copiedAttachmentPaths;
+
+        this.tasks = attachmentsResult.tasks;
+        await this.save();
+        const duplicatedParent = this.tasks.find((task) => task.id === plan.duplicatedParent.id);
+        return duplicatedParent ? cloneTask(duplicatedParent) : cloneTask(plan.duplicatedParent);
+      } catch (error) {
+        await cleanupCopiedDuplicateAttachments(copiedAttachmentPaths, (attachmentPath) =>
+          this.deleteCopiedDuplicateAttachment(attachmentPath)
+        );
+        throw error;
+      }
     });
+  }
 
-    for (const sourcePath of changedSources) {
-      this.reorderDocumentBlocksForSource(sourcePath);
-    }
+  async reorderSubTask(taskId: string, targetTaskId: string, placement: "before" | "after"): Promise<void> {
+    return this.sequential(async () => {
+      if (taskId === targetTaskId) {
+        return;
+      }
 
-    await this.saveSources([...changedSources]);
+      const dragged = this.tasks.find((candidate) => candidate.id === taskId);
+      const target = this.tasks.find((candidate) => candidate.id === targetTaskId);
+      if (!dragged || !target || !dragged.parentId || dragged.parentId !== target.parentId) {
+        return;
+      }
+
+      const siblings = this.tasks
+        .filter((candidate) => candidate.parentId === dragged.parentId)
+        .sort((a, b) => a.order - b.order);
+      const reorderedSiblings = siblings.filter((candidate) => candidate.id !== dragged.id);
+      const targetIndex = reorderedSiblings.findIndex((candidate) => candidate.id === target.id);
+      if (targetIndex === -1) {
+        return;
+      }
+
+      reorderedSiblings.splice(placement === "after" ? targetIndex + 1 : targetIndex, 0, dragged);
+
+      const siblingIds = new Set(siblings.map((candidate) => candidate.id));
+      const orderedTasks = [...this.tasks].sort((a, b) => a.order - b.order);
+      const firstSiblingIndex = orderedTasks.findIndex((candidate) => siblingIds.has(candidate.id));
+      const withoutSiblings = orderedTasks.filter((candidate) => !siblingIds.has(candidate.id));
+      const insertIndex =
+        firstSiblingIndex === -1
+          ? withoutSiblings.length
+          : Math.min(firstSiblingIndex, withoutSiblings.length);
+      withoutSiblings.splice(insertIndex, 0, ...reorderedSiblings);
+
+      this.tasks = withoutSiblings.map((task, order) => ({ ...task, order }));
+      await this.save();
+    });
   }
 
   async renameProject(oldName: string, newName: string): Promise<void> {
-    const changedSources = new Set<string>();
-    this.tasks = this.tasks.map((task) => {
-      if (normalizeTaskProject(task.project) !== oldName) return task;
-      const sourcePath = task.sourcePath || this.monthlyPathForDate(task.created || todayIso());
-      changedSources.add(sourcePath);
-      return { ...task, project: newName, sourcePath };
+    return this.sequential(async () => {
+      this.tasks = this.tasks.map((task) => {
+        if (normalizeTaskProject(task.project) !== oldName) return task;
+        return { ...task, project: newName };
+      });
+      await this.save();
     });
-    await this.saveSources([...changedSources]);
   }
 
   async deleteProject(name: string): Promise<void> {
-    const changedSources = new Set<string>();
-    this.tasks = this.tasks.map((task) => {
-      if (normalizeTaskProject(task.project) !== name) return task;
-      const sourcePath = task.sourcePath || this.monthlyPathForDate(task.created || todayIso());
-      changedSources.add(sourcePath);
-      return { ...task, project: undefined, sourcePath };
+    return this.sequential(async () => {
+      this.tasks = this.tasks.map((task) => {
+        if (normalizeTaskProject(task.project) !== name) return task;
+        return { ...task, project: undefined };
+      });
+      await this.save();
     });
-    await this.saveSources([...changedSources]);
   }
 
   async renameLabel(oldLabel: string, newLabel: string): Promise<void> {
-    const oldNormalized = normalizeLabelName(oldLabel);
-    const newNormalized = normalizeLabelName(newLabel);
-    if (!oldNormalized || !newNormalized || oldNormalized === newNormalized) {
-      return;
-    }
-
-    const changedSources = new Set<string>();
-    this.tasks = this.tasks.map((task) => {
-      if (!task.labels.some((label) => normalizeLabelName(label) === oldNormalized)) {
-        return task;
+    return this.sequential(async () => {
+      const oldNormalized = normalizeLabelName(oldLabel);
+      const newNormalized = normalizeLabelName(newLabel);
+      if (!oldNormalized || !newNormalized || oldNormalized === newNormalized) {
+        return;
       }
 
-      const sourcePath = task.sourcePath || this.monthlyPathForDate(task.created || todayIso());
-      changedSources.add(sourcePath);
-      return {
-        ...task,
-        labels: dedupeLabels(
-          task.labels.map((label) =>
-            normalizeLabelName(label) === oldNormalized ? newNormalized : label
-          )
-        ),
-        sourcePath
-      };
-    });
+      this.tasks = this.tasks.map((task) => {
+        if (!task.labels.some((label) => normalizeLabelName(label) === oldNormalized)) {
+          return task;
+        }
 
-    await this.saveSources([...changedSources]);
+        return {
+          ...task,
+          labels: dedupeLabels(
+            task.labels.map((label) => (normalizeLabelName(label) === oldNormalized ? newNormalized : label))
+          )
+        };
+      });
+
+      await this.save();
+    });
   }
 
   async deleteLabel(label: string): Promise<void> {
-    const normalized = normalizeLabelName(label);
-    if (!normalized) {
-      return;
-    }
-
-    const changedSources = new Set<string>();
-    this.tasks = this.tasks.map((task) => {
-      if (!task.labels.some((candidate) => normalizeLabelName(candidate) === normalized)) {
-        return task;
+    return this.sequential(async () => {
+      const normalized = normalizeLabelName(label);
+      if (!normalized) {
+        return;
       }
 
-      const sourcePath = task.sourcePath || this.monthlyPathForDate(task.created || todayIso());
-      changedSources.add(sourcePath);
-      return {
-        ...task,
-        labels: task.labels.filter((candidate) => normalizeLabelName(candidate) !== normalized),
-        sourcePath
-      };
-    });
+      this.tasks = this.tasks.map((task) => {
+        if (!task.labels.some((candidate) => normalizeLabelName(candidate) === normalized)) {
+          return task;
+        }
 
-    await this.saveSources([...changedSources]);
+        return {
+          ...task,
+          labels: task.labels.filter((candidate) => normalizeLabelName(candidate) !== normalized)
+        };
+      });
+
+      await this.save();
+    });
   }
 
   async rescheduleOverdueToToday(): Promise<void> {
@@ -522,17 +538,16 @@ export class TaskStore {
   }
 
   async normalizeLabels(): Promise<void> {
-    const changedSources = new Set<string>();
+    return this.sequential(async () => {
+      this.tasks = this.tasks.map((task) => {
+        return {
+          ...task,
+          labels: dedupeLabels(task.labels)
+        };
+      });
 
-    this.tasks = this.tasks.map((task) => {
-      changedSources.add(task.sourcePath || this.monthlyPathForDate(task.created || todayIso()));
-      return {
-        ...task,
-        labels: dedupeLabels(task.labels)
-      };
+      await this.save();
     });
-
-    await this.saveSources([...changedSources]);
   }
 
   async addAttachmentFromFile(taskId: string, file: File): Promise<string | undefined> {
@@ -560,10 +575,7 @@ export class TaskStore {
     return this.createUniqueBinaryFile(folderPath, file.name, data);
   }
 
-  private async copyExistingAttachmentFile(
-    taskId: string,
-    attachmentPath: string
-  ): Promise<string> {
+  private async copyExistingAttachmentFile(taskId: string, attachmentPath: string): Promise<string> {
     const normalizedPath = normalizePath(attachmentPath);
     const sourceFile = this.app.vault.getAbstractFileByPath(normalizedPath);
     if (!(sourceFile instanceof TFile)) {
@@ -595,328 +607,18 @@ export class TaskStore {
   }
 
   async migrateOldTaskFile(): Promise<number> {
-    const legacyFile = this.getLegacyTaskFile();
-    if (!legacyFile) {
-      return 0;
-    }
-
-    const content = await this.app.vault.read(legacyFile);
-    const legacyDocument = parseTaskDocument(content, legacyFile.path);
-    if (legacyDocument.tasks.length === 0) {
-      return 0;
-    }
-
-    const existingDataIds = new Set(
-      this.tasks
-        .filter((task) => task.sourcePath !== legacyFile.path)
-        .map((task) => task.id)
-    );
-    const changedSources = new Set<string>();
-    let migratedCount = 0;
-
-    for (const task of legacyDocument.tasks) {
-      if (existingDataIds.has(task.id)) {
-        continue;
+    return this.sequential(async () => {
+      const file = this.app.vault.getFileByPath(this.filePath);
+      if (!file) return 0;
+      const imported = parseTaskDocument(await this.app.vault.read(file), file.path).tasks.filter(
+        (task) => !this.tasks.some((t) => t.id === task.id)
+      );
+      if (imported.length) {
+        this.tasks = [...this.tasks, ...imported];
+        await this.save();
       }
-
-      const created = task.created || todayIso();
-      const sourcePath = this.monthlyPathForDate(created);
-      const sourceReady = await this.ensureSourceDocument(sourcePath);
-      if (!sourceReady) {
-        continue;
-      }
-      this.tasks.push({
-        ...task,
-        created,
-        labels: dedupeLabels(task.labels),
-        attachments: normalizeAttachments(task.attachments),
-        sourcePath,
-        order: this.nextOrder()
-      });
-      changedSources.add(sourcePath);
-      migratedCount += 1;
-    }
-
-    await this.writeSources([...changedSources]);
-    const backupPath = await this.nextBackupPath(legacyFile.path);
-    await this.app.vault.rename(legacyFile, backupPath);
-    await this.load();
-
-    return migratedCount;
-  }
-
-  async resetAndSeedDemoData(): Promise<number> {
-    await this.ensureTaskStructure();
-    await this.clearDemoWritableData();
-    await this.ensureFolder(this.dataDir);
-    await this.ensureFolder(this.attachmentsDir);
-    await this.replaceFile(this.mainFilePath, DEMO_MAIN_CONTENT);
-
-    const sourcePath = this.monthlyPathForDate(todayIso());
-    const seedData = buildDemoSeedData(sourcePath, this.attachmentsDir);
-
-    for (const attachment of seedData.attachments) {
-      await this.replaceFile(attachment.path, attachment.content);
-    }
-
-    const content = serializeTaskDocument({ blocks: [], tasks: [] }, seedData.tasks);
-    await this.replaceFile(sourcePath, content);
-    await this.load();
-
-    return seedData.tasks.length;
-  }
-
-  private async saveSources(sourcePaths: string[]): Promise<void> {
-    await this.writeSources(sourcePaths);
-    await this.load();
-  }
-
-  private async saveBulkSources(
-    sourcePaths: string[],
-    previousTasks: BelkiTask[],
-    previousDocuments: Map<string, ParsedTaskDocument>
-  ): Promise<void> {
-    const rollbackContents = new Map<string, string>();
-    for (const sourcePath of dedupeStrings(sourcePaths.filter(Boolean))) {
-      const document = previousDocuments.get(sourcePath) || { blocks: [], tasks: [] };
-      const tasks = previousTasks
-        .filter((task) => task.sourcePath === sourcePath)
-        .map((task) => normalizeTaskForSave(task, sourcePath));
-      rollbackContents.set(sourcePath, serializeTaskDocument(document, tasks));
-    }
-
-    try {
-      await this.saveSources(sourcePaths);
-    } catch (error) {
-      await this.rollbackSourceContents(rollbackContents);
-      throw error;
-    }
-  }
-
-  private async rollbackSourceContents(contents: Map<string, string>): Promise<void> {
-    for (const [sourcePath, content] of contents) {
-      const file = await this.ensureFile(sourcePath, "");
-      if (!file) {
-        continue;
-      }
-
-      this.writingPaths.add(normalizePath(sourcePath));
-      try {
-        await this.app.vault.modify(file, content);
-        this.documents.set(sourcePath, parseTaskDocument(content, sourcePath));
-      } catch (rollbackError) {
-        console.warn("[belki] Failed to roll back task source after bulk update failure.", rollbackError);
-      } finally {
-        this.writingPaths.delete(normalizePath(sourcePath));
-      }
-    }
-  }
-
-  private async writeSources(sourcePaths: string[]): Promise<void> {
-    for (const sourcePath of dedupeStrings(sourcePaths.filter(Boolean))) {
-      await this.ensureSourceDocument(sourcePath);
-      const document = this.documents.get(sourcePath) || { blocks: [], tasks: [] };
-      const tasks = this.tasks
-        .filter((task) => task.sourcePath === sourcePath)
-        .map((task) => normalizeTaskForSave(task, sourcePath));
-      const content = serializeTaskDocument(document, tasks);
-      const file = await this.ensureFile(sourcePath, "");
-      if (!file) {
-        continue;
-      }
-      this.writingPaths.add(normalizePath(sourcePath));
-      try {
-        await this.app.vault.modify(file, content);
-      } finally {
-        this.writingPaths.delete(normalizePath(sourcePath));
-      }
-      this.documents.set(sourcePath, parseTaskDocument(content, sourcePath));
-    }
-  }
-
-  private reorderDocumentBlocksForSource(sourcePath: string): void {
-    const document = this.documents.get(sourcePath);
-    if (!document) {
-      return;
-    }
-
-    const existingBlockIds = new Set(
-      document.blocks
-        .filter((block) => block.type === "task")
-        .map((block) => block.taskId)
-    );
-    const orderedTaskIds = this.tasks
-      .filter((task) => task.sourcePath === sourcePath && existingBlockIds.has(task.id))
-      .sort((a, b) => a.order - b.order)
-      .map((task) => task.id);
-
-    let cursor = 0;
-    this.documents.set(sourcePath, {
-      ...document,
-      blocks: document.blocks.map((block) => {
-        if (block.type !== "task") {
-          return block;
-        }
-
-        const taskId = orderedTaskIds[cursor];
-        cursor += 1;
-        return taskId ? { type: "task", taskId } : block;
-      })
+      return imported.length;
     });
-  }
-
-  private insertDuplicateTaskBlocks(
-    sourcePath: string,
-    anchorTaskId: string,
-    insertedTaskIds: string[]
-  ): void {
-    if (insertedTaskIds.length === 0) {
-      return;
-    }
-
-    const document = this.documents.get(sourcePath);
-    if (!document) {
-      return;
-    }
-
-    const existingBlockIds = new Set(
-      document.blocks
-        .filter((block) => block.type === "task")
-        .map((block) => block.taskId)
-    );
-    const missingTaskIds = insertedTaskIds.filter((id) => !existingBlockIds.has(id));
-    if (missingTaskIds.length === 0) {
-      return;
-    }
-
-    let inserted = false;
-    const blocks: ParsedTaskDocument["blocks"] = [];
-    for (const block of document.blocks) {
-      blocks.push(block);
-      if (!inserted && block.type === "task" && block.taskId === anchorTaskId) {
-        blocks.push(...missingTaskIds.map((taskId) => ({ type: "task" as const, taskId })));
-        inserted = true;
-      }
-    }
-
-    if (!inserted) {
-      blocks.push(...missingTaskIds.map((taskId) => ({ type: "task" as const, taskId })));
-    }
-
-    this.documents.set(sourcePath, {
-      ...document,
-      blocks
-    });
-  }
-
-  private async ensureTaskStructure(): Promise<void> {
-    if (!(await this.ensureFolder(this.dataDir))) {
-      throw new Error(`The task data folder "${this.dataDir}" is unavailable.`);
-    }
-    if (!(await this.ensureFolder(this.attachmentsDir))) {
-      throw new Error(`The attachment folder "${this.attachmentsDir}" is unavailable.`);
-    }
-    const mainFile = await this.ensureFile(
-      this.mainFilePath,
-      [
-        "# belki",
-        "",
-        `belki task data is stored in \`${this.dataDir}/*.md\`.`,
-        `Attachments are stored in \`${this.attachmentsDir}/<task-id>/\`.`
-      ].join("\n")
-    );
-    if (!mainFile) {
-      throw new Error(`The main task data file "${this.mainFilePath}" is unavailable.`);
-    }
-  }
-
-  private async clearDemoWritableData(): Promise<void> {
-    for (const file of this.getDataFiles()) {
-      await this.app.fileManager.trashFile(file);
-    }
-
-    const attachmentsRoot = this.app.vault.getAbstractFileByPath(this.attachmentsDir);
-    if (attachmentsRoot) {
-      await this.app.fileManager.trashFile(attachmentsRoot);
-    }
-
-    this.documents.clear();
-    this.tasks = [];
-  }
-
-  private getDataFiles(): TFile[] {
-    return this.app.vault
-      .getFiles()
-      .filter((file) => {
-        const path = normalizePath(file.path);
-        return path.startsWith(`${this.dataDir}/`) && isMonthlyDataFileName(file.name);
-      })
-      .sort((a, b) => a.path.localeCompare(b.path));
-  }
-
-  private getLegacyTaskFile(): TFile | null {
-    const path = this.filePath;
-    if (path.startsWith(`${this.dataDir}/`)) {
-      return null;
-    }
-
-    const existing = this.app.vault.getAbstractFileByPath(path);
-    return existing instanceof TFile ? existing : null;
-  }
-
-  private async ensureSourceDocument(sourcePath: string): Promise<boolean> {
-    if (this.documents.has(sourcePath)) {
-      return true;
-    }
-
-    const file = await this.ensureFile(sourcePath, "");
-    if (!file) {
-      this.documents.set(sourcePath, { blocks: [], tasks: [] });
-      return false;
-    }
-    const content = await this.app.vault.read(file);
-    this.documents.set(sourcePath, parseTaskDocument(content, sourcePath));
-    return true;
-  }
-
-  private async ensureFile(path: string, content: string): Promise<TFile | null> {
-    const normalizedPath = normalizePath(path);
-    const existing = this.lookupIndexedFile(normalizedPath);
-    if (existing.status === "ready") {
-      return existing.item;
-    }
-    if (existing.status === "wrong-type") {
-      return null;
-    }
-
-    const parentReady = await this.ensureParentFolders(normalizedPath);
-    if (!parentReady) {
-      return null;
-    }
-
-    return ensureIndexedPath({
-      path: normalizedPath,
-      expectedKind: "file",
-      lookup: () => this.lookupIndexedFile(normalizedPath),
-      create: () => this.app.vault.create(normalizedPath, content),
-      isAlreadyExistsError,
-      onRetryExhausted: (error) => {
-        console.warn("[belki] File remained unavailable after waiting for the vault index.", {
-          path: normalizedPath,
-          retryDelaysMs: VAULT_INDEX_RETRY_DELAYS_MS,
-          error
-        });
-      }
-    });
-  }
-
-  private async replaceFile(path: string, content: string): Promise<TFile> {
-    const file = await this.ensureFile(path, "");
-    if (!file) {
-      throw new Error(`Couldn’t save the file because "${path}" is unavailable.`);
-    }
-    await this.app.vault.modify(file, content);
-    return file;
   }
 
   private async ensureParentFolders(path: string): Promise<boolean> {
@@ -967,19 +669,6 @@ export class TaskStore {
     return folder !== null;
   }
 
-  private lookupIndexedFile(path: string): IndexedPathLookupResult<TFile> {
-    const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof TFile) {
-      return { status: "ready", item: existing };
-    }
-    if (existing) {
-      this.warnWrongType(path, "file", existing);
-      return { status: "wrong-type" };
-    }
-
-    return { status: "missing" };
-  }
-
   private lookupIndexedFolder(path: string): IndexedPathLookupResult<TFolder> {
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing instanceof TFolder) {
@@ -1005,9 +694,9 @@ export class TaskStore {
         attempt === 0
           ? await this.nextAttachmentPath(folderPath, filename)
           : await this.nextAttachmentPath(
-            folderPath,
-            retryAttachmentFilename(filenameParts, attempt, Date.now())
-          );
+              folderPath,
+              retryAttachmentFilename(filenameParts, attempt, Date.now())
+            );
       try {
         await this.app.vault.createBinary(targetPath, data);
         return targetPath;
@@ -1023,11 +712,7 @@ export class TaskStore {
     throw new Error(`Couldn’t create a unique attachment path for "${filename}".`);
   }
 
-  private warnWrongType(
-    path: string,
-    expectedType: "file" | "folder",
-    existing: TAbstractFile
-  ): void {
+  private warnWrongType(path: string, expectedType: "file" | "folder", existing: TAbstractFile): void {
     const key = `${expectedType}:${path}`;
     if (this.warnedStorageIssues.has(key)) {
       return;
@@ -1058,17 +743,6 @@ export class TaskStore {
     return candidate;
   }
 
-  private async nextBackupPath(path: string): Promise<string> {
-    let candidate = legacyBackupPathCandidate(path, 1);
-    let index = 2;
-    while (this.app.vault.getAbstractFileByPath(candidate)) {
-      candidate = legacyBackupPathCandidate(path, index);
-      index += 1;
-    }
-
-    return candidate;
-  }
-
   private nextOrder(): number {
     if (this.tasks.length === 0) {
       return 0;
@@ -1082,21 +756,6 @@ export class TaskStore {
       listener();
     }
   }
-
-  private monthlyPathForDate(value: string): string {
-    return monthlyDataFilePath(this.dataDir, value);
-  }
-}
-
-function normalizeTaskForSave(task: BelkiTask, sourcePath: string): BelkiTask {
-  return {
-    ...task,
-    created: normalizeOptional(task.created) || todayIso(),
-    project: normalizeTaskProject(task.project),
-    labels: dedupeLabels(task.labels),
-    attachments: normalizeAttachments(task.attachments),
-    sourcePath
-  };
 }
 
 function normalizeOptional(value: string | undefined): string | undefined {
