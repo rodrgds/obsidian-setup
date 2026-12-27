@@ -6899,7 +6899,12 @@ button.belki-search-result.is-selected {
   min-height: 44px;
 }
 
-.belki-root .belki-main-header:has(+ .belki-upcoming-tools) {
+.belki-root .belki-main-header:has(> .belki-progress) {
+  align-items: center;
+  gap: 8px;
+}
+
+.belki-root .belki-main-header:has(+ .belki-upcoming-tools:not(:empty)) {
   margin-bottom: 4px;
 }
 
@@ -6917,6 +6922,10 @@ button.belki-search-result.is-selected {
   margin-bottom: 18px;
 }
 
+.belki-upcoming-tools:empty {
+  display: none;
+}
+
 .belki-root button.belki-progress,
 .belki-quarter-nav button {
   background: transparent;
@@ -6927,6 +6936,14 @@ button.belki-search-result.is-selected {
   min-height: 32px;
   margin: 0;
   white-space: nowrap;
+}
+
+.belki-root button.belki-progress {
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
 
 .belki-root button.belki-progress:hover,
@@ -6972,6 +6989,10 @@ button.belki-search-result.is-selected {
   min-width: 44px;
   width: auto;
   margin: 0;
+}
+
+.belki-root .belki-main-header button.belki-progress {
+  margin-inline-start: auto;
 }
 
 @media (any-pointer: fine) {

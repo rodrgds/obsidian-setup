@@ -181,7 +181,7 @@ TaskNib stores task data as local Markdown files in the configurable data folder
 
 > Obsidian Settings → Files and links → Excluded files
 
-TaskNib reads tasks from its configured data folder. Quarterly goals live separately in `quarters/YYYY-QN.md`. Tap the quarter under **Upcoming** to review them.
+TaskNib reads tasks from its configured data folder. Quarterly goals live separately in `quarters/YYYY-QN.md`. Tap the goals button at the top right of **Upcoming** to review them.
 
 ---
 

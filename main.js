@@ -11243,19 +11243,18 @@ var TaskBoardView = class extends import_obsidian23.ItemView {
       cls: "belki-subtitle",
       text: activityData ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}` : `${visible.length} task${visible.length === 1 ? "" : "s"}`
     });
-    if (this.mode !== "activity" && this.mode !== "daily-note") {
-      this.renderSortingControl(header);
-    }
     if (this.mode === "upcoming") {
-      const strip = main.createDiv({ cls: "belki-upcoming-tools" });
-      this.progress = strip.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
+      this.progress = header.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
       this.progress.onclick = () => new QuarterGoals(this.app).open();
       void showProgress(this.app, this.progress);
+      const strip = main.createDiv({ cls: "belki-upcoming-tools" });
       this.radar.render(strip);
       const synced = this.calendarService.syncedCalendar;
       if (synced && synced.day < yesterdayIso()) {
         strip.createSpan({ cls: "belki-calendar-stale", text: "Calendar last synced " + formatShortDate2(synced.day) });
       }
+    } else if (this.mode !== "activity" && this.mode !== "daily-note") {
+      this.renderSortingControl(header);
     }
     const storageError = (_a = this.storageInitialization) == null ? void 0 : _a.getError();
     if (storageError) {

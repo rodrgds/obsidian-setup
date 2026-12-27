@@ -827,20 +827,18 @@ export class TaskBoardView extends ItemView {
         ? `${activityData.allTimeCount} completed task${activityData.allTimeCount === 1 ? "" : "s"}`
         : `${visible.length} task${visible.length === 1 ? "" : "s"}`
     });
-    if (this.mode !== "activity" && this.mode !== "daily-note") {
-      this.renderSortingControl(header);
-    }
-
     if (this.mode === "upcoming") {
-      const strip = main.createDiv({ cls: "belki-upcoming-tools" });
-      this.progress = strip.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
+      this.progress = header.createEl("button", { cls: "belki-progress", text: "Quarterly goals" });
       this.progress.onclick = () => new QuarterGoals(this.app).open();
       void showProgress(this.app, this.progress);
+      const strip = main.createDiv({ cls: "belki-upcoming-tools" });
       this.radar.render(strip);
       const synced = this.calendarService.syncedCalendar;
       if (synced && synced.day < yesterdayIso()) {
         strip.createSpan({ cls: "belki-calendar-stale", text: "Calendar last synced " + formatShortDate(synced.day) });
       }
+    } else if (this.mode !== "activity" && this.mode !== "daily-note") {
+      this.renderSortingControl(header);
     }
 
     const storageError = this.storageInitialization?.getError();
