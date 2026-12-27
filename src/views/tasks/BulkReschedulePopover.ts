@@ -1,3 +1,4 @@
+import { renderDateInput } from "../dateInput";
 import { dueDateForBulkRescheduleShortcut } from "../../taskBulkActions";
 import { renderCustomDatePicker } from "../datePicker";
 
@@ -55,6 +56,7 @@ export function renderBulkReschedulePopover(
       text: `Reschedule ${options.count} task${options.count === 1 ? "" : "s"}`
     });
 
+    renderDateInput(popover, date => selectDue(date, date));
     createPresetButton(popover, "Today", dueDateForBulkRescheduleShortcut("today"), selectDue);
     createPresetButton(popover, "Tomorrow", dueDateForBulkRescheduleShortcut("tomorrow"), selectDue);
     createPresetButton(popover, "Next week", dueDateForBulkRescheduleShortcut("nextWeek"), selectDue);

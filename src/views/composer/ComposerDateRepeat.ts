@@ -3,6 +3,7 @@ import { addDaysIso, formatDueDateChip, nextWeekdayIso, todayIso } from "../../d
 import { getRepeatChipLabel, getRepeatLabel, getRepeatPresets, repeatRulesEqual } from "../../repeatUtils";
 import type { RepeatRule } from "../../types";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
+import { renderDateInput } from "../dateInput";
 import { CustomRepeatModal } from "../CustomRepeatModal";
 
 export interface ComposerDateRepeatPopoverOptions {
@@ -16,6 +17,7 @@ export interface ComposerDateRepeatOptions {
   repeatChipWrap: HTMLElement;
   deadlineWrap: HTMLElement;
   defaultDue?: string;
+  onPickDue: (value: string) => void;
   popoverSide: "above" | "below";
   closePopovers: () => void;
   clearOutsideListener: () => void;
@@ -30,6 +32,7 @@ export interface ComposerDateRepeatController {
   close: () => void;
   isOpen: () => boolean;
   getSelectedDue: () => string;
+  updateTitleDue: (value?: string) => void;
   getSelectedDeadline: () => string;
   getSelectedRepeat: () => RepeatRule | undefined;
 }
@@ -103,6 +106,7 @@ export function renderComposerDateRepeat(
       });
     };
 
+    renderDateInput(panel, selectDeadline);
     addPreset("Today", todayIso());
     addPreset("Tomorrow", addDaysIso(1));
     addPreset("Next week", addDaysIso(7));
@@ -151,6 +155,7 @@ export function renderComposerDateRepeat(
         event.stopPropagation();
         if (selectedRepeat) new Notice("Date and repeat rule removed.");
         selectedDue = "";
+        options.onPickDue(selectedDue);
         selectedRepeat = undefined;
         closeDueDatePopover();
         renderDueDateButton();
@@ -166,6 +171,7 @@ export function renderComposerDateRepeat(
 
     const selectDate = (value: string) => {
       selectedDue = value;
+      options.onPickDue(value);
       closeDueDatePopover();
       options.clearOutsideListener();
       renderDueDateButton();
@@ -185,6 +191,7 @@ export function renderComposerDateRepeat(
       });
     };
 
+    renderDateInput(datePopover, selectDate);
     addPreset("Today", todayIso());
     addPreset("Tomorrow", addDaysIso(1));
     addPreset("Next week", addDaysIso(7));
@@ -288,6 +295,12 @@ export function renderComposerDateRepeat(
       Boolean(options.deadlineWrap.querySelector(".belki-composer-popover:not(.is-hidden)")) ||
       Boolean(options.dueDateWrap.querySelector(".belki-date-popover:not(.is-hidden)")),
     getSelectedDue: () => selectedDue,
+    updateTitleDue: (value) => {
+      const due = (value ?? options.defaultDue) || (selectedRepeat ? todayIso() : "");
+      if (due === selectedDue) return;
+      selectedDue = due;
+      renderDueDateButton();
+    },
     getSelectedDeadline: () => selectedDeadline,
     getSelectedRepeat: () => selectedRepeat
   };

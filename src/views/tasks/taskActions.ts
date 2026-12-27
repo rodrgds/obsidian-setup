@@ -1,3 +1,4 @@
+import { renderDateInput } from "../dateInput";
 import { addDaysIso, todayIso } from "../../dateUtils";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
 import { BelkiTask } from "../../types";
@@ -53,6 +54,7 @@ export function renderTaskActionMenu(options: RenderTaskActionMenuOptions): HTML
   }
 
   if (!options.task.completed) {
+    renderDateInput(menu, options.onMoveDue);
     const datePickerWrap = menu.createDiv({ cls: "belki-task-action-date-picker" });
     renderCustomDatePicker(datePickerWrap, options.task.due, (value) => {
       options.onMoveDue(value);

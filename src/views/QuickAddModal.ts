@@ -1,11 +1,13 @@
 import { App, Modal } from "obsidian";
+import { formatDueDateChip } from "../dateUtils";
+import { TitleDate } from "../naturalDate";
 
 export class QuickAddModal extends Modal {
   private isSubmitting = false;
 
   constructor(
     app: App,
-    private onSubmit: (title: string) => Promise<void>
+    private onSubmit: (title: string, due?: string) => Promise<void>
   ) {
     super(app);
   }
@@ -18,7 +20,7 @@ export class QuickAddModal extends Modal {
     contentEl.createEl("h2", { text: "Quick add task" });
     contentEl.createEl("p", {
       cls: "belki-quick-add-desc",
-      text: "Capture a task now. It will appear in Inbox."
+      text: "Add to Inbox. Try “Call Alex tomorrow”."
     });
 
     const input = contentEl.createEl("input", {
@@ -28,6 +30,25 @@ export class QuickAddModal extends Modal {
         placeholder: "Task title"
       }
     });
+
+    const titleDate = new TitleDate();
+    const dateButton = contentEl.createEl("button", {
+      cls: "belki-quick-date",
+      attr: { type: "button", "aria-live": "polite" }
+    });
+    const preview = () => {
+      const { due } = titleDate.resolve(input.value.trim());
+      dateButton.hidden = !due;
+      dateButton.setText(due ? formatDueDateChip(due) + " ×" : "");
+      dateButton.setAttr("aria-label", `Due ${formatDueDateChip(due)}. Clear date and keep the original title`);
+    };
+    dateButton.onclick = () => {
+      titleDate.pick("");
+      preview();
+      input.focus();
+    };
+    input.addEventListener("input", preview);
+    preview();
 
     const actions = contentEl.createDiv({ cls: "belki-quick-add-actions" });
     actions
@@ -45,7 +66,7 @@ export class QuickAddModal extends Modal {
     });
 
     const submit = async () => {
-      const title = input.value.trim();
+      const { title, due } = titleDate.resolve(input.value.trim());
       if (!title || this.isSubmitting) {
         return;
       }
@@ -53,7 +74,7 @@ export class QuickAddModal extends Modal {
       this.isSubmitting = true;
       addButton.disabled = true;
       try {
-        await this.onSubmit(title);
+        await this.onSubmit(title, due || undefined);
         this.close();
       } finally {
         this.isSubmitting = false;
@@ -71,7 +92,7 @@ export class QuickAddModal extends Modal {
         return;
       }
 
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
         void submit();
       }

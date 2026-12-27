@@ -1,0 +1,16 @@
+
+.belki-quick-add-modal button.belki-quick-date[hidden] {
+  display: none;
+}
+
+.belki-quick-add-modal button.belki-quick-date:not([hidden]) {
+  width: auto;
+  margin: 0 0 12px;
+  color: var(--text-accent);
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+}
+
+.is-mobile .belki-quick-add-modal button.belki-quick-date {
+  min-height: 44px;
+}

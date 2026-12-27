@@ -1,5 +1,6 @@
 import { App, Platform } from "obsidian";
 import { CreateTaskInput, PRIORITIES, Priority } from "../types";
+import { TitleDate } from "../naturalDate";
 import { dedupeLabels } from "../labels";
 import {
   getPriorityColor,
@@ -45,7 +46,8 @@ export class AddTaskComposer {
     this.titleInput = form.createEl("textarea", {
       cls: "belki-composer-title",
       attr: {
-        placeholder: "Task title",
+        placeholder: "Task title, e.g. Call Alex tomorrow",
+        "aria-label": "Task title",
         rows: "1"
       }
     });
@@ -86,6 +88,7 @@ export class AddTaskComposer {
     this.titleInput.addEventListener("keydown", (event) => {
       if (
         event.defaultPrevented ||
+        event.isComposing ||
         event.key !== "Enter" ||
         event.shiftKey ||
         event.metaKey ||
@@ -144,6 +147,7 @@ export class AddTaskComposer {
       close: () => undefined,
       isOpen: () => false,
       getSelectedDue: () => "",
+      updateTitleDue: () => undefined,
       getSelectedDeadline: () => "",
       getSelectedRepeat: () => undefined
     };
@@ -217,12 +221,14 @@ export class AddTaskComposer {
       }
     });
     const deadlineWrap = chipRow.createDiv({ cls: "belki-composer-deadline-wrap" });
+    const titleDate = new TitleDate();
     dateRepeat = renderComposerDateRepeat({
       app: options.app,
       dueDateWrap,
       repeatChipWrap,
       deadlineWrap,
       defaultDue: options.defaultDue,
+      onPickDue: (value) => titleDate.pick(value),
       popoverSide: mobilePanelSide,
       closePopovers: closeComposerPopovers,
       clearOutsideListener,
@@ -233,6 +239,14 @@ export class AddTaskComposer {
         });
       }
     });
+
+    const readTitle = () => {
+      const parsed = parseQuickAddTokens(this.titleInput?.value || "");
+      const { title, due } = titleDate.resolve(parsed.title);
+      dateRepeat.updateTitleDue(due);
+      return { ...parsed, title };
+    };
+    this.titleInput.addEventListener("input", readTitle);
 
     const footer = form.createDiv({ cls: "belki-composer-footer" });
     const projectPopoverSide = options.presentation === "floating" ? "below" : "above";
@@ -285,8 +299,7 @@ export class AddTaskComposer {
     form.addEventListener("submit", (event) => {
       event.preventDefault();
 
-      const rawTitle = this.titleInput?.value || "";
-      const parsed = parseQuickAddTokens(rawTitle);
+      const parsed = readTitle();
       if (!parsed.title.trim()) {
         this.titleInput?.focus();
         return;

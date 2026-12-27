@@ -1,3 +1,4 @@
+import { renderDateInput } from "../dateInput";
 import { addDaysIso, formatDueDateChip, nextWeekdayIso, todayIso } from "../../dateUtils";
 import { getRepeatChipLabel, getRepeatLabel, getRepeatPresets, repeatRulesEqual } from "../../repeatUtils";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
@@ -93,6 +94,7 @@ function renderDueDatePicker(
       });
     };
 
+    renderDateInput(popover, selectDate);
     addPreset("Today", todayIso());
     addPreset("Tomorrow", addDaysIso(1));
     addPreset("Next week", addDaysIso(7));
@@ -259,12 +261,13 @@ function renderDeadlinePicker(
       });
     };
 
+    renderDateInput(popover, selectDate);
     addPreset("Today", todayIso());
     addPreset("Tomorrow", addDaysIso(1));
     addPreset("Next week", addDaysIso(7));
     addPreset("Next weekend", nextWeekdayIso(6));
 
-    renderCustomDatePicker(popover, state.deadline, selectDate);
+    renderCustomDatePicker(popover, state.deadline, selectDate, { triggerLabel: "Pick a date…", alwaysShowTriggerLabel: true });
 
     btn.addEventListener("click", () => {
       const isHidden = popover.hasClass("is-hidden");
