@@ -1,3 +1,4 @@
+import { parseDayOrder } from "./taskOrdering";
 import { BelkiTask, ParsedTaskDocument, Priority, PRIORITIES, TaskProperty } from "./types";
 import { dedupeLabels } from "./labels";
 import { normalizeTaskProject } from "./projects";
@@ -10,6 +11,7 @@ const KNOWN_PROPERTIES = new Set([
   "completed",
   "created",
   "due",
+  "dayorder",
   "deadline",
   "project",
   "priority",
@@ -93,6 +95,7 @@ export function parseTaskDocument(markdown: string, sourcePath?: string): Parsed
       completedDate: completed ? properties.completed : undefined,
       created: properties.created || undefined,
       due: properties.due || undefined,
+      dayOrder: parseDayOrder(properties.dayorder),
       deadline: properties.deadline || undefined,
       project: normalizeTaskProject(properties.project),
       priority: parsePriority(properties.priority),

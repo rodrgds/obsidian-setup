@@ -34,7 +34,8 @@ import {
   IndexedPathLookupResult,
   VAULT_INDEX_RETRY_DELAYS_MS
 } from "./storage/vaultIndexRetry";
-import { createTaskDueDateUpdatePlan } from "./taskBulkActions";
+import { createTaskDueDateUpdatePlan, type TaskDueDateUpdatePlan } from "./taskBulkActions";
+import { createDayMovePlan } from "./taskOrdering";
 import { createDeleteTaskPlan } from "./taskDeletion";
 
 type Listener = () => void;
@@ -261,16 +262,26 @@ export class TaskStore {
       return;
     }
 
-    const previousTasks = this.tasks;
-    const previousDocuments = new Map(this.documents);
-    const plan = createTaskDueDateUpdatePlan(this.tasks, taskIds, normalizedDue);
+    await this.saveDateChanges(createTaskDueDateUpdatePlan(this.tasks, taskIds, normalizedDue));
+  }
+
+  async moveTask(id: string, due: string, orderedIds: string[], beforeId: string | null): Promise<void> {
+    await this.saveDateChanges(
+      createDayMovePlan(this.tasks, id, due, orderedIds, beforeId, this.settings.archivedProjects)
+    );
+  }
+
+  private async saveDateChanges(plan: TaskDueDateUpdatePlan): Promise<void> {
     if (plan.changedIds.length === 0) {
       return;
     }
 
+    const previousTasks = this.tasks;
+    const previousDocuments = new Map(this.documents);
+    const changedIds = new Set(plan.changedIds);
     const changedSources = new Set<string>();
     for (const task of plan.tasks) {
-      if (plan.changedIds.includes(task.id)) {
+      if (changedIds.has(task.id)) {
         changedSources.add(task.sourcePath || this.monthlyPathForDate(task.created || todayIso()));
       }
     }

@@ -1,3 +1,4 @@
+import { dayRank } from "./taskOrdering";
 import { BelkiTask, ParsedTaskDocument } from "./types";
 import { dedupeLabels } from "./labels";
 import { normalizeTaskProject } from "./projects";
@@ -8,6 +9,7 @@ const KNOWN_PROPERTIES = new Set([
   "completed",
   "created",
   "due",
+  "dayorder",
   "deadline",
   "project",
   "priority",
@@ -83,6 +85,8 @@ function serializeTaskLines(task: BelkiTask): string[] {
 
   if (task.due) {
     lines.push(`  due:: ${singleLine(task.due)}`);
+    const rank = dayRank(task);
+    if (rank !== undefined) lines.push(`  dayOrder:: ${singleLine(task.due)} ${rank}`);
   }
 
   if (task.deadline) {

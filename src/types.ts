@@ -56,6 +56,7 @@ export interface BelkiTask {
   parentId?: string;
   extraProperties: TaskProperty[];
   order: number;
+  dayOrder?: { date: string; rank: number };
   sourcePath?: string;
 }
 
