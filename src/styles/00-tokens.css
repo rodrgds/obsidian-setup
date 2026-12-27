@@ -1,3 +1,9 @@
+/* Match the sectioned navigator on macOS, including native button labels. */
+.belki-root,
+.modal.setup-task-dialog {
+  -webkit-font-smoothing: antialiased;
+}
+
 .belki-root {
   --belki-bg: var(--background-primary);
   --belki-surface: var(--background-secondary);

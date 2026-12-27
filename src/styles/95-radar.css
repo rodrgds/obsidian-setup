@@ -50,6 +50,15 @@
   font-size: var(--font-ui-small);
 }
 
+.belki-radar-row a {
+  color: var(--text-normal);
+  text-decoration: none;
+}
+
+.belki-radar-row a:hover {
+  text-decoration: underline;
+}
+
 .belki-radar-level {
   display: block;
   text-transform: capitalize;

@@ -56,6 +56,7 @@ export class Radar {
     this.button = container.createEl("button", { cls: "belki-radar", attr: { type: "button" } });
     this.button.onclick = () => {
       const modal = this.modal = new Modal(this.app);
+      modal.modalEl.addClass("setup-task-dialog");
       modal.setTitle("Radar");
       modal.contentEl.addClass("belki-radar-content");
       modal.onClose = () => { this.modal = undefined; };
@@ -161,6 +162,7 @@ export class Radar {
       return;
     }
     const modal = new Modal(this.app);
+    modal.modalEl.addClass("setup-task-dialog");
     modal.setTitle("Radar");
     const previous = radarConfig(this.app.loadLocalStorage(CONFIG));
     const form = modal.contentEl.createEl("form", { cls: "belki-radar-settings" });

@@ -1,0 +1,186 @@
+/* Small task dialogs use Obsidian's title bar, focus treatment and control sizes. */
+.modal.setup-task-dialog {
+  --belki-text: var(--text-normal);
+  --belki-muted: var(--text-muted);
+  --belki-hover: var(--background-modifier-hover);
+  --belki-border: var(--background-modifier-border);
+  --belki-surface: var(--background-primary);
+  --belki-accent: var(--interactive-accent);
+  --belki-on-accent: var(--text-on-accent);
+  --input-shadow: none;
+  --input-shadow-hover: none;
+  font-size: var(--font-ui-small);
+}
+
+body:not(.is-mobile) .modal.setup-task-dialog {
+  width: min(460px, 92vw);
+}
+
+.setup-task-dialog .modal-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-medium);
+  overflow-wrap: anywhere;
+}
+
+.modal.setup-task-dialog .modal-content {
+  min-width: 0;
+  font-size: var(--font-ui-small);
+}
+
+body:not(.is-phone) .modal.setup-task-dialog.belki-custom-repeat-modal .modal-content {
+  padding: 0;
+}
+
+.is-phone .modal.setup-task-dialog .modal-content {
+  padding: var(--size-4-1) var(--page-side-padding) var(--size-4-4);
+}
+
+.setup-task-dialog :is(.belki-label-prompt-input, .belki-quick-add-input) {
+  margin: 0;
+  border-radius: var(--input-radius);
+  font-size: var(--font-ui-small);
+}
+
+.setup-task-dialog :is(.belki-label-prompt-input, .belki-quick-add-input):focus {
+  border-color: var(--background-modifier-border-focus);
+  box-shadow: none;
+}
+
+.setup-task-dialog .belki-modal-desc {
+  margin: 0;
+  font-size: inherit;
+}
+
+.modal.setup-task-dialog .setup-dialog-subject {
+  font-weight: var(--font-normal);
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+  max-height: 25vh;
+  overflow: auto;
+}
+
+.setup-task-dialog .belki-modal-error {
+  margin: 8px 0 0;
+}
+
+.setup-task-dialog .belki-modal-error:empty,
+.setup-task-dialog .belki-quick-preview:empty {
+  display: none;
+}
+
+.setup-task-dialog :is(.belki-label-prompt-actions, .belki-repeat-modal-actions, .belki-quick-add-actions) {
+  margin-top: 18px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setup-task-dialog .belki-label-prompt-actions .belki-ui-button-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.setup-task-dialog .belki-project-create-appearance {
+  margin: 12px 0 0;
+}
+
+.setup-task-dialog .belki-project-create-preview {
+  max-width: 100%;
+}
+
+.setup-task-dialog .belki-project-create-preview-chip {
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 24px;
+}
+
+.setup-task-dialog .belki-project-create-color-control > :is(button, label) {
+  box-shadow: none;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  background: transparent;
+  border-radius: var(--input-radius);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.setup-task-dialog .belki-project-create-color-control > .is-selected {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-focus);
+}
+
+.setup-task-dialog .belki-project-color-custom:focus-within {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.setup-task-dialog .belki-project-color-custom-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.setup-task-dialog .belki-repeat-section-title {
+  font-size: var(--font-ui-smaller);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: var(--font-medium);
+  margin-bottom: 4px;
+}
+
+.setup-task-dialog .belki-repeat-radio-group {
+  gap: 2px;
+}
+
+.setup-task-dialog .belki-repeat-radio-row input {
+  margin: 0;
+  accent-color: var(--interactive-accent);
+}
+
+.setup-task-dialog .belki-repeat-every-row {
+  background: transparent;
+  border: none;
+  gap: var(--size-4-2);
+}
+
+.setup-task-dialog .belki-repeat-every-row :is(input, select) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border: none;
+  border-radius: var(--input-radius);
+  height: var(--input-height);
+  line-height: normal;
+}
+
+.setup-task-dialog .belki-repeat-every-row select {
+  appearance: auto;
+}
+
+.setup-task-dialog .belki-repeat-day-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.setup-task-dialog button.belki-repeat-day-btn {
+  padding-inline: 0;
+  min-width: 0;
+  font-weight: var(--font-normal);
+}
+
+@media (max-width: 560px), (pointer: coarse) {
+  .setup-task-dialog :is(.belki-label-prompt-actions, .belki-repeat-modal-actions, .belki-quick-add-actions) button {
+    flex: 1 0 auto;
+    min-height: 44px;
+  }
+
+  .setup-task-dialog .belki-label-prompt-actions:has(button:nth-child(3)) button {
+    flex-basis: 100%;
+  }
+
+  .setup-task-dialog .belki-project-color-random {
+    width: 40px;
+  }
+
+  .setup-task-dialog :is(.belki-repeat-radio-row, .belki-repeat-day-btn),
+  .setup-task-dialog .belki-project-create-color-control > :is(button, label) {
+    min-height: 40px;
+  }
+}

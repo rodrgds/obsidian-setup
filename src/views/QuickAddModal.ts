@@ -13,6 +13,7 @@ import {
   removeTitleProject,
   resolveTaskTitle
 } from "./quickAddAutocomplete";
+import { createBelkiButton } from "../ui";
 
 export class QuickAddModal extends Modal {
   private closeTitleLinks?: () => void;
@@ -34,7 +35,8 @@ export class QuickAddModal extends Modal {
     contentEl.empty();
     contentEl.addClass("belki-quick-add-modal");
 
-    contentEl.createEl("h2", { text: "Quick add task" });
+    this.modalEl.addClass("setup-task-dialog");
+    this.setTitle("Add task");
     const input = contentEl.createEl("input", {
       cls: "belki-quick-add-input",
       attr: {
@@ -47,17 +49,10 @@ export class QuickAddModal extends Modal {
     this.closeTitleLinks = attachWikilinkAutocomplete(input, this.app);
     this.closeDropdown = taskSuggestions(input, this.app, this.labels, this.projects, this.settings);
     const chips = contentEl.createDiv({ cls: "belki-quick-preview", attr: { "aria-live": "polite" } });
+    const error = contentEl.createDiv({ cls: "belki-modal-error", attr: { role: "alert" } });
     const actions = contentEl.createDiv({ cls: "belki-quick-add-actions" });
-    actions.createEl("button", {
-      cls: "belki-button",
-      text: "Cancel",
-      attr: { type: "button" }
-    }).onclick = () => this.close();
-    const addButton = actions.createEl("button", {
-      cls: "belki-button mod-cta",
-      text: "Add task",
-      attr: { type: "button" }
-    });
+    createBelkiButton(actions, { text: "Cancel" }).onclick = () => this.close();
+    const addButton = createBelkiButton(actions, { text: "Add task", variant: "primary" });
 
     let saving = false;
     const date = new TitleDate();
@@ -91,11 +86,15 @@ export class QuickAddModal extends Modal {
     const submit = async () => {
       const { title, due, repeat, project, labels } = read();
       if (!title || saving) return;
+      error.empty();
       saving = true;
       addButton.disabled = true;
       try {
         await this.onSubmit({ title, due: due || undefined, repeat, project: normalizeTaskProject(project), labels });
         this.close();
+      } catch {
+        error.setText("Couldn’t add this task. Try again.");
+        input.focus();
       } finally {
         saving = false;
         if (input.isConnected) preview();

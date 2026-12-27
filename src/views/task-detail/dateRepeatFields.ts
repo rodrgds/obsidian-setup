@@ -226,7 +226,7 @@ function renderDeadlinePicker(
     });
     createBelkiIcon(btn, "deadline", { className: "belki-chip-icon" });
     if (hasDate) btn.setAttr("aria-label", "Deadline " + formatDueDateChip(state.deadline));
-    btn.createSpan({ text: hasDate ? formatDueDateChip(state.deadline) : "Deadline" });
+    btn.createSpan({ text: hasDate ? formatDueDateChip(state.deadline) : "Set deadline" });
 
     if (hasDate) {
       const clearBtn = btnRow.createEl("button", {

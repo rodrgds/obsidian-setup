@@ -751,7 +751,7 @@ export class TaskBoardView extends ItemView {
     button.toggleClass("is-active", active);
     const iconEl = button.createSpan({ cls: "belki-nav-icon" });
     if (iconKey) {
-      createBelkiIcon(iconEl, iconKey, { size: 18 });
+      createBelkiIcon(iconEl, iconKey, { size: 16 });
     }
     if (!Platform.isMobile || mode !== "search") button.createSpan({ cls: "belki-nav-label", text: label });
 

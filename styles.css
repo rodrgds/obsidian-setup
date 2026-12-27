@@ -1,3 +1,9 @@
+/* Match the sectioned navigator on macOS, including native button labels. */
+.belki-root,
+.modal.setup-task-dialog {
+  -webkit-font-smoothing: antialiased;
+}
+
 .belki-root {
   --belki-bg: var(--background-primary);
   --belki-surface: var(--background-secondary);
@@ -160,7 +166,7 @@ button.belki-add-sidebar {
   min-height: 32px;
   padding: 0 8px;
   font-size: 14px;
-  font-weight: var(--font-medium);
+  font-weight: var(--font-normal);
 }
 
 .belki-add-sidebar-main {
@@ -322,6 +328,14 @@ button.belki-add-sidebar {
 .belki-root.is-sidebar-collapsed .belki-add-shortcut,
 .belki-root.is-sidebar-collapsed .belki-count {
   display: none;
+}
+
+.belki-nav-button .belki-nav-icon {
+  color: var(--belki-muted);
+}
+
+.belki-nav-button.is-active .belki-nav-icon {
+  color: var(--text-accent);
 }
 
 .belki-nav-icon {
@@ -3876,8 +3890,18 @@ button.belki-search-result.is-selected {
 }
 
 .modal.belki-modal-detail {
-  max-width: min(1100px, calc(100vw - 48px));
-  width: min(1100px, calc(100vw - 48px));
+  max-width: min(860px, calc(100vw - 48px));
+  width: min(860px, calc(100vw - 48px));
+}
+
+body:not(.is-mobile) .modal.belki-modal-detail {
+  padding: 0;
+  --input-shadow: none;
+  --input-shadow-hover: none;
+}
+
+body:not(.is-mobile) .modal.belki-modal-detail > .modal-header {
+  display: none;
 }
 
 /* Task details supplies its own Back on mobile and Close on desktop.
@@ -3930,7 +3954,7 @@ button.belki-search-result.is-selected {
   gap: 0;
   grid-template-rows: minmax(0, 1fr) auto;
   max-height: calc(100vh - 64px);
-  min-height: min(80vh, 760px);
+  height: min(520px, calc(100vh - 64px));
   overflow: hidden;
 }
 
@@ -3946,16 +3970,16 @@ button.belki-search-result.is-selected {
   border-right: 1px solid var(--belki-border);
   min-height: 0;
   overflow: auto;
-  padding: 28px;
+  padding: 22px;
 }
 
 .belki-detail-side {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-height: 0;
   overflow: auto;
-  padding: 28px 22px;
+  padding: 22px 18px;
 }
 
 .belki-detail-side h3 {
@@ -3985,7 +4009,7 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   padding: 0;
   position: absolute;
   right: 12px;
-  top: 10px;
+  top: 14px;
   width: 32px;
 }
 
@@ -4006,16 +4030,21 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   margin-top: 6px;
 }
 
-.belki-detail-modal .belki-detail-main input.belki-detail-title {
+.belki-detail-modal .belki-detail-main textarea.belki-detail-title {
+  field-sizing: content;
+  resize: none;
+  min-height: 30px;
+  height: auto;
+  max-height: 30vh;
   background: transparent;
   border: 0;
   box-shadow: none;
   color: var(--belki-text);
   font-family: var(--belki-font-task-title);
-  font-size: var(--font-ui-large);
+  font-size: 18px;
   font-weight: var(--font-semibold);
-  padding: 0 4px;
-  line-height: 1.25;
+  padding: 4px 0;
+  line-height: 1.3;
   outline: none;
   width: 100%;
 }
@@ -4028,8 +4057,8 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   font-family: var(--belki-font-task-description);
   font-size: 14px;
   line-height: 1.5;
-  margin-top: 18px;
-  min-height: 180px;
+  margin-top: 12px;
+  min-height: 62px;
   outline: none;
   resize: vertical;
   width: 100%;
@@ -4088,8 +4117,8 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   font-family: var(--belki-font-task-description);
   font-size: 14px;
   line-height: 1.5;
-  margin-top: 18px;
-  min-height: 180px;
+  margin-top: 12px;
+  min-height: 62px;
   white-space: normal;
   width: 100%;
   word-break: break-word;
@@ -4194,6 +4223,15 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   width: 100%;
 }
 
+.belki-detail-labels .belki-label-chip-remove {
+  opacity: 1;
+}
+
+.belki-detail-labels .belki-label-dot {
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .belki-detail-labels {
   display: flex;
   flex-wrap: wrap;
@@ -4229,6 +4267,11 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   padding-top: 18px;
 }
 
+.belki-attachments-section:has(.belki-attachments-list:empty) {
+  margin-top: 12px;
+  padding-top: 10px;
+}
+
 .belki-attachments-header {
   align-items: center;
   display: flex;
@@ -4246,6 +4289,7 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   gap: 8px;
 }
 
+.belki-attachments-header:has(+ .belki-attachments-list:empty),
 .belki-attachments-list:empty {
   display: none;
 }
@@ -7475,6 +7519,15 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   font-size: var(--font-ui-small);
 }
 
+.belki-radar-row a {
+  color: var(--text-normal);
+  text-decoration: none;
+}
+
+.belki-radar-row a:hover {
+  text-decoration: underline;
+}
+
 .belki-radar-level {
   display: block;
   text-transform: capitalize;
@@ -7615,6 +7668,192 @@ body:not(.is-mobile) .belki-detail-side .belki-date-btn-row > .belki-detail-date
   height: auto;
   min-height: 32px;
   overflow-wrap: anywhere;
+}
+/* Small task dialogs use Obsidian's title bar, focus treatment and control sizes. */
+.modal.setup-task-dialog {
+  --belki-text: var(--text-normal);
+  --belki-muted: var(--text-muted);
+  --belki-hover: var(--background-modifier-hover);
+  --belki-border: var(--background-modifier-border);
+  --belki-surface: var(--background-primary);
+  --belki-accent: var(--interactive-accent);
+  --belki-on-accent: var(--text-on-accent);
+  --input-shadow: none;
+  --input-shadow-hover: none;
+  font-size: var(--font-ui-small);
+}
+
+body:not(.is-mobile) .modal.setup-task-dialog {
+  width: min(460px, 92vw);
+}
+
+.setup-task-dialog .modal-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-medium);
+  overflow-wrap: anywhere;
+}
+
+.modal.setup-task-dialog .modal-content {
+  min-width: 0;
+  font-size: var(--font-ui-small);
+}
+
+body:not(.is-phone) .modal.setup-task-dialog.belki-custom-repeat-modal .modal-content {
+  padding: 0;
+}
+
+.is-phone .modal.setup-task-dialog .modal-content {
+  padding: var(--size-4-1) var(--page-side-padding) var(--size-4-4);
+}
+
+.setup-task-dialog :is(.belki-label-prompt-input, .belki-quick-add-input) {
+  margin: 0;
+  border-radius: var(--input-radius);
+  font-size: var(--font-ui-small);
+}
+
+.setup-task-dialog :is(.belki-label-prompt-input, .belki-quick-add-input):focus {
+  border-color: var(--background-modifier-border-focus);
+  box-shadow: none;
+}
+
+.setup-task-dialog .belki-modal-desc {
+  margin: 0;
+  font-size: inherit;
+}
+
+.modal.setup-task-dialog .setup-dialog-subject {
+  font-weight: var(--font-normal);
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+  max-height: 25vh;
+  overflow: auto;
+}
+
+.setup-task-dialog .belki-modal-error {
+  margin: 8px 0 0;
+}
+
+.setup-task-dialog .belki-modal-error:empty,
+.setup-task-dialog .belki-quick-preview:empty {
+  display: none;
+}
+
+.setup-task-dialog :is(.belki-label-prompt-actions, .belki-repeat-modal-actions, .belki-quick-add-actions) {
+  margin-top: 18px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setup-task-dialog .belki-label-prompt-actions .belki-ui-button-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.setup-task-dialog .belki-project-create-appearance {
+  margin: 12px 0 0;
+}
+
+.setup-task-dialog .belki-project-create-preview {
+  max-width: 100%;
+}
+
+.setup-task-dialog .belki-project-create-preview-chip {
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 24px;
+}
+
+.setup-task-dialog .belki-project-create-color-control > :is(button, label) {
+  box-shadow: none;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  background: transparent;
+  border-radius: var(--input-radius);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.setup-task-dialog .belki-project-create-color-control > .is-selected {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-focus);
+}
+
+.setup-task-dialog .belki-project-color-custom:focus-within {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.setup-task-dialog .belki-project-color-custom-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.setup-task-dialog .belki-repeat-section-title {
+  font-size: var(--font-ui-smaller);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: var(--font-medium);
+  margin-bottom: 4px;
+}
+
+.setup-task-dialog .belki-repeat-radio-group {
+  gap: 2px;
+}
+
+.setup-task-dialog .belki-repeat-radio-row input {
+  margin: 0;
+  accent-color: var(--interactive-accent);
+}
+
+.setup-task-dialog .belki-repeat-every-row {
+  background: transparent;
+  border: none;
+  gap: var(--size-4-2);
+}
+
+.setup-task-dialog .belki-repeat-every-row :is(input, select) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border: none;
+  border-radius: var(--input-radius);
+  height: var(--input-height);
+  line-height: normal;
+}
+
+.setup-task-dialog .belki-repeat-every-row select {
+  appearance: auto;
+}
+
+.setup-task-dialog .belki-repeat-day-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.setup-task-dialog button.belki-repeat-day-btn {
+  padding-inline: 0;
+  min-width: 0;
+  font-weight: var(--font-normal);
+}
+
+@media (max-width: 560px), (pointer: coarse) {
+  .setup-task-dialog :is(.belki-label-prompt-actions, .belki-repeat-modal-actions, .belki-quick-add-actions) button {
+    flex: 1 0 auto;
+    min-height: 44px;
+  }
+
+  .setup-task-dialog .belki-label-prompt-actions:has(button:nth-child(3)) button {
+    flex-basis: 100%;
+  }
+
+  .setup-task-dialog .belki-project-color-random {
+    width: 40px;
+  }
+
+  .setup-task-dialog :is(.belki-repeat-radio-row, .belki-repeat-day-btn),
+  .setup-task-dialog .belki-project-create-color-control > :is(button, label) {
+    min-height: 40px;
+  }
 }
 
 .belki-priority-option,

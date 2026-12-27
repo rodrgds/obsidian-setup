@@ -5,6 +5,7 @@ import {
   getDirectSubTaskCount,
   taskDeleteConfirmationDescription
 } from "./deleteTaskConfirmationText";
+import { createBelkiButton } from "../../ui";
 
 interface DeleteTaskConfirmationModalOptions {
   task: BelkiTask;
@@ -27,27 +28,20 @@ export class DeleteTaskConfirmationModal extends Modal {
     contentEl.addClass("belki-task-delete-modal");
     const { task, tasks, onDeleteTaskOnly, onDeleteWithSubtasks } = this.options;
     const subTaskCount = getDirectSubTaskCount(task, tasks);
-    contentEl.createEl("h2", { text: task.repeat && !task.completed ? "Delete recurring task?" : "Delete task?" });
-    contentEl.createEl("p", { cls: "belki-delete-title", text: task.title });
+    this.modalEl.addClass("setup-task-dialog");
+    this.setTitle(task.repeat && !task.completed ? "Delete recurring task?" : "Delete task?");
+    contentEl.createEl("p", { cls: "setup-dialog-subject belki-delete-title", text: task.title });
     contentEl.createEl("p", {
       cls: "belki-modal-desc",
       text: taskDeleteConfirmationDescription(subTaskCount, task)
     });
     const error = contentEl.createDiv({ cls: "belki-modal-error", attr: { role: "alert" } });
     const actions = contentEl.createDiv({ cls: "belki-label-prompt-actions" });
-    const cancelButton = actions.createEl("button", {
-      cls: "belki-button",
-      text: "Cancel",
-      attr: { type: "button" }
-    });
+    const cancelButton = createBelkiButton(actions, { text: "Cancel" });
     cancelButton.onclick = () => this.close();
 
     const addDeleteButton = (text: string, remove: () => Promise<void>) => {
-      const button = actions.createEl("button", {
-        cls: "belki-button mod-warning",
-        text,
-        attr: { type: "button" }
-      });
+      const button = createBelkiButton(actions, { text, variant: "destructive" });
       button.onclick = async () => {
         if (button.disabled) return;
         error.empty();

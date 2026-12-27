@@ -191,9 +191,10 @@ export class TaskDetailModal extends Modal {
       checkbox.toggleClass("is-checked", this.draft.completed);
     });
 
-    const titleInput = Platform.isMobile
-      ? titleRow.createEl("textarea", { cls: "belki-detail-title", attr: { rows: "1", enterkeyhint: "done" } })
-      : titleRow.createEl("input", { cls: "belki-detail-title", attr: { type: "text" } });
+    const titleInput = titleRow.createEl("textarea", {
+      cls: "belki-detail-title",
+      attr: { rows: "1", enterkeyhint: "done" }
+    });
     titleInput.value = this.draft.title;
     titleInput.setAttr("aria-label", "Task name");
     titleInput.addEventListener("input", () => {
@@ -1242,7 +1243,8 @@ export class TaskDetailModal extends Modal {
       cls: "belki-detail-input",
       attr: {
         type: "text",
-        placeholder: "@label"
+        placeholder: "Add label",
+        "aria-label": "Add label"
       }
     });
     const suggestions = field.createDiv({ cls: "belki-label-suggestions" });
@@ -1276,20 +1278,18 @@ export class TaskDetailModal extends Modal {
           .createSpan({ cls: "belki-label-dot" })
           .setCssStyles({ backgroundColor: color.regular });
         chip.createSpan({ text: displayLabel(label) });
-        chip.addEventListener("click", (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-        });
+        chip.setAttr("aria-label", "Remove " + displayLabel(label));
         const removeLabel = chip.createSpan({
           cls: "belki-label-chip-remove",
           attr: { "aria-hidden": "true" }
         });
         createBelkiIcon(removeLabel, "close");
-        removeLabel.addEventListener("click", (event) => {
+        chip.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
           this.draft.labels = this.draft.labels.filter((candidate) => candidate !== label);
           renderLabels();
+          input.focus();
         });
       }
 

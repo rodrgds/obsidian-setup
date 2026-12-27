@@ -93,7 +93,7 @@ button.belki-add-sidebar {
   min-height: 32px;
   padding: 0 8px;
   font-size: 14px;
-  font-weight: var(--font-medium);
+  font-weight: var(--font-normal);
 }
 
 .belki-add-sidebar-main {
@@ -255,6 +255,14 @@ button.belki-add-sidebar {
 .belki-root.is-sidebar-collapsed .belki-add-shortcut,
 .belki-root.is-sidebar-collapsed .belki-count {
   display: none;
+}
+
+.belki-nav-button .belki-nav-icon {
+  color: var(--belki-muted);
+}
+
+.belki-nav-button.is-active .belki-nav-icon {
+  color: var(--text-accent);
 }
 
 .belki-nav-icon {

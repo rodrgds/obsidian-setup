@@ -3,6 +3,7 @@ import { Modal } from "obsidian";
 import { BELKI_COLOR_PALETTE, getProjectColor } from "../../colors";
 import { isReservedInboxProject, normalizeTaskProject } from "../../projects";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
+import { createBelkiButton } from "../../ui";
 
 export interface CreateProjectResult {
   name: string;
@@ -23,50 +24,46 @@ export class RenameProjectModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("belki-project-rename-modal");
-    contentEl.createEl("h2", { text: "Rename project" });
+    this.modalEl.addClass("setup-task-dialog");
+    this.setTitle("Rename project");
 
     const input = contentEl.createEl("input", {
       cls: "belki-label-prompt-input",
-      attr: { type: "text", value: this.currentName }
+      attr: { type: "text", "aria-label": "Project name", enterkeyhint: "done", value: this.currentName }
     });
-    input.select();
 
-    let errorEl: HTMLElement | null = null;
-
-    const showError = (msg: string) => {
-      if (!errorEl) {
-        errorEl = contentEl.createDiv({ cls: "belki-modal-error" });
-        actions.before(errorEl);
-      }
-      errorEl.setText(msg);
-    };
+    const errorEl = contentEl.createDiv({ cls: "belki-modal-error", attr: { role: "alert" } });
+    input.addEventListener("input", () => errorEl.empty());
 
     const actions = contentEl.createDiv({ cls: "belki-label-prompt-actions" });
-    actions.createEl("button", { cls: "belki-button", text: "Cancel", attr: { type: "button" } })
+    createBelkiButton(actions, { text: "Cancel" })
       .addEventListener("click", () => this.close());
 
-    const submitButton = actions.createEl("button", {
-      cls: "belki-button mod-cta",
-      text: "Rename",
-      attr: { type: "button" }
-    });
+    const submitButton = createBelkiButton(actions, { text: "Rename", variant: "primary" });
 
     const submit = () => {
+      if (submitButton.disabled) return;
       const newName = input.value.trim();
-      if (!newName) { showError("Project name cannot be empty."); return; }
+      if (!newName) { errorEl.setText("Project name cannot be empty."); return; }
       if (newName === this.currentName) { this.close(); return; }
       if (this.existingProjects.some((p) => p.toLowerCase() === newName.toLowerCase())) {
-        showError("A project with that name already exists.");
+        errorEl.setText("A project with that name already exists.");
         return;
       }
-      void this.onSubmit(newName).then(() => this.close());
+      submitButton.disabled = true;
+      void this.onSubmit(newName).then(() => this.close(), () => {
+        submitButton.disabled = false;
+        errorEl.setText("Couldn’t rename this project. Try again.");
+        input.focus();
+      });
     };
 
     submitButton.addEventListener("click", submit);
     input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") { event.preventDefault(); submit(); }
+      if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); submit(); }
     });
     input.focus();
+    input.select();
   }
 }
 
@@ -84,29 +81,37 @@ export class DeleteProjectModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.addClass("belki-project-delete-modal");
-    contentEl.createEl("h2", { text: `Delete "${this.projectName}"?` });
+    this.modalEl.addClass("setup-task-dialog");
+    this.setTitle("Delete project?");
+    contentEl.createEl("p", { cls: "setup-dialog-subject", text: this.projectName });
 
     const desc = this.taskCount > 0
-      ? `This will delete the project only. ${this.taskCount} task${this.taskCount === 1 ? "" : "s"} will be moved to Inbox. Tasks will not be deleted.`
-      : "This will delete the project. It has no tasks.";
+      ? `${this.taskCount} task${this.taskCount === 1 ? "" : "s"} will move to Inbox.`
+      : "This project has no tasks.";
     contentEl.createEl("p", { text: desc, cls: "belki-modal-desc" });
 
+    const error = contentEl.createDiv({ cls: "belki-modal-error", attr: { role: "alert" } });
     const actions = contentEl.createDiv({ cls: "belki-label-prompt-actions" });
-    actions.createEl("button", { cls: "belki-button", text: "Cancel", attr: { type: "button" } })
-      .addEventListener("click", () => this.close());
-    actions.createEl("button", {
-      cls: "belki-button mod-warning",
-      text: "Delete project",
-      attr: { type: "button" }
-    }).addEventListener("click", () => {
-      void this.onConfirm().then(() => this.close());
-    });
+    const cancel = createBelkiButton(actions, { text: "Cancel" });
+    cancel.onclick = () => this.close();
+    const remove = createBelkiButton(actions, { text: "Delete project", variant: "destructive" });
+    remove.onclick = async () => {
+      remove.disabled = true;
+      try {
+        await this.onConfirm();
+        this.close();
+      } catch {
+        error.setText("Couldn’t delete this project. Try again.");
+        remove.disabled = false;
+        cancel.focus();
+      }
+    };
+    cancel.focus();
   }
 }
 
 export class CreateProjectModal extends Modal {
   private selectedColor: string | null = null;
-  private autoPreviewName = "New project";
 
   constructor(
     app: App,
@@ -121,11 +126,12 @@ export class CreateProjectModal extends Modal {
     contentEl.empty();
     contentEl.addClass("belki-project-rename-modal");
     contentEl.addClass("belki-project-create-modal");
-    contentEl.createEl("h2", { text: "New project" });
+    this.modalEl.addClass("setup-task-dialog");
+    this.setTitle("New project");
 
     const input = contentEl.createEl("input", {
       cls: "belki-label-prompt-input",
-      attr: { type: "text", placeholder: "Project name" }
+      attr: { type: "text", "aria-label": "Project name", enterkeyhint: "done", placeholder: "Project name" }
     });
 
     const appearance = contentEl.createDiv({ cls: "belki-project-create-appearance" });
@@ -141,7 +147,7 @@ export class CreateProjectModal extends Modal {
       attr: { type: "button", "aria-label": "Automatic project color", "aria-pressed": "true" }
     });
     const autoDot = autoButton.createSpan({ cls: "belki-project-color-dot" });
-    const autoText = autoButton.createSpan({ cls: "belki-project-color-auto-text", text: "✓ Auto" });
+    autoButton.createSpan({ cls: "belki-project-color-auto-text", text: "Auto" });
 
     const randomButton = colorControl.createEl("button", {
       cls: "belki-project-color-random",
@@ -160,17 +166,15 @@ export class CreateProjectModal extends Modal {
       this.selectedColor = color;
       autoButton.toggleClass("is-selected", color === null);
       autoButton.setAttribute("aria-pressed", String(color === null));
-      autoText.setText(color === null ? "✓ Auto" : "Auto");
       customColor.toggleClass("is-selected", color !== null);
       updatePreview();
     };
 
     autoButton.addEventListener("click", () => {
-      this.autoPreviewName = normalizeTaskProject(input.value) || "New project";
       selectColor(null);
     });
     randomButton.addEventListener("click", () => {
-      const currentColor = (this.selectedColor || getProjectColor(this.autoPreviewName, {}).regular).toLowerCase();
+      const currentColor = colorInput.value.toLowerCase();
       const candidates = BELKI_COLOR_PALETTE
         .map((color) => color.regular)
         .filter((color) => color.toLowerCase() !== currentColor);
@@ -182,7 +186,7 @@ export class CreateProjectModal extends Modal {
 
     const updatePreview = () => {
       const previewProjectName = normalizeTaskProject(input.value) || "New project";
-      const generatedColor = getProjectColor(this.autoPreviewName, {});
+      const generatedColor = getProjectColor(previewProjectName, {});
       const previewColor = this.selectedColor
         ? getProjectColor(previewProjectName, { [previewProjectName]: this.selectedColor })
         : generatedColor;
@@ -198,31 +202,21 @@ export class CreateProjectModal extends Modal {
       previewName.setText(previewProjectName);
     };
 
-    let errorEl: HTMLElement | null = null;
-    const showError = (msg: string) => {
-      if (!errorEl) {
-        errorEl = contentEl.createDiv({ cls: "belki-modal-error" });
-        actions.before(errorEl);
-      }
-      errorEl.setText(msg);
-    };
+    const errorEl = contentEl.createDiv({ cls: "belki-modal-error", attr: { role: "alert" } });
+    input.addEventListener("input", () => errorEl.empty());
 
     const actions = contentEl.createDiv({ cls: "belki-label-prompt-actions" });
-    actions.createEl("button", { cls: "belki-button", text: "Cancel", attr: { type: "button" } })
+    createBelkiButton(actions, { text: "Cancel" })
       .addEventListener("click", () => this.close());
 
-    const submitButton = actions.createEl("button", {
-      cls: "belki-button mod-cta",
-      text: "Create",
-      attr: { type: "button" }
-    });
+    const submitButton = createBelkiButton(actions, { text: "Create", variant: "primary" });
 
     const submit = () => {
       const name = normalizeTaskProject(input.value);
-      if (!name) { showError("Project name cannot be empty."); return; }
-      if (isReservedInboxProject(name)) { showError('"Inbox" is reserved.'); return; }
+      if (!name) { errorEl.setText("Project name cannot be empty."); return; }
+      if (isReservedInboxProject(name)) { errorEl.setText('"Inbox" is reserved.'); return; }
       if (this.existingProjects.some((p) => p.toLowerCase() === name.toLowerCase())) {
-        showError("A project with that name already exists.");
+        errorEl.setText("A project with that name already exists.");
         return;
       }
       this.onSubmit({
@@ -237,7 +231,7 @@ export class CreateProjectModal extends Modal {
       updatePreview();
     });
     input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") { event.preventDefault(); submit(); }
+      if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); submit(); }
     });
     updatePreview();
     input.focus();

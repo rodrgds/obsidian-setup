@@ -36,7 +36,7 @@ export class CustomRepeatModal extends Modal {
 
   onOpen(): void {
     this.titleEl.setText("Custom repeat");
-    this.modalEl.addClass("belki-custom-repeat-modal");
+    this.modalEl.addClass("belki-custom-repeat-modal", "setup-task-dialog");
     this.render();
   }
 
@@ -51,11 +51,11 @@ export class CustomRepeatModal extends Modal {
     // Based on
     this.renderSection(contentEl, "Based on");
     const modeWrap = contentEl.createDiv({ cls: "belki-repeat-radio-group" });
-    this.renderRadio(modeWrap, "Scheduled date", this.draft.mode === "scheduledDate", () => {
+    this.renderRadio(modeWrap, "repeat-mode", "Scheduled date", this.draft.mode === "scheduledDate", () => {
       this.draft.mode = "scheduledDate";
       this.render();
     });
-    this.renderRadio(modeWrap, "Completed date", this.draft.mode === "completedDate", () => {
+    this.renderRadio(modeWrap, "repeat-mode", "Completed date", this.draft.mode === "completedDate", () => {
       this.draft.mode = "completedDate";
       this.clearWeekdays();
       this.render();
@@ -66,7 +66,7 @@ export class CustomRepeatModal extends Modal {
     const everyRow = contentEl.createDiv({ cls: "belki-repeat-every-row" });
     const intervalInput = everyRow.createEl("input", {
       cls: "belki-repeat-interval-input",
-      attr: { type: "number", min: "1", step: "1", value: String(this.draft.interval) }
+      attr: { type: "number", "aria-label": "Repeat interval", min: "1", step: "1", value: String(this.draft.interval) }
     });
     intervalInput.addEventListener("input", () => {
       const v = parseInt(intervalInput.value);
@@ -82,7 +82,7 @@ export class CustomRepeatModal extends Modal {
       previewLabel.setText(getRepeatLabel(this.draft));
     });
 
-    const freqSelect = everyRow.createEl("select", { cls: "belki-repeat-freq-select" });
+    const freqSelect = everyRow.createEl("select", { cls: "belki-repeat-freq-select", attr: { "aria-label": "Frequency" } });
     const freqs: RepeatFrequency[] = ["daily", "weekly", "weekdays", "monthly", "yearly"];
     for (const f of freqs) {
       freqSelect.createEl("option", { value: f, text: FREQ_LABELS[f] });
@@ -96,6 +96,7 @@ export class CustomRepeatModal extends Modal {
         this.clearWeekdays();
       }
       this.render();
+      this.contentEl.querySelector("select")?.focus();
     });
 
     // On (weekday selector) — only for weekly + scheduledDate
@@ -107,7 +108,7 @@ export class CustomRepeatModal extends Modal {
         const btn = dayRow.createEl("button", {
           cls: "belki-repeat-day-btn",
           text: label,
-          attr: { type: "button" }
+          attr: { type: "button", "aria-pressed": String(selectedWeekdays.includes(value)) }
         });
         btn.toggleClass("is-active", selectedWeekdays.includes(value));
         btn.addEventListener("click", () => {
@@ -116,7 +117,10 @@ export class CustomRepeatModal extends Modal {
             ? current.filter((weekday) => weekday !== value)
             : [...current, value];
           this.setWeekdays(next);
-          this.render();
+          btn.toggleClass("is-active", next.includes(value));
+          btn.setAttribute("aria-pressed", String(next.includes(value)));
+          saveBtn.disabled = next.length === 0;
+          previewLabel.setText(getRepeatLabel(this.draft));
         });
       }
     }
@@ -125,7 +129,7 @@ export class CustomRepeatModal extends Modal {
     this.renderSection(contentEl, "Ends");
     const endsWrap = contentEl.createDiv({ cls: "belki-repeat-radio-group" });
 
-    this.renderRadio(endsWrap, "Never", this.draft.ends === "never", () => {
+    this.renderRadio(endsWrap, "repeat-end", "Never", this.draft.ends === "never", () => {
       this.draft.ends = "never";
       this.draft.endsDate = undefined;
       this.draft.endsCount = undefined;
@@ -133,7 +137,7 @@ export class CustomRepeatModal extends Modal {
     });
 
     const onDateRow = endsWrap.createDiv({ cls: "belki-repeat-ends-row" });
-    this.renderRadio(onDateRow, "On date", this.draft.ends === "onDate", () => {
+    this.renderRadio(onDateRow, "repeat-end", "On date", this.draft.ends === "onDate", () => {
       this.draft.ends = "onDate";
       this.draft.endsCount = undefined;
       this.render();
@@ -141,7 +145,7 @@ export class CustomRepeatModal extends Modal {
     if (this.draft.ends === "onDate") {
       const dateInput = onDateRow.createEl("input", {
         cls: "belki-repeat-ends-date",
-        attr: { type: "date", value: this.draft.endsDate || "" }
+        attr: { type: "date", "aria-label": "End date", value: this.draft.endsDate || "" }
       });
       dateInput.addEventListener("change", () => {
         this.draft.endsDate = dateInput.value || undefined;
@@ -149,7 +153,7 @@ export class CustomRepeatModal extends Modal {
     }
 
     const afterRow = endsWrap.createDiv({ cls: "belki-repeat-ends-row" });
-    this.renderRadio(afterRow, "After", this.draft.ends === "afterOccurrences", () => {
+    this.renderRadio(afterRow, "repeat-end", "After", this.draft.ends === "afterOccurrences", () => {
       this.draft.ends = "afterOccurrences";
       this.draft.endsCount ??= 1;
       this.draft.endsDate = undefined;
@@ -158,7 +162,7 @@ export class CustomRepeatModal extends Modal {
     if (this.draft.ends === "afterOccurrences") {
       const countInput = afterRow.createEl("input", {
         cls: "belki-repeat-ends-count",
-        attr: { type: "number", min: "1", step: "1", value: String(this.draft.endsCount || 1) }
+        attr: { type: "number", "aria-label": "Number of occurrences", min: "1", step: "1", value: String(this.draft.endsCount || 1) }
       });
       countInput.addEventListener("input", () => {
         this.draft.endsCount = countInput.validity.valid && countInput.value ? countInput.valueAsNumber : undefined;
@@ -167,7 +171,7 @@ export class CustomRepeatModal extends Modal {
     }
 
     // Preview
-    const preview = contentEl.createDiv({ cls: "belki-repeat-preview" });
+    const preview = contentEl.createDiv({ cls: "belki-repeat-preview", attr: { "aria-live": "polite" } });
     createBelkiIcon(preview, "recurring", { className: "belki-chip-icon" });
     const previewLabel = preview.createSpan({ text: getRepeatLabel(this.draft) });
 
@@ -205,12 +209,15 @@ export class CustomRepeatModal extends Modal {
     parent.createEl("h3", { cls: "belki-repeat-section-title", text: title });
   }
 
-  private renderRadio(parent: HTMLElement, label: string, checked: boolean, onClick: () => void): HTMLElement {
-    const row = parent.createDiv({ cls: `belki-repeat-radio-row${checked ? " is-checked" : ""}` });
-    const dot = row.createDiv({ cls: "belki-repeat-radio-dot" });
-    if (checked) dot.addClass("is-active");
+  private renderRadio(parent: HTMLElement, name: "repeat-mode" | "repeat-end", label: string, checked: boolean, onClick: () => void): HTMLElement {
+    const row = parent.createEl("label", { cls: `belki-repeat-radio-row${checked ? " is-checked" : ""}` });
+    const radio = row.createEl("input", { attr: { type: "radio", name } });
+    radio.checked = checked;
     row.createSpan({ text: label });
-    row.addEventListener("click", onClick);
+    radio.addEventListener("change", () => {
+      onClick();
+      this.contentEl.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.focus();
+    });
     return row;
   }
 

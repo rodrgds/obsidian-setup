@@ -29,6 +29,7 @@ export class QuarterGoals extends Modal {
   private generation = 0;
 
   onOpen(): void {
+    this.modalEl.addClass("setup-task-dialog");
     this.contentEl.addClass("belki-goals");
     void this.draw();
   }
