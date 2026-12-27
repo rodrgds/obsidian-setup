@@ -1,6 +1,6 @@
 # Settings
 
-Open Settings → Tasks & Goals to configure the plugin.
+Open Settings → Obsidian Setup → Tasks to configure the plugin.
 
 ---
 

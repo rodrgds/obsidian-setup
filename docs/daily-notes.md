@@ -12,7 +12,7 @@ By default, the integration is non-invasive: Tasks & Goals can show the list in 
 
 If a Tasks & Goals panel is already open, opening a daily note switches that panel to the matching Daily Note view automatically.
 
-You can also run **Tasks & Goals: Show Completed Tasks for Active Daily Note** from the command palette. Tasks & Goals opens its task panel and shows tasks completed on that daily note date.
+You can also run **Obsidian Setup: Show Completed Tasks for Active Daily Note** from the command palette. Tasks & Goals opens its task panel and shows tasks completed on that daily note date.
 
 ### Markdown code block
 
@@ -33,11 +33,11 @@ date: 2026-07-05
 
 The code block is read-only. It renders completed tasks from Tasks & Goals task data, but it does not write task content into the note.
 
-You can insert the block from the command palette with **Tasks & Goals: Insert Completed Tasks Block in Active Daily Note**.
+You can insert the block from the command palette with **Obsidian Setup: Insert Completed Tasks Block in Active Daily Note**.
 
 ### Auto-insert
 
-Settings → Tasks & Goals → Daily Notes includes **Auto-add completed tasks block**.
+Settings → Obsidian Setup → Tasks → Daily Notes includes **Auto-add completed tasks block**.
 
 When enabled, opening a daily note appends this block to the end of the note if it is not already present:
 
@@ -58,7 +58,7 @@ By default, Tasks & Goals looks for daily notes named like:
 YYYY-MM-DD.md
 ```
 
-You can change the date format in Settings → Tasks & Goals → Daily Notes.
+You can change the date format in Settings → Obsidian Setup → Tasks → Daily Notes.
 
 Supported numeric tokens:
 

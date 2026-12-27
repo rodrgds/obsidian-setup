@@ -45,7 +45,7 @@ Use this checklist before a release or after changes that touch navigation, task
 
 ## Daily Notes
 
-1. Open a valid Daily Note and run **Tasks & Goals: Show Completed Tasks for Active Daily Note**.
+1. Open a valid Daily Note and run **Obsidian Setup: Show Completed Tasks for Active Daily Note**.
 2. Confirm completed tasks for that date appear.
 3. Insert a `belki-completed` block and confirm it renders dynamically.
 4. Confirm unrelated notes do not incorrectly resolve as Daily Notes.

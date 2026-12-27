@@ -1,6 +1,6 @@
 # Getting started
 
-Follow the [installation steps](../README.md#installation) for this fork. Open a new tab and choose **Open Tasks & Goals**, click the checkmark in the ribbon or run `Tasks & Goals: Open` in the command palette.
+Follow the [installation steps](../README.md#installation) for this fork. Open a new tab and choose **Open Tasks & Goals**, click the checkmark in the ribbon or run `Obsidian Setup: Open Tasks & Goals` in the command palette.
 
 ## Create your first task
 
@@ -9,7 +9,7 @@ Follow the [installation steps](../README.md#installation) for this fork. Open a
 3. Optionally set a project, due date, priority, or labels from the composer.
 4. Press Enter or click **Add task**.
 
-You can also run `Tasks & Goals: Quick Add Task` from the command palette or press `Cmd/Ctrl + Shift + A`. When Tasks & Goals is the active desktop view, the shortcut opens the contextual `+ Add task` composer with the current view defaults. Everywhere else, it opens the global Quick Add modal and adds the task to Inbox. Custom Obsidian hotkeys override this default shortcut.
+You can also run `Obsidian Setup: Quick Add Task` from the command palette or press `Cmd/Ctrl + Shift + A`. When Tasks & Goals is the active desktop view, the shortcut opens the contextual `+ Add task` composer with the current view defaults. Everywhere else, it opens the global Quick Add modal and adds the task to Inbox. Custom Obsidian hotkeys override this default shortcut.
 
 On desktop, the sidebar **Add Task** button shows the currently assigned shortcut when one exists. If you remove the hotkey in Obsidian settings, the hint is hidden.
 

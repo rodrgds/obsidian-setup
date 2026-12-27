@@ -2,7 +2,7 @@
 
 ## Creating a task
 
-Click **+ Add task** or run `Tasks & Goals: Quick Add Task` from the command palette. The default shortcut is `Cmd/Ctrl + Shift + A`; inside an active Tasks & Goals desktop view it opens the contextual floating composer, and outside Tasks & Goals it opens the global Quick Add modal for Inbox capture. On desktop, the sidebar Add Task button shows the current shortcut assignment when one exists.
+Click **+ Add task** or run `Obsidian Setup: Quick Add Task` from the command palette. The default shortcut is `Cmd/Ctrl + Shift + A`; inside an active Tasks & Goals desktop view it opens the contextual floating composer, and outside Tasks & Goals it opens the global Quick Add modal for Inbox capture. On desktop, the sidebar Add Task button shows the current shortcut assignment when one exists.
 
 The quick-add composer lets you set:
 
