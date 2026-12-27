@@ -32,7 +32,7 @@ Click a task row to open its detail view. You can edit:
 - Attachments
 - Repeat rule
 
-Changes are saved automatically when you close the detail view or click **Save**.
+Press **Enter** in the title or tap **Save** to save and close. When suggestions are open, Enter picks the highlighted suggestion first. In the description, Enter starts a new line.
 
 ---
 

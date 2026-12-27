@@ -26,6 +26,7 @@ import { parseQuickAddTokens } from "./quickAddAutocomplete";
 import { createBelkiActionRow, createBelkiButton } from "../ui";
 import { renderTaskDetailDateRepeatFields } from "./task-detail/dateRepeatFields";
 import { formatDescriptionMarkdown } from "./task-detail/descriptionFormatting";
+import { bindTitleSubmit } from "./task-detail/titleSubmit";
 import { renderSubtaskSection } from "./task-detail/SubtaskSection";
 import { DeleteTaskConfirmationModal } from "./tasks/DeleteTaskConfirmationModal";
 import type { DescriptionFormatAction } from "./task-detail/descriptionFormatting";
@@ -201,14 +202,6 @@ export class TaskDetailModal extends Modal {
       : titleRow.createEl("input", { cls: "belki-detail-title", attr: { type: "text" } });
     titleInput.value = this.draft.title;
     titleInput.setAttr("aria-label", "Task name");
-    if (titleInput instanceof HTMLTextAreaElement) {
-      titleInput.addEventListener("keydown", event => {
-        if (event.key === "Enter" && !event.isComposing && !titleInput.ownerDocument.querySelector(".belki-token-suggestions")) {
-          event.preventDefault();
-          titleInput.blur();
-        }
-      });
-    }
     titleInput.addEventListener("input", () => {
       // The title lives on a single Markdown line even when it wraps on screen.
       if (titleInput.value.includes("\n")) titleInput.value = titleInput.value.replace(/\n+/g, " ");
@@ -480,10 +473,25 @@ export class TaskDetailModal extends Modal {
 
     createBelkiButton(footerActions, { text: "Cancel" })
       .addEventListener("click", () => this.close());
-    createBelkiButton(footerActions, { text: "Save", variant: "primary" })
-      .addEventListener("click", () => {
-        void this.save();
-      });
+    const saveButton = createBelkiButton(footerActions, { text: "Save", variant: "primary" });
+    const submit = async () => {
+      if (saveButton.disabled) return;
+      if (!titleInput.value.trim()) {
+        titleInput.focus();
+        new Notice("Enter a task name.");
+        return;
+      }
+      // Blurring applies #projects and @labels before we persist the draft.
+      titleInput.blur();
+      saveButton.disabled = true;
+      try {
+        await this.save();
+      } finally {
+        saveButton.disabled = false;
+      }
+    };
+    saveButton.addEventListener("click", submit);
+    bindTitleSubmit(titleInput, submit);
 
     if (!Platform.isMobile) {
       titleInput.focus();
