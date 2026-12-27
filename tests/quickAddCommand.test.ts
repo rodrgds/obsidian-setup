@@ -13,7 +13,7 @@ import {
 
 test("quick add command keeps the expected id, name, and default hotkey", () => {
   assert.equal(QUICK_ADD_TASK_COMMAND_ID, "quick-add-task");
-  assert.equal(QUICK_ADD_TASK_COMMAND_FULL_ID, "belki:quick-add-task");
+  assert.equal(QUICK_ADD_TASK_COMMAND_FULL_ID, "belki-today:quick-add-task");
   assert.equal(QUICK_ADD_TASK_COMMAND_NAME, "Quick Add Task");
   assert.deepEqual(QUICK_ADD_TASK_HOTKEYS, [
     {
@@ -41,7 +41,7 @@ test("quick add hotkey hint resolves custom assigned hotkeys from the full comma
   const app = {
     hotkeyManager: {
       getHotkeys: (commandId: string) =>
-        commandId === QUICK_ADD_TASK_COMMAND_FULL_ID
+        commandId === "belki-today:quick-add-task"
           ? [{ modifiers: ["Alt"], key: "k" }]
           : []
     }

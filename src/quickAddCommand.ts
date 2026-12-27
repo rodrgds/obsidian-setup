@@ -1,7 +1,7 @@
 import type { Hotkey, Modifier } from "obsidian";
 
 export const QUICK_ADD_TASK_COMMAND_ID = "quick-add-task";
-export const QUICK_ADD_TASK_COMMAND_FULL_ID = `belki:${QUICK_ADD_TASK_COMMAND_ID}`;
+export const QUICK_ADD_TASK_COMMAND_FULL_ID = `belki-today:${QUICK_ADD_TASK_COMMAND_ID}`;
 export const QUICK_ADD_TASK_COMMAND_NAME = "Quick Add Task";
 export const QUICK_ADD_TASK_HOTKEYS: Hotkey[] = [
   {

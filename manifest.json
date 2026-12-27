@@ -1,9 +1,9 @@
 {
   "id": "belki-today",
-  "name": "Tasks & Goals",
-  "version": "0.9.3",
-  "minAppVersion": "1.6.6",
-  "description": "Plan tasks and quarterly goals in Markdown, with calendar events and public GitHub issues alongside private work.",
-  "author": "Yasin Aribuga",
+  "name": "Obsidian Setup",
+  "version": "1.0.0",
+  "minAppVersion": "1.14.0",
+  "description": "A sidebar calendar, tasks, quarterly goals, website tools and a built-in Minimal theme.",
+  "author": "Rodrigo Dias and Yasin Aribuga",
   "isDesktopOnly": false
 }

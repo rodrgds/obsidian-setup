@@ -1,0 +1,17 @@
+.setup-settings-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: var(--size-4-4);
+}
+.setup-settings-tabs button {
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  padding-inline: var(--size-4-2);
+}
+.setup-settings-tabs button:hover,
+.setup-settings-tabs [aria-pressed="true"] {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}

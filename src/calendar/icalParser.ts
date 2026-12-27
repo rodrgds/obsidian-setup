@@ -1,8 +1,8 @@
 import * as ICALNamespace from "ical.js";
 import type ICALDefault from "ical.js";
-import type ICALComponent from "ical.js/dist/types/component";
-import type ICALEvent from "ical.js/dist/types/event";
-import type ICALTime from "ical.js/dist/types/time";
+type ICALComponent = InstanceType<typeof ICALDefault.Component>;
+type ICALEvent = InstanceType<typeof ICALDefault.Event>;
+type ICALTime = InstanceType<typeof ICALDefault.Time>;
 import type { CalendarEvent, CalendarFetchRange, IcalCalendarFeed } from "./calendarTypes";
 import {
   ICAL_MAX_EXPANDED_INSTANCES_PER_FEED,

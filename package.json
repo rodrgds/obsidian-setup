@@ -1,31 +1,56 @@
 {
-  "name": "obsidian-tasks-and-goals",
-  "version": "0.9.3",
-  "description": "Tasks & Goals for Obsidian. Plan tasks and track quarterly goals in Markdown.",
+  "name": "obsidian-setup",
+  "version": "1.0.0",
+  "description": "A sidebar calendar, tasks, quarterly goals, website tools and a built-in Minimal theme.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build:css": "node scripts/build-styles.mjs",
     "typecheck": "tsc --noEmit --skipLibCheck",
-    "test": "tsc --project tsconfig.test.json && node --test .test-dist/tests",
+    "test": "tsc --project tsconfig.test.json && node --test .test-dist/tests tests/install.test.mjs",
     "build": "npm run build:css && tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
-    "build:calendar": "esbuild scripts/calendar/sync.mjs --bundle --platform=node --target=node22 --outfile=scripts/calendar/sync.cjs"
+    "build:calendar": "esbuild scripts/calendar/sync.mjs --bundle --platform=node --target=node22 --outfile=scripts/calendar/sync.cjs",
+    "test:site": "bun test tests/site"
   },
   "keywords": [
     "obsidian",
     "tasks",
     "todo"
   ],
-  "author": "Yasin Aribuga",
+  "author": "Rodrigo Dias and Yasin Aribuga",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^20.14.12",
     "esbuild": "^0.23.0",
-    "obsidian": "^1.7.2",
+    "obsidian": "1.16.0",
     "tslib": "^2.6.3",
-    "typescript": "^5.5.3"
+    "typescript": "^5.5.3",
+    "@types/mdast": "4.0.4",
+    "micromark-util-types": "2.0.0",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.13"
   },
   "dependencies": {
-    "ical.js": "^2.2.1"
+    "ical.js": "^2.2.1",
+    "mdast-util-from-markdown": "2.0.2",
+    "mdast-util-gfm-autolink-literal": "2.0.1",
+    "mdast-util-gfm-strikethrough": "2.0.0",
+    "mdast-util-gfm-table": "2.0.0",
+    "mdast-util-math": "3.0.0",
+    "mdast-util-to-markdown": "2.1.2",
+    "mdast-util-to-string": "4.0.0",
+    "micromark-extension-gfm-autolink-literal": "2.1.0",
+    "micromark-extension-gfm-strikethrough": "2.1.0",
+    "micromark-extension-gfm-table": "2.1.1",
+    "micromark-extension-math": "3.1.0",
+    "micromark-util-character": "2.1.0",
+    "rehype-stringify": "10.0.1",
+    "remark-parse": "11.0.0",
+    "remark-rehype": "11.1.2",
+    "remark-stringify": "11.0.0",
+    "unified": "11.0.5",
+    "yaml": "2.9.1",
+    "zod": "4.3.6"
   }
 }

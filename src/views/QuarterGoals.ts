@@ -24,7 +24,7 @@ export async function showProgress(app: App, button: HTMLButtonElement): Promise
 }
 
 export class QuarterGoals extends Modal {
-  private anchor = new Date();
+  constructor(app: App, private anchor = new Date()) { super(app); }
   private offset = 0;
   private generation = 0;
 

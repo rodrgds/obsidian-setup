@@ -42,7 +42,7 @@
   position: relative;
 }
 
-.theme-dark .belki-root {
+:is(.theme-dark, .theme-light.minimal-theme) .belki-root {
   --belki-bg: var(--background-primary);
   --belki-surface: var(--background-secondary);
   --belki-sidebar-bg: var(--background-secondary);
@@ -6712,6 +6712,1118 @@ button.belki-search-result.is-selected {
 .belki-subtask-parent-field:hover {
   text-decoration: underline;
 }
+.workspace-leaf-content[data-type="sectioned-sidebar-view"] .view-content {
+  padding: 0;
+  overflow: hidden;
+}
+
+.sectioned-sidebar-view {
+  --notion-nav-row-height: 30px;
+  --notion-nav-section-header-height: 26px;
+  --notion-nav-section-gap: 16px;
+  --notion-nav-gutter: 6px;
+  --notion-nav-indent: 12px;
+  --notion-nav-bg: var(--background-secondary);
+  --notion-nav-text: var(--text-normal);
+  --notion-nav-muted: var(--text-muted);
+  --notion-nav-hover: var(--background-modifier-hover);
+  --notion-nav-active: var(--background-modifier-active-hover);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--notion-nav-bg);
+  color: var(--notion-nav-text);
+  font-family: var(--font-interface);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.sectioned-sidebar-row-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.sectioned-sidebar-sections {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 4px 18px;
+  min-height: 0;
+  scrollbar-gutter: stable;
+}
+
+.sectioned-sidebar-section + .sectioned-sidebar-section {
+  margin-top: var(--notion-nav-section-gap);
+}
+
+.sectioned-sidebar-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 20px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: var(--notion-nav-row-height);
+  padding: 0 4px 0 calc(var(--notion-nav-gutter) + var(--nav-depth, 0) * var(--notion-nav-indent));
+  border-radius: 4px;
+  color: var(--notion-nav-text);
+  cursor: default;
+  outline: none;
+}
+
+.sectioned-sidebar-row:hover,
+.sectioned-sidebar-row:focus-visible {
+  background: var(--notion-nav-hover);
+}
+
+.sectioned-sidebar-row:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.sectioned-sidebar-section-header {
+  grid-template-columns: auto 16px minmax(0, 1fr) auto;
+  gap: 2px;
+  min-height: var(--notion-nav-section-header-height);
+  margin-bottom: 1px;
+  border: 0;
+  background: transparent;
+  color: var(--notion-nav-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+
+.sectioned-sidebar-section-header .sectioned-sidebar-row-label {
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--notion-nav-muted);
+}
+
+.sectioned-sidebar-section-header .sectioned-sidebar-section-icon {
+  display: none;
+}
+
+.sectioned-sidebar-section-header > .sectioned-sidebar-disclosure {
+  grid-column: 2;
+  grid-row: 1;
+  width: 14px;
+  opacity: 0;
+  transition: opacity 80ms ease;
+}
+
+.sectioned-sidebar-section-header > .sectioned-sidebar-row-actions {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.sectioned-sidebar-section-header.is-collapsed > .sectioned-sidebar-disclosure,
+.sectioned-sidebar-section-header:hover > .sectioned-sidebar-disclosure {
+  opacity: 0.7;
+}
+
+.sectioned-sidebar-section-header.is-drop-target {
+  background: var(--notion-nav-hover);
+}
+
+.sectioned-sidebar-item.is-dragging {
+  opacity: 0.4;
+}
+
+.sectioned-sidebar-item.is-drop-before {
+  box-shadow: inset 0 2px 0 0 var(--interactive-accent);
+}
+
+.sectioned-sidebar-item.is-drop-after {
+  box-shadow: inset 0 -2px 0 0 var(--interactive-accent);
+}
+
+.sectioned-sidebar-item.is-active > .sectioned-sidebar-item-icon {
+  color: var(--interactive-accent);
+}
+
+.sectioned-sidebar-icon-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sectioned-sidebar-section-header:hover,
+.sectioned-sidebar-section-header:focus-visible {
+  background: transparent;
+}
+
+.sectioned-sidebar-item {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  column-gap: 4px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.sectioned-sidebar-item > .sectioned-sidebar-item-icon {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.sectioned-sidebar-item > .sectioned-sidebar-row-label {
+  grid-column: 2;
+  grid-row: 1;
+  line-height: 20px;
+}
+
+.sectioned-sidebar-item > .sectioned-sidebar-row-actions {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.sectioned-sidebar-item > .sectioned-sidebar-disclosure {
+  display: none;
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.sectioned-sidebar-item.is-folder:hover > .sectioned-sidebar-disclosure,
+.sectioned-sidebar-item.is-folder:focus-within > .sectioned-sidebar-disclosure {
+  display: inline-flex;
+}
+
+.sectioned-sidebar-item.is-folder:hover > .sectioned-sidebar-item-icon,
+.sectioned-sidebar-item.is-folder:focus-within > .sectioned-sidebar-item-icon {
+  visibility: hidden;
+}
+
+.sectioned-sidebar-item.is-active {
+  background: var(--notion-nav-active);
+  color: var(--notion-nav-text);
+  font-weight: 500;
+}
+
+.sectioned-sidebar-item.is-active::before {
+  display: none;
+}
+
+.sectioned-sidebar-row-label {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sectioned-sidebar-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 24px;
+  color: var(--notion-nav-muted);
+}
+
+.sectioned-sidebar-slot svg,
+.sectioned-sidebar-icon-button svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+
+.sectioned-sidebar-emoji {
+  color: var(--notion-nav-text);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.sectioned-sidebar-disclosure svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sectioned-sidebar-row-actions {
+  visibility: hidden;
+  gap: 0;
+}
+
+.sectioned-sidebar-row:hover .sectioned-sidebar-row-actions,
+.sectioned-sidebar-row:focus-within .sectioned-sidebar-row-actions {
+  visibility: visible;
+}
+
+.sectioned-sidebar-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--notion-nav-muted);
+}
+
+.sectioned-sidebar-icon-button:hover {
+  background: var(--notion-nav-hover);
+  color: var(--notion-nav-text);
+}
+
+.sectioned-sidebar-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sectioned-sidebar-section-body {
+  position: relative;
+}
+
+.sectioned-sidebar-children {
+  position: relative;
+}
+
+.sectioned-sidebar-children::before {
+  display: none;
+}
+
+.workspace-leaf-content[data-type="sectioned-sidebar-view"] .sectioned-sidebar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  height: var(--notion-nav-row-height);
+  padding: 0 var(--notion-nav-gutter);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--notion-nav-muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.workspace-leaf-content[data-type="sectioned-sidebar-view"] .sectioned-sidebar-empty::before {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  min-width: 20px;
+  font-size: 16px;
+  content: "+";
+}
+
+.workspace-leaf-content[data-type="sectioned-sidebar-view"] .sectioned-sidebar-empty:hover {
+  background: var(--notion-nav-hover);
+  color: var(--notion-nav-text);
+}
+
+.sectioned-sidebar-item.is-missing {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.sectioned-sidebar-modal-description {
+  margin: -4px 0 16px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+
+.sectioned-sidebar-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sectioned-sidebar-row,
+  .sectioned-sidebar-icon-button {
+    transition: background-color 80ms ease, color 80ms ease;
+  }
+}
+
+.sectioned-sidebar-item button.sectioned-sidebar-planner {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  text-align: start;
+  color: inherit;
+  font: inherit;
+}
+
+.is-mobile .sectioned-sidebar-view {
+  --notion-nav-row-height: 38px;
+  --notion-nav-section-header-height: 32px;
+}
+
+/* The calendar remains in view while the section tree scrolls independently. */
+.sectioned-sidebar-view .setup-calendar {
+  --calendar-row: 31px;
+  flex: 0 0 auto;
+  max-height: 65%;
+  overflow: auto;
+  padding: 5px 8px 8px;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+
+.setup-calendar-heading,
+.setup-calendar-paging {
+  display: flex;
+  align-items: center;
+}
+
+.setup-calendar-heading {
+  position: sticky;
+  top: -5px;
+  z-index: 1;
+  background: var(--background-secondary);
+}
+
+.setup-calendar-paging {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+.sectioned-sidebar-view .setup-calendar button {
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: var(--calendar-row);
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--radius-s);
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--font-medium);
+  line-height: normal;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sectioned-sidebar-view .setup-calendar-heading button {
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+}
+
+.sectioned-sidebar-view .setup-calendar-heading > button:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sectioned-sidebar-view button.setup-calendar-quarter {
+  flex-shrink: 0;
+  padding-inline: 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--text-faint);
+}
+
+.setup-calendar-paging button {
+  flex-shrink: 0;
+}
+
+.setup-calendar-paging svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+.setup-calendar-grid {
+  display: grid;
+  grid-template-columns: 24px repeat(7, minmax(0, 1fr));
+  grid-template-rows: 22px;
+  grid-auto-rows: var(--calendar-row);
+  text-align: center;
+}
+
+.setup-calendar-grid > span {
+  display: grid;
+  place-items: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.setup-calendar-week {
+  border-inline-end: 1px solid var(--background-modifier-border);
+}
+
+.sectioned-sidebar-view .setup-calendar-grid button {
+  padding: 0 0 2px;
+  scroll-margin-top: calc(var(--calendar-row) + 5px);
+}
+
+.sectioned-sidebar-view .setup-calendar-grid button.is-weekend {
+  background: var(--background-modifier-hover);
+}
+
+.sectioned-sidebar-view .setup-calendar-grid button.is-other-month {
+  color: var(--text-muted);
+}
+
+.sectioned-sidebar-view .setup-calendar-grid button[aria-current="date"] {
+  background: var(--background-modifier-active-hover);
+  background: color-mix(in srgb, var(--interactive-accent) 20%, transparent);
+  color: var(--text-normal);
+  font-weight: var(--font-bold);
+}
+
+.sectioned-sidebar-view .setup-calendar-grid button.is-active {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.setup-calendar-grid button.has-note::after {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.68;
+  content: "";
+  transform: translateX(-50%);
+}
+
+@media (hover: hover) {
+  .sectioned-sidebar-view .setup-calendar button:hover {
+    color: var(--text-normal);
+    background-color: var(--background-modifier-hover);
+  }
+}
+
+.sectioned-sidebar-view .setup-calendar button:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: -2px;
+}
+
+.is-mobile .sectioned-sidebar-view .setup-calendar {
+  --calendar-row: 40px;
+  padding-bottom: max(8px, var(--safe-area-inset-bottom, 0px));
+}
+
+.is-mobile .setup-calendar-paging button {
+  min-width: 32px;
+}
+
+.is-mobile .setup-calendar-paging svg {
+  margin: auto;
+}
+
+@container (max-width: 230px) {
+  .sectioned-sidebar-view .setup-calendar-heading button {
+    padding-inline: 2px;
+    font-size: var(--font-ui-smaller);
+  }
+  .setup-calendar-grid {
+    grid-template-columns: 19px repeat(7, minmax(0, 1fr));
+  }
+}
+/* rgo.pt site: the site's own rules for galleries and logos
+   (src/components/common/BaseHead.astro), scoped to .rgo-site so they
+   reach only what this plugin draws. Colours are the site's Flexoki
+   tokens, picked by Obsidian's theme instead of the system's. */
+
+.rgo-site {
+  --rgo-bg: #fffcf0;
+  --rgo-fg: #100f0f;
+  --rgo-muted: #6f6e69;
+  --rgo-rule: #dad8ce;
+  --rgo-accent: #bc5215;
+  --rgo-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.theme-dark .rgo-site {
+  --rgo-bg: #100f0f;
+  --rgo-fg: #cecdc3;
+  --rgo-muted: #878580;
+  --rgo-rule: #343331;
+  --rgo-accent: #da702c;
+}
+
+/* Logos: every logo fits a 1em square at text height. */
+.rgo-site.rgo-logo {
+  display: inline;
+}
+.rgo-site img.logo {
+  display: inline;
+  height: 1em;
+  width: 1em;
+  object-fit: contain;
+  vertical-align: -0.15em;
+  margin: 0 0.3em 0 0;
+  border: 0;
+}
+/* Obsidian's own embed of a `|logo` picture, should it draw one in a site
+   note: its img carries alt="logo", inside .image-wrapper in Live Preview
+   and directly in Reading view. Still a 1em square, not natural size. */
+.rgo-site-note .internal-embed img[alt="logo"],
+.rgo-site-note .image-embed .image-wrapper img[alt="logo"] {
+  display: inline;
+  height: 1em;
+  width: 1em;
+  max-width: none;
+  object-fit: contain;
+  vertical-align: -0.15em;
+  margin: 0 0.3em 0 0;
+  border: 0;
+  border-radius: 0;
+}
+.rgo-site-note .image-embed:has(img[alt="logo"]),
+.rgo-site-note .image-embed:has(img[alt="logo"]) .image-wrapper {
+  display: inline;
+  width: auto;
+}
+.theme-light .rgo-site :is(.logo-needs-invert, .logo-exact-monochrome) {
+  filter: brightness(0);
+}
+.theme-dark .rgo-site :is(.logo-needs-dark-invert, .logo-exact-monochrome) {
+  filter: brightness(0) invert(1);
+}
+.theme-light .rgo-site .rgo-dark-only,
+.theme-dark .rgo-site .rgo-light-only {
+  display: none;
+}
+.rgo-logo-missing {
+  display: inline-grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  font-size: 0.8em;
+  color: var(--text-error);
+  border: 1px dashed var(--text-error);
+  border-radius: 2px;
+}
+
+/* {age}, counting, and a link's hover scene. */
+.rgo-age {
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px dotted var(--rgo-accent);
+}
+.rgo-scene {
+  margin-left: 0.25em;
+  font-size: 0.72em;
+  color: var(--rgo-muted);
+  vertical-align: 0.15em;
+  white-space: nowrap;
+}
+.rgo-scene::before {
+  content: "✦ ";
+  color: var(--rgo-accent);
+}
+.rgo-scene-unknown {
+  text-decoration: line-through;
+}
+
+/* Galleries, as on the site. */
+.rgo-gallery-widget {
+  position: relative;
+  margin-block: 0.6em;
+}
+.rgo-site .gallery {
+  --thumb: 132px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-block: 0.4em;
+}
+.rgo-site .gallery-label {
+  flex-basis: 100%;
+  margin: 0 0 -0.25rem;
+  font-size: 0.85rem;
+  color: var(--rgo-muted);
+}
+.rgo-site .gallery figure {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.rgo-site .gallery img {
+  display: block;
+  height: var(--thumb);
+  width: auto;
+  max-width: 100%;
+  object-fit: cover;
+  border: 1px solid var(--rgo-rule);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--rgo-rule) 40%, transparent);
+}
+.rgo-site .gallery figure.large {
+  --thumb: 220px;
+}
+.rgo-site .gallery figure.full {
+  width: 100%;
+}
+.rgo-site .gallery figure.full img {
+  width: 100%;
+  height: auto;
+}
+.rgo-site .gallery figcaption {
+  width: 0;
+  min-width: 100%;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--rgo-muted);
+}
+.rgo-site .gallery a.video {
+  position: relative;
+  display: block;
+  text-decoration: none;
+}
+.rgo-site .gallery a.video::before,
+.rgo-site .gallery a.video::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  transition: scale 160ms var(--rgo-ease-out);
+}
+.rgo-site .gallery a.video::after {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--rgo-bg) 90%, transparent);
+  box-shadow: 0 0 0 1px var(--rgo-rule);
+}
+.rgo-site .gallery a.video::before {
+  z-index: 1;
+  width: 0.8rem;
+  height: 0.95rem;
+  margin-left: 0.1rem;
+  background: var(--rgo-fg);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.rgo-site .gallery a.video:active::before,
+.rgo-site .gallery a.video:active::after {
+  scale: 0.94;
+}
+.rgo-site .rgo-video-frame {
+  display: block;
+  width: min(100%, 480px);
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border: 1px solid var(--rgo-rule);
+  border-radius: 4px;
+}
+.rgo-site .gallery--row {
+  display: block;
+}
+.rgo-site .gallery--row .gallery-label {
+  margin: 0 0 0.35rem;
+}
+.rgo-site .gallery-strip {
+  position: relative;
+}
+.rgo-site .gallery-track {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding: 4px 3px;
+  margin: -4px -3px;
+}
+.rgo-site .gallery-track > figure {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+/* Lines the site would skip, shown so they can be fixed. */
+.rgo-site .rgo-tile-missing-box {
+  display: grid;
+  place-items: center;
+  height: var(--thumb);
+  min-width: 8rem;
+  max-width: 14rem;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--text-error);
+  border: 1px dashed var(--text-error);
+  border-radius: 4px;
+}
+.rgo-site img.rgo-missing {
+  min-width: 6rem;
+  border-style: dashed;
+}
+
+/* The editing toolbar and each tile's buttons, quiet until wanted. */
+.rgo-gallery-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.2rem;
+  opacity: 0.45;
+  transition: opacity 140ms ease;
+}
+.rgo-gallery-widget:is(:hover, :focus-within) .rgo-gallery-toolbar {
+  opacity: 1;
+}
+.rgo-gallery-spacer {
+  flex: 1;
+}
+.rgo-segmented {
+  display: inline-flex;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+.rgo-segmented button {
+  height: auto;
+  padding: 0.1rem 0.55rem;
+  font-size: var(--font-ui-smaller);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+.rgo-segmented button.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.rgo-gallery-button {
+  position: relative;
+  padding: 0.2rem;
+}
+.rgo-gallery-button svg {
+  width: 14px;
+  height: 14px;
+}
+.rgo-tile-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 1px;
+  padding: 1px;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.rgo-tile:is(:hover, :focus-within) .rgo-tile-tools {
+  opacity: 1;
+}
+@media (hover: none) {
+  .rgo-tile-tools,
+  .rgo-gallery-toolbar {
+    opacity: 1;
+  }
+}
+.rgo-size-badge {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+}
+.rgo-gallery-widget.is-dropping {
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* html-embed: a card, never the HTML itself. */
+.rgo-embed {
+  margin-block: 0.4em;
+  border: 1px dashed var(--rgo-rule);
+  border-left: 3px solid var(--rgo-accent);
+  border-radius: 4px;
+  padding: 0.4rem 0.6rem;
+  font-size: var(--font-ui-small);
+}
+.rgo-embed-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.rgo-embed-title {
+  font-weight: 600;
+}
+.rgo-embed-facts {
+  flex: 1;
+  color: var(--rgo-muted);
+}
+.rgo-embed-preview {
+  height: auto;
+  padding: 0.15rem 0.6rem;
+  font-size: var(--font-ui-smaller);
+}
+.rgo-embed .rgo-embed-code {
+  margin: 0.4rem 0 0.2rem;
+  max-height: 8.5em;
+  overflow: auto;
+  font-size: var(--font-ui-smaller);
+  background: var(--code-background);
+}
+.rgo-embed-note {
+  color: var(--rgo-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* The status bar item and its dialog. */
+.rgo-status {
+  gap: 0.35em;
+}
+.rgo-status-dot {
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.rgo-check-rule {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.rgo-prompt-input {
+  width: 100%;
+}
+.rgo-logo-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.rgo-logo-alt {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-left: auto;
+}
+
+/* Picking a picture in site/assets, and naming a new one. */
+.rgo-image-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.rgo-image-suggestion img {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+.rgo-name-asset-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 10rem;
+  margin: 0 auto 0.5rem;
+  object-fit: contain;
+  border-radius: var(--radius-s);
+}
+.rgo-name-asset-file {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+/* Top-right status dot before "...": shown only when sync or the note has a problem. */
+.rgo-status-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.rgo-status-action .rgo-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-red);
+}
+
+/* Live preview pane: the site's page in an iframe on white. */
+.rgo-preview {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.rgo-preview-bar {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: baseline;
+  padding: var(--size-4-1) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+}
+.rgo-preview-path {
+  flex: none;
+}
+.rgo-preview-state {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rgo-preview-note {
+  padding: var(--size-4-4);
+  color: var(--text-muted);
+}
+.rgo-preview-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+/* Native controls keep their normal layout, hit targets and keyboard behavior. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes setup-reveal {
+    from { opacity: 0; }
+  }
+
+  @keyframes setup-rise {
+    from { opacity: 0; translate: 0 4px; }
+  }
+
+  @keyframes setup-check {
+    0% { scale: .88; }
+    55% { scale: 1.08; }
+  }
+
+  @keyframes setup-progress {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+
+  body.setup-motion {
+    --setup-timing: var(--setup-duration) var(--setup-easing);
+  }
+
+  .setup-dialogs :where(.modal, .prompt),
+  .setup-dropdowns :where(.suggestion-container, .popover.hover-popover, .belki-popover),
+  .setup-popovers :where(.menu, .notice),
+  .setup-notes .workspace-leaf-content[data-type="markdown"] .view-content {
+    animation: setup-rise var(--setup-timing);
+  }
+
+  .setup-layout :where(.workspace-split.mod-sidedock:not(.is-sidedock-collapsed), .workspace-drawer),
+  .setup-tooltips .tooltip,
+  .setup-tabs .workspace-tab-header.is-active .workspace-tab-header-inner,
+  .setup-vertical-tabs .vertical-tab-nav-item.is-active,
+  .setup-callouts .callout.is-collapsible:not(.is-collapsed) > .callout-content {
+    animation: setup-reveal var(--setup-timing);
+  }
+
+  .setup-popovers :where(.progress-bar-line-inner, .notice progress:indeterminate) {
+    background-image: linear-gradient(90deg, transparent 20%, #ffffff40, transparent 80%);
+    background-size: 200% 100%;
+    animation: setup-progress var(--setup-progress) linear infinite;
+  }
+
+  .setup-checks :where(input[type="checkbox"]:checked, .belki-task-checkbox.is-checked) {
+    animation: setup-check var(--setup-timing);
+  }
+
+  .setup-buttons :where(button, .clickable-icon),
+  .setup-dropdowns :where(.dropdown, .suggestion-item),
+  .setup-checks :where(input[type="checkbox"], .belki-task-checkbox),
+  .setup-tabs .workspace-tab-header-inner,
+  .setup-vertical-tabs .vertical-tab-nav-item,
+  .setup-ribbon .side-dock-ribbon-action {
+    transition: background-color var(--setup-timing), color var(--setup-timing),
+      border-color var(--setup-timing), scale var(--setup-timing);
+  }
+
+  .setup-buttons :where(button, .clickable-icon):not(:disabled, .is-disabled, [draggable="true"]):active,
+  .setup-checks :where(input[type="checkbox"], .belki-task-checkbox):active,
+  .setup-dropdowns .dropdown:active {
+    scale: .97;
+  }
+
+  /* Keep touch scrolling immediate and avoid sticky hover on mobile. */
+  @media (hover: hover) and (pointer: fine) {
+    .setup-folds :where(.collapse-indicator, .tree-item-icon, .callout-fold),
+    .setup-ribbon .side-dock-ribbon-action,
+    .setup-cards :where(.bases-cards-item, .canvas-node-content),
+    .setup-images .markdown-rendered .image-embed img,
+    .setup-status .status-bar-item,
+    .setup-tags .tag {
+      transition: translate var(--setup-timing), opacity var(--setup-timing),
+        background-color var(--setup-timing), color var(--setup-timing);
+    }
+
+    .setup-status .status-bar-item:hover,
+    .setup-tags .tag:hover,
+    .setup-ribbon .side-dock-ribbon-action:hover,
+    .setup-images .markdown-rendered .image-embed img:hover,
+    .setup-cards .bases-cards-item:hover {
+      translate: 0 -1px;
+    }
+
+    .setup-folds :where(.collapse-indicator, .tree-item-icon, .callout-fold):hover {
+      translate: 1px 0;
+      color: var(--interactive-accent);
+    }
+
+    .setup-links :where(.internal-link, .external-link, .cm-link, .cm-hmd-internal-link),
+    .setup-headings .markdown-rendered :is(h1, h2, h3, h4, h5, h6),
+    .setup-formatting .markdown-rendered :is(em, strong),
+    .setup-quotes .markdown-rendered blockquote,
+    .setup-callouts .callout {
+      transition: color var(--setup-timing), text-decoration-color var(--setup-timing),
+        border-color var(--setup-timing);
+    }
+
+    .setup-links :where(.internal-link, .external-link, .cm-link, .cm-hmd-internal-link):hover {
+      text-decoration-color: var(--interactive-accent);
+    }
+
+    .setup-headings .markdown-rendered :is(h1, h2, h3, h4, h5, h6):hover,
+    .setup-formatting .markdown-rendered :is(em, strong):hover {
+      color: var(--text-accent);
+    }
+
+    .setup-quotes .markdown-rendered blockquote:hover {
+      border-inline-start-color: var(--interactive-accent);
+    }
+
+    .setup-callouts .callout:hover {
+      border-color: rgba(var(--callout-color), .5);
+    }
+
+    .setup-scrollbars :where(.view-content, .nav-files-container):not(:hover, :focus-within) {
+      scrollbar-color: transparent transparent;
+    }
+  }
+}
+.setup-settings-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: var(--size-4-4);
+}
+.setup-settings-tabs button {
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  padding-inline: var(--size-4-2);
+}
+.setup-settings-tabs button:hover,
+.setup-settings-tabs [aria-pressed="true"] {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
 
 .belki-quick-add-modal button.belki-quick-date[hidden] {
   display: none;
@@ -7551,3 +8663,194 @@ button.belki-search-result.is-selected {
 .is-mobile .belki-subtask-row .belki-subtask-checkbox {
   margin: 0;
 }
+
+/*
+LICENSE
+MIT License
+
+Copyright (c) 2026 Yasin Aribuga
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+licenses/geist.txt
+Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+licenses/minimal-settings.md
+Minimal class and property mappings adapted from [Minimal Theme Settings 9.0.0](https://github.com/kepano/obsidian-minimal-settings/tree/9.0.0).
+
+MIT License
+
+Copyright (c) 2020 Steph Ango
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+licenses/minimal.txt
+MIT License
+
+Copyright (c) 2020-2024 Steph Ango (@kepano)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+licenses/sectioned-sidebar.md
+MIT License
+
+Copyright (c) 2026 blank247d
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/

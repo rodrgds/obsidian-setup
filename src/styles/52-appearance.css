@@ -1,0 +1,121 @@
+/* Native controls keep their normal layout, hit targets and keyboard behavior. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes setup-reveal {
+    from { opacity: 0; }
+  }
+
+  @keyframes setup-rise {
+    from { opacity: 0; translate: 0 4px; }
+  }
+
+  @keyframes setup-check {
+    0% { scale: .88; }
+    55% { scale: 1.08; }
+  }
+
+  @keyframes setup-progress {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+
+  body.setup-motion {
+    --setup-timing: var(--setup-duration) var(--setup-easing);
+  }
+
+  .setup-dialogs :where(.modal, .prompt),
+  .setup-dropdowns :where(.suggestion-container, .popover.hover-popover, .belki-popover),
+  .setup-popovers :where(.menu, .notice),
+  .setup-notes .workspace-leaf-content[data-type="markdown"] .view-content {
+    animation: setup-rise var(--setup-timing);
+  }
+
+  .setup-layout :where(.workspace-split.mod-sidedock:not(.is-sidedock-collapsed), .workspace-drawer),
+  .setup-tooltips .tooltip,
+  .setup-tabs .workspace-tab-header.is-active .workspace-tab-header-inner,
+  .setup-vertical-tabs .vertical-tab-nav-item.is-active,
+  .setup-callouts .callout.is-collapsible:not(.is-collapsed) > .callout-content {
+    animation: setup-reveal var(--setup-timing);
+  }
+
+  .setup-popovers :where(.progress-bar-line-inner, .notice progress:indeterminate) {
+    background-image: linear-gradient(90deg, transparent 20%, #ffffff40, transparent 80%);
+    background-size: 200% 100%;
+    animation: setup-progress var(--setup-progress) linear infinite;
+  }
+
+  .setup-checks :where(input[type="checkbox"]:checked, .belki-task-checkbox.is-checked) {
+    animation: setup-check var(--setup-timing);
+  }
+
+  .setup-buttons :where(button, .clickable-icon),
+  .setup-dropdowns :where(.dropdown, .suggestion-item),
+  .setup-checks :where(input[type="checkbox"], .belki-task-checkbox),
+  .setup-tabs .workspace-tab-header-inner,
+  .setup-vertical-tabs .vertical-tab-nav-item,
+  .setup-ribbon .side-dock-ribbon-action {
+    transition: background-color var(--setup-timing), color var(--setup-timing),
+      border-color var(--setup-timing), scale var(--setup-timing);
+  }
+
+  .setup-buttons :where(button, .clickable-icon):not(:disabled, .is-disabled, [draggable="true"]):active,
+  .setup-checks :where(input[type="checkbox"], .belki-task-checkbox):active,
+  .setup-dropdowns .dropdown:active {
+    scale: .97;
+  }
+
+  /* Keep touch scrolling immediate and avoid sticky hover on mobile. */
+  @media (hover: hover) and (pointer: fine) {
+    .setup-folds :where(.collapse-indicator, .tree-item-icon, .callout-fold),
+    .setup-ribbon .side-dock-ribbon-action,
+    .setup-cards :where(.bases-cards-item, .canvas-node-content),
+    .setup-images .markdown-rendered .image-embed img,
+    .setup-status .status-bar-item,
+    .setup-tags .tag {
+      transition: translate var(--setup-timing), opacity var(--setup-timing),
+        background-color var(--setup-timing), color var(--setup-timing);
+    }
+
+    .setup-status .status-bar-item:hover,
+    .setup-tags .tag:hover,
+    .setup-ribbon .side-dock-ribbon-action:hover,
+    .setup-images .markdown-rendered .image-embed img:hover,
+    .setup-cards .bases-cards-item:hover {
+      translate: 0 -1px;
+    }
+
+    .setup-folds :where(.collapse-indicator, .tree-item-icon, .callout-fold):hover {
+      translate: 1px 0;
+      color: var(--interactive-accent);
+    }
+
+    .setup-links :where(.internal-link, .external-link, .cm-link, .cm-hmd-internal-link),
+    .setup-headings .markdown-rendered :is(h1, h2, h3, h4, h5, h6),
+    .setup-formatting .markdown-rendered :is(em, strong),
+    .setup-quotes .markdown-rendered blockquote,
+    .setup-callouts .callout {
+      transition: color var(--setup-timing), text-decoration-color var(--setup-timing),
+        border-color var(--setup-timing);
+    }
+
+    .setup-links :where(.internal-link, .external-link, .cm-link, .cm-hmd-internal-link):hover {
+      text-decoration-color: var(--interactive-accent);
+    }
+
+    .setup-headings .markdown-rendered :is(h1, h2, h3, h4, h5, h6):hover,
+    .setup-formatting .markdown-rendered :is(em, strong):hover {
+      color: var(--text-accent);
+    }
+
+    .setup-quotes .markdown-rendered blockquote:hover {
+      border-inline-start-color: var(--interactive-accent);
+    }
+
+    .setup-callouts .callout:hover {
+      border-color: rgba(var(--callout-color), .5);
+    }
+
+    .setup-scrollbars :where(.view-content, .nav-files-container):not(:hover, :focus-within) {
+      scrollbar-color: transparent transparent;
+    }
+  }
+}

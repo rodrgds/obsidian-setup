@@ -16,4 +16,7 @@ const output = Buffer.concat(
   partials.map((fileName) => readFileSync(join(stylesDir, fileName)))
 );
 
-writeFileSync(outputPath, output);
+// Include attribution when installing just the three runtime files.
+const notices = ["LICENSE", ...readdirSync("licenses").sort().map(file => join("licenses", file))]
+  .map(file => file + "\n" + readFileSync(file, "utf8").trim()).join("\n\n");
+writeFileSync(outputPath, Buffer.concat([output, Buffer.from("\n/*\n" + notices + "\n*/\n")]));

@@ -42,7 +42,7 @@
   position: relative;
 }
 
-.theme-dark .belki-root {
+:is(.theme-dark, .theme-light.minimal-theme) .belki-root {
   --belki-bg: var(--background-primary);
   --belki-surface: var(--background-secondary);
   --belki-sidebar-bg: var(--background-secondary);

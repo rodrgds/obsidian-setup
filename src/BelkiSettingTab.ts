@@ -32,6 +32,7 @@ import {
 } from "./calendar/icalFeedSettings";
 
 interface BelkiSettingsPlugin extends Plugin {
+  moduleSettings: Map<string, (container: HTMLElement) => void>;
   settings: BelkiSettings;
   saveSettings(): Promise<void>;
   reloadTasks(): Promise<void>;
@@ -45,8 +46,14 @@ interface BelkiSettingsPlugin extends Plugin {
 }
 
 export class BelkiSettingTab extends PluginSettingTab {
+  private section = "Tasks";
   constructor(app: App, private plugin: BelkiSettingsPlugin) {
     super(app, plugin);
+  }
+
+  selectNavigation(): void {
+    this.section = "Navigation";
+    if (this.containerEl.isConnected) this.display();
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
@@ -60,6 +67,20 @@ export class BelkiSettingTab extends PluginSettingTab {
   private renderSettings(): void {
     const { containerEl } = this;
     containerEl.empty();
+    const tabs = containerEl.createDiv({ cls: "setup-settings-tabs" });
+    for (const section of ["Tasks", "Navigation", "Theme", "Motion"]) {
+      const button = tabs.createEl("button", {
+        text: section, attr: { type: "button", "aria-pressed": String(this.section === section) }
+      });
+      button.onclick = () => {
+        this.section = section;
+        this.renderSettings();
+        containerEl.scrollTop = 0;
+        containerEl.querySelector<HTMLButtonElement>('.setup-settings-tabs [aria-pressed="true"]')?.focus();
+      };
+    }
+    const render = this.plugin.moduleSettings.get(this.section);
+    if (render) return render(containerEl.createDiv());
     applyBelkiFontSettings(containerEl, this.plugin.settings);
 
     new Setting(containerEl)

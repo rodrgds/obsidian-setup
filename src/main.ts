@@ -1,3 +1,7 @@
+import { installNavigation } from "./navigation";
+import { installAppearance } from "./appearance";
+import { installSite } from "./site";
+import { setupTheme } from "./theme";
 import { APP_ICON, APP_ICON_SVG } from "./ui/appIcon";
 import { isValidRepository } from "./githubIssues";
 import { QuarterGoals } from "./views/QuarterGoals";
@@ -39,6 +43,11 @@ const BELKI_COMPLETED_CODE_BLOCK_RE = /```belki-completed\b[\s\S]*?```/i;
 
 export default class BelkiPlugin extends Plugin {
   settings: BelkiSettings;
+  readonly moduleSettings = new Map<string, (container: HTMLElement) => void>();
+  private modules: ModuleData = {};
+  private appearance?: ReturnType<typeof installAppearance>;
+  private navigation?: Awaited<ReturnType<typeof installNavigation>>;
+  private saving = Promise.resolve();
   store: TaskStore;
   calendarService: CalendarService;
   private calendarRead = 0;
@@ -89,13 +98,13 @@ export default class BelkiPlugin extends Plugin {
       callback: () => new QuarterGoals(this.app).open()
     });
 
-    this.addRibbonIcon(APP_ICON, `Open ${this.manifest.name}`, () => {
+    this.addRibbonIcon(APP_ICON, "Open Tasks & Goals", () => {
       void this.activateView();
     });
 
     this.addCommand({
       id: "open",
-      name: "Open",
+      name: "Open Tasks & Goals",
       callback: () => {
         void this.activateView();
       }
@@ -155,7 +164,27 @@ export default class BelkiPlugin extends Plugin {
       }
     });
 
-    this.addSettingTab(new BelkiSettingTab(this.app, this));
+    const tab = new BelkiSettingTab(this.app, this);
+    this.addSettingTab(tab);
+    this.appearance = installAppearance(this, {
+      minimal: this.modules.minimal,
+      animations: this.modules.animations,
+      save: (kind, data) => this.saveModule(kind, data),
+      settings: (kind, render) => this.moduleSettings.set(kind === "minimal" ? "Theme" : "Motion", render),
+      theme: setupTheme(this)
+    });
+    this.navigation = await installNavigation(this, {
+      load: async () => this.modules.navigation,
+      save: data => this.saveModule("navigation", data),
+      settings: render => this.moduleSettings.set("Navigation", render),
+      showSettings: () => tab.selectNavigation(),
+      openQuarter: date => new QuarterGoals(this.app, date).open(),
+      openPlanner: () => { void this.activateView(); }
+    });
+    installSite(this, {
+      load: () => this.modules.site ?? {},
+      save: data => this.saveModule("site", data)
+    });
 
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
@@ -238,7 +267,7 @@ export default class BelkiPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType("empty")) {
       const list = leaf.view.containerEl.querySelector<HTMLElement>(".empty-state-action-list");
       if (!list || list.querySelector(".belki-open-planner")) continue;
-      const label = `Open ${this.manifest.name}`;
+      const label = "Open Tasks & Goals";
       const button = list.createDiv({
         cls: "text-icon-button tappable mod-pill empty-state-action belki-open-planner",
         attr: { role: "button", tabindex: "0", "aria-label": label }
@@ -268,11 +297,15 @@ export default class BelkiPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const data = toPluginData(await this.loadData());
-    const saved = data.settings;
+    this.modules = data.modules;
+    this.settings = this.taskSettings(data.settings);
+  }
+
+  private taskSettings(saved: Partial<BelkiSettings>): BelkiSettings {
     const project = typeof saved.github?.project === "string" ? normalizeTaskProject(saved.github.project) : undefined;
     const github = project && saved.github && isValidRepository(saved.github.repo)
       ? { project, repo: saved.github.repo } : undefined;
-    this.settings = {
+    return {
       ...DEFAULT_SETTINGS,
       ...saved,
       github,
@@ -655,10 +688,31 @@ export default class BelkiPlugin extends Plugin {
     });
   }
 
-  private async savePluginData(): Promise<void> {
-    await this.saveData({
-      settings: this.settings
+  async onExternalSettingsChange(): Promise<void> {
+    await this.saving;
+    const data = toPluginData(await this.loadData());
+    // Store, calendar and open views all retain the original settings reference.
+    Object.assign(this.settings, this.taskSettings(data.settings));
+    this.modules = data.modules;
+    this.appearance?.onExternalSettingsChange({ minimal: data.modules.minimal, animations: data.modules.animations });
+    await this.navigation?.onExternalSettingsChange();
+  }
+
+  private saveModule(key: keyof ModuleData, value: Record<string, unknown>): Promise<void> {
+    this.modules[key] = value;
+    return this.savePluginData(key);
+  }
+
+  private savePluginData(changed?: keyof ModuleData): Promise<void> {
+    // A sidebar expansion must not overwrite task preferences synced by another device.
+    const write = this.saving.then(async () => {
+      const current = toPluginData(await this.loadData());
+      if (changed) current.modules[changed] = this.modules[changed];
+      else current.settings = this.settings;
+      await this.saveData(current);
     });
+    this.saving = write.catch(() => {});
+    return write;
   }
 }
 
@@ -670,18 +724,22 @@ function toSettingsData(value: unknown): Partial<BelkiSettings> {
   return value;
 }
 
+type ModuleData = Partial<Record<"minimal" | "animations" | "navigation" | "site", Record<string, unknown>>>;
+
 interface BelkiPluginData {
+  modules: ModuleData;
   settings: Partial<BelkiSettings>;
 }
 
 function toPluginData(value: unknown): BelkiPluginData {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return { settings: {} };
+    return { settings: {}, modules: {} };
   }
 
   const record = value as Record<string, unknown>;
   const settings = toSettingsData(record.settings || value);
   return {
-    settings
+    settings,
+    modules: (record.modules && typeof record.modules === "object" ? record.modules : {}) as ModuleData
   };
 }

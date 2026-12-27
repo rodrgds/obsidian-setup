@@ -16,23 +16,17 @@ const context = await esbuild.context({
   external: [
     "obsidian",
     "electron",
-    "@codemirror/autocomplete",
-    "@codemirror/collab",
-    "@codemirror/commands",
-    "@codemirror/language",
-    "@codemirror/lint",
-    "@codemirror/search",
-    "@codemirror/state",
-    "@codemirror/view",
-    "@lezer/common",
-    "@lezer/highlight",
-    "@lezer/lr",
+    "@codemirror/*",
+    "@lezer/*",
     ...builtins
   ],
+  loader: { ".css": "text", ".woff2": "base64" },
   format: "cjs",
   target: "es2018",
   logLevel: "info",
   sourcemap: production ? false : "inline",
+  minifyWhitespace: production,
+  supported: { "template-literal": false },
   treeShaking: true,
   outfile: "main.js"
 });
