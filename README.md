@@ -22,6 +22,45 @@ My Obsidian setup in one plugin. I use it to find notes, plan the next few days,
 - **Website** adds previews, media tools, checks and publishing snapshots for my [site workflow](docs/setup.md#website).
 - **Theme** bundles Minimal, Flexoki, Geist Serif and a little motion. Both the theme and animations can be switched off.
 
+<details>
+<summary>Inside the test vault · tasks, daily notes and goals</summary>
+
+### From a quick idea to a daily note
+
+I type a date and a project in the task name. When I open the day, the task is a Markdown checkbox I can edit there too.
+
+<p>
+  <img src="assets/screenshots/quick-add.png" width="57%" alt="Quick add picks up tomorrow and the Studio project from the task name">
+  <img src="assets/screenshots/daily-note.png" width="40%" alt="Daily note with task checkboxes, a link to Winter walks and tags">
+</p>
+
+### Task details
+
+I can give the task a deadline, break it into steps and attach files. Enter saves a title edit.
+
+![Editing a photo selection task with two subtasks, a project, priority and a label](assets/screenshots/task-detail.png)
+
+### Projects and quarterly goals
+
+<p>
+  <img src="assets/screenshots/projects-overview.png" width="50%" alt="Tasks grouped by project with dates and labels">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/goals-dark.png">
+    <img src="assets/screenshots/goals-light.png" width="47%" alt="Two of four quarterly goals checked off, with controls to change quarter or open the note">
+  </picture>
+</p>
+
+</details>
+
+<details>
+<summary>Writing for the website · live preview</summary>
+
+I write on the left and check the page on the right. This sample post uses the same renderer as my site.
+
+![A draft called Low tide in Obsidian beside its rendered website preview](assets/screenshots/site-preview.png)
+
+</details>
+
 ## Installation
 
 1. [Download the repo](https://github.com/rodrgds/obsidian-setup/archive/refs/heads/main.zip) and unzip it.
