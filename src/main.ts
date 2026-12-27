@@ -454,9 +454,10 @@ export default class BelkiPlugin extends Plugin {
   }
 
   private openQuickAddModal(): void {
-    new QuickAddModal(this.app, async (title, due) => {
-      await this.store.createTask({ title, due });
-      new Notice("Task added to Inbox");
+    const projects = this.getProjectNames().filter(name => !this.settings.archivedProjects.includes(name));
+    new QuickAddModal(this.app, this.getLabelNames(), projects, async input => {
+      await this.store.createTask(input);
+      new Notice("Task added to " + (input.project || "Inbox"));
     }).open();
   }
 

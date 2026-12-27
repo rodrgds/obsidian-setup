@@ -1,39 +1,54 @@
-/**
- * Parses #label and //project tokens from a raw title string.
- * Rules:
- *   - #label must be a standalone word (whitespace-delimited)
- *   - First char after # must be a letter (not digit → avoids #123)
- *   - //project must be a standalone word
- * Returns cleaned title (tokens removed) plus extracted labels/project.
- */
+import { dedupeLabels, normalizeLabelName } from "../labels";
+import type { TitleDate } from "../naturalDate";
+
+const labelRe = /^#([^\d\s#][^\s]*)$/;
+
+// Keep wiki links and quoted project names together, including spaces and '#'.
+function titleParts(raw: string): string[] {
+  return raw.match(/\[\[[^\]]+\]\]|\/\/"[^"]+"(?=\s|$)|\S+/g) ?? [];
+}
+
+export function removeTitleLabel(raw: string, label: string): string {
+  return titleParts(raw).filter(part => {
+    const match = part.match(labelRe);
+    return !match || normalizeLabelName(match[1]) !== label;
+  }).join(" ");
+}
+
+function isProjectToken(part: string): boolean {
+  return part.startsWith("//") && part.length > 2;
+}
+
+export function removeTitleProject(raw: string): string {
+  return titleParts(raw).filter(part => !isProjectToken(part)).join(" ");
+}
+
 export function parseQuickAddTokens(raw: string): {
   title: string;
   labels: string[];
   project: string | null;
 } {
-  const labelRe = /^#([^\d\s#][^\s]*)$/;
-  const projectRe = /^\/\/(\S+)$/;
-  const parts = raw.trim().split(/\s+/).filter(Boolean);
-  const titleParts: string[] = [];
+  const title: string[] = [];
   const labels: string[] = [];
   let project: string | null = null;
-
-  for (const part of parts) {
-    const lm = part.match(labelRe);
-    const pm = part.match(projectRe);
-    if (lm) {
-      labels.push(lm[1]);
-    } else if (pm) {
-      project = pm[1];
+  for (const part of titleParts(raw)) {
+    const label = part.match(labelRe);
+    if (label && normalizeLabelName(label[1])) {
+      labels.push(label[1]);
+    } else if (isProjectToken(part)) {
+      project = part.slice(2).replace(/^"(.+)"$/, "$1");
     } else {
-      titleParts.push(part);
+      title.push(part);
     }
   }
-
-  return { title: titleParts.join(" "), labels, project };
+  return { title: title.join(" "), labels: dedupeLabels(labels), project };
 }
 
-// ─── Autocomplete ────────────────────────────────────────────────────────────
+export function resolveTaskTitle(raw: string, date: TitleDate, projects: string[]) {
+  const { title, labels, project } = parseQuickAddTokens(raw);
+  const known = project && projects.find(name => name.toLowerCase() === project.toLowerCase());
+  return { ...date.resolve(title), labels, project: known ?? project };
+}
 
 type TokenInfo = {
   type: "label" | "project";
@@ -46,6 +61,7 @@ type QuickAddInput = HTMLInputElement | HTMLTextAreaElement;
 
 function getActiveToken(input: QuickAddInput): TokenInfo | null {
   const pos = input.selectionStart ?? 0;
+  if (input.selectionEnd !== pos) return null;
   const text = input.value;
   let start = pos;
   while (start > 0 && !/\s/.test(text[start - 1])) start--;
@@ -65,9 +81,10 @@ function getActiveToken(input: QuickAddInput): TokenInfo | null {
 function completeToken(input: QuickAddInput, token: TokenInfo, value: string): void {
   const prefix = token.type === "label" ? "#" : "//";
   const text = input.value;
-  const completed = prefix + value;
-  input.value = text.slice(0, token.start) + completed + text.slice(token.end);
-  const newPos = token.start + completed.length;
+  const name = token.type === "project" && /\s/.test(value) ? `"${value}"` : value;
+  const completed = prefix + name;
+  input.value = text.slice(0, token.start) + completed + (text.slice(token.end) || " ");
+  const newPos = token.start + completed.length + 1;
   input.setSelectionRange(newPos, newPos);
   input.dispatchEvent(new Event("input"));
 }
@@ -77,6 +94,7 @@ export function attachQuickAddAutocomplete(
   getLabels: () => string[],
   getProjects: () => string[]
 ): () => void {
+  const ownerWindow = input.ownerDocument.defaultView || window;
   let dropdown: HTMLDivElement | null = null;
   let activeIndex = 0;
   let currentMatches: string[] = [];
@@ -92,7 +110,7 @@ export function attachQuickAddAutocomplete(
     activeIndex = 0;
     renderItems = null;
     if (escapeHandler) {
-      window.removeEventListener("keydown", escapeHandler, true);
+      ownerWindow.removeEventListener("keydown", escapeHandler, true);
       escapeHandler = null;
     }
   };
@@ -112,11 +130,15 @@ export function attachQuickAddAutocomplete(
     activeIndex = 0;
 
     const rect = input.getBoundingClientRect();
-    dropdown = activeDocument.body.createDiv({ cls: "belki-wikilink-dropdown" });
+    dropdown = input.ownerDocument.body.createDiv({
+      cls: "belki-wikilink-dropdown belki-token-suggestions",
+      attr: { role: "listbox", "aria-label": token.type === "label" ? "Labels" : "Projects" }
+    });
     dropdown.setCssStyles({
       left: `${rect.left}px`,
       top: `${rect.bottom + 2}px`,
-      width: `${Math.max(rect.width, 200)}px`
+      width: `${rect.width}px`,
+      maxHeight: `${Math.min(220, Math.max(80, ownerWindow.innerHeight - rect.bottom - 12))}px`
     });
 
     renderItems = () => {
@@ -125,14 +147,13 @@ export function attachQuickAddAutocomplete(
       dropdownEl.innerHTML = "";
       matches.forEach((m, i) => {
         const item = dropdownEl.createDiv({
-          cls: "belki-wikilink-item" + (i === activeIndex ? " is-active" : "")
+          cls: "belki-wikilink-item" + (i === activeIndex ? " is-active" : ""),
+          attr: { role: "option", "aria-selected": String(i === activeIndex) }
         });
         const prefix = token.type === "label" ? "#" : "//";
         item.textContent = prefix + m;
-        item.addEventListener("mousedown", (e) => {
-          e.preventDefault();
-          insertMatch(m);
-        });
+        item.addEventListener("mousedown", e => e.preventDefault());
+        item.addEventListener("click", () => insertMatch(m));
         if (i === activeIndex) item.scrollIntoView({ block: "nearest" });
       });
     };
@@ -146,10 +167,11 @@ export function attachQuickAddAutocomplete(
         closeDropdown();
       }
     };
-    window.addEventListener("keydown", escapeHandler, true);
+    ownerWindow.addEventListener("keydown", escapeHandler, true);
   };
 
-  input.addEventListener("input", () => {
+  input.addEventListener("input", (event) => {
+    if (event instanceof InputEvent && event.isComposing) return;
     const token = getActiveToken(input);
     if (!token) { closeDropdown(); return; }
 
@@ -171,12 +193,19 @@ export function attachQuickAddAutocomplete(
       })
       .slice(0, 10);
 
-    showDropdown(token, matches);
+    // A complete token is already part of the preview. Enter can save immediately.
+    if (matches.some(match => match.toLowerCase() === q)) {
+      closeDropdown();
+    } else {
+      showDropdown(token, matches);
+    }
   });
 
   input.addEventListener("keydown", (e: KeyboardEvent) => {
-    if (!dropdown || currentMatches.length === 0) return;
-    if (e.key === "ArrowDown") {
+    if (!dropdown || currentMatches.length === 0 || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+      closeDropdown();
+    } else if (e.key === "ArrowDown") {
       e.preventDefault();
       activeIndex = Math.min(activeIndex + 1, currentMatches.length - 1);
       renderItems?.();
@@ -184,7 +213,7 @@ export function attachQuickAddAutocomplete(
       e.preventDefault();
       activeIndex = Math.max(activeIndex - 1, 0);
       renderItems?.();
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" || e.key === "Tab") {
       e.preventDefault();
       if (currentMatches[activeIndex] !== undefined) insertMatch(currentMatches[activeIndex]);
     } else if (e.key === "Escape") {
@@ -193,8 +222,9 @@ export function attachQuickAddAutocomplete(
     }
   });
 
+  input.addEventListener("click", closeDropdown);
   input.addEventListener("blur", () => {
-    window.setTimeout(() => closeDropdown(), 150);
+    ownerWindow.setTimeout(() => closeDropdown(), 150);
   });
 
   return closeDropdown;

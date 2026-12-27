@@ -1,7 +1,6 @@
 import { App, Platform } from "obsidian";
 import { CreateTaskInput, PRIORITIES, Priority } from "../types";
 import { TitleDate } from "../naturalDate";
-import { dedupeLabels } from "../labels";
 import {
   getPriorityColor,
   getPriorityDisplayLabel,
@@ -9,7 +8,7 @@ import {
   hasVisiblePriority
 } from "../priority";
 import { attachWikilinkAutocomplete } from "./wikilinkAutocomplete";
-import { attachQuickAddAutocomplete, parseQuickAddTokens } from "./quickAddAutocomplete";
+import { attachQuickAddAutocomplete, removeTitleLabel, resolveTaskTitle } from "./quickAddAutocomplete";
 import { createBelkiActionRow, createBelkiButton } from "../ui";
 import { createBelkiIcon } from "../ui/components/BelkiIcon";
 import { renderComposerAttachments } from "./composer/ComposerAttachments";
@@ -46,7 +45,7 @@ export class AddTaskComposer {
     this.titleInput = form.createEl("textarea", {
       cls: "belki-composer-title",
       attr: {
-        placeholder: "Task title, e.g. Call Alex tomorrow",
+        placeholder: "Call Alex tomorrow #home",
         "aria-label": "Task title",
         rows: "1"
       }
@@ -140,7 +139,7 @@ export class AddTaskComposer {
 
     const attachments = renderComposerAttachments({ chipRow, form });
 
-    const mobilePanelSide = Platform.isMobile ? "above" : "below";
+    const preferredSide = "below";
     const useFixedPopovers = options.presentation === "floating";
     let detachOutsideListener = () => undefined;
     let dateRepeat: ComposerDateRepeatController = {
@@ -154,12 +153,14 @@ export class AddTaskComposer {
     let labels: ComposerLabelsController = {
       close: () => undefined,
       isOpen: () => false,
-      getSelectedLabels: () => []
+      getSelectedLabels: () => [],
+      updateTitleLabels: () => undefined
     };
     let projects: ComposerProjectsController = {
       close: () => undefined,
       isOpen: () => false,
       getSelectedProject: () => undefined,
+      updateTitleProject: () => undefined,
       remove: () => undefined
     };
 
@@ -199,9 +200,19 @@ export class AddTaskComposer {
         closeComposerPopovers();
       };
 
+      const ownerWindow = ownerDocument.defaultView || window;
+      const escape = (event: KeyboardEvent) => {
+        if (event.key !== "Escape" || event.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeComposerPopovers();
+        getPopoverAnchor(wrapper).focus({ preventScroll: true });
+      };
       ownerDocument.addEventListener("pointerdown", handleOutsideClick, true);
+      ownerWindow.addEventListener("keydown", escape, true);
       detachOutsideListener = () => {
         ownerDocument.removeEventListener("pointerdown", handleOutsideClick, true);
+        ownerWindow.removeEventListener("keydown", escape, true);
         restoreFixedPopover();
       };
     };
@@ -212,10 +223,16 @@ export class AddTaskComposer {
       labels: options.labels,
       labelColors: options.labelColors,
       closePopovers: closeComposerPopovers,
-      onEnsureLabel: options.onEnsureLabel,
+      onRemoveTitleLabel: label => {
+        const input = this.titleInput;
+        if (!input) return;
+        input.value = removeTitleLabel(input.value, label);
+        input.dispatchEvent(new Event("input"));
+        if (!labels.isOpen()) input.focus({ preventScroll: true });
+      },
       watchPopover: (wrapper, popover) => {
         watchLocalPopover(wrapper, popover, {
-          preferredSide: mobilePanelSide,
+          preferredSide,
           useFixed: useFixedPopovers
         });
       }
@@ -229,7 +246,7 @@ export class AddTaskComposer {
       deadlineWrap,
       defaultDue: options.defaultDue,
       onPickDue: (value) => titleDate.pick(value),
-      popoverSide: mobilePanelSide,
+      popoverSide: preferredSide,
       closePopovers: closeComposerPopovers,
       clearOutsideListener,
       watchPopover: (wrapper, popover, popoverOptions) => {
@@ -241,13 +258,15 @@ export class AddTaskComposer {
     });
 
     const readTitle = () => {
-      const parsed = parseQuickAddTokens(this.titleInput?.value || "");
-      const { title, due } = titleDate.resolve(parsed.title);
-      dateRepeat.updateTitleDue(due);
-      return { ...parsed, title };
+      const parsed = resolveTaskTitle(this.titleInput?.value || "", titleDate, options.projects);
+      dateRepeat.updateTitleDue(parsed.due);
+      labels.updateTitleLabels(parsed.labels);
+      projects.updateTitleProject(parsed.project);
+      return parsed.title;
     };
-    this.titleInput.addEventListener("input", readTitle);
 
+    // Keep dates and labels visible above the software keyboard.
+    if (isMobileScreen) form.appendChild(descriptionInput);
     const footer = form.createDiv({ cls: "belki-composer-footer" });
     const projectPopoverSide = options.presentation === "floating" ? "below" : "above";
     projects = renderComposerProjects({
@@ -272,6 +291,10 @@ export class AddTaskComposer {
       projects.isOpen();
 
     form.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing && !event.defaultPrevented) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
       if (event.key === "Escape" && hasOpenComposerPopover()) {
         event.preventDefault();
         event.stopPropagation();
@@ -295,33 +318,43 @@ export class AddTaskComposer {
       closeQuickAddDropdown();
     };
     cancelButton.addEventListener("click", () => { cleanup(); options.onCancel(); });
-    form.addEventListener("submit", () => cleanup());
+    let saving = false;
+    const updatePreview = () => {
+      addButton.disabled = saving || !readTitle().trim();
+    };
+    this.titleInput.addEventListener("input", updatePreview);
+    updatePreview();
     form.addEventListener("submit", (event) => {
       event.preventDefault();
 
-      const parsed = readTitle();
-      if (!parsed.title.trim()) {
+      if (saving) return;
+      const title = readTitle();
+      if (!title.trim()) {
         this.titleInput?.focus();
         return;
       }
 
-      addButton.setAttr("disabled", "true");
+      saving = true;
+      addButton.disabled = true;
+      cleanup();
       void (async () => {
         try {
-          const explicitProject = projects.getSelectedProject();
+          const selectedLabels = labels.getSelectedLabels();
           await options.onSubmit({
-            title: parsed.title,
+            title,
             description: descriptionInput.value,
             due: dateRepeat.getSelectedDue(),
             deadline: dateRepeat.getSelectedDeadline(),
-            project: explicitProject || parsed.project || "",
+            project: projects.getSelectedProject() || "",
             priority: prioritySelect.value as Priority,
-            labels: dedupeLabels([...labels.getSelectedLabels(), ...parsed.labels]),
+            labels: selectedLabels,
             pendingAttachments: attachments.getPendingAttachments(),
             repeat: dateRepeat.getSelectedRepeat()
           });
+          selectedLabels.forEach(options.onEnsureLabel);
         } finally {
-          addButton.removeAttribute("disabled");
+          saving = false;
+          if (form.isConnected) updatePreview();
         }
       })();
     });
@@ -398,14 +431,17 @@ function alignLocalPopover(
     if (wrapperRect.left + popoverWidth > ownerWindow.innerWidth - margin) {
       left = wrapperRect.right - hostRect.left - popoverWidth;
     }
+    const above = wrapperRect.top - margin - offset;
+    const below = ownerWindow.innerHeight - wrapperRect.bottom - margin - offset;
+    const openUp = preferredSide === "above"
+      ? above >= popoverHeight || above > below
+      : below < popoverHeight && above > below;
     const fixedStyles: Partial<CSSStyleDeclaration> = {
-      left: `${Math.max(margin, left)}px`,
-      zIndex: "1300"
+      left: `${Math.max(margin - hostRect.left, left)}px`,
+      zIndex: "1300",
+      maxHeight: `${Math.min(320, Math.max(80, openUp ? above : below))}px`
     };
-
-    const fitsBelow = wrapperRect.bottom + popoverHeight + margin <= ownerWindow.innerHeight;
-    const fitsAbove = wrapperRect.top - popoverHeight - margin >= 0;
-    if ((preferredSide === "above" && fitsAbove) || (preferredSide === "above" && !fitsBelow)) {
+    if (openUp) {
       fixedStyles.bottom = `${hostRect.bottom - wrapperRect.top + offset}px`;
       popover.addClass("is-open-up");
     } else {
@@ -492,6 +528,7 @@ function moveFixedPopoverToHost(
       bottom: "",
       left: "",
       right: "",
+      maxHeight: "",
       zIndex: ""
     });
 

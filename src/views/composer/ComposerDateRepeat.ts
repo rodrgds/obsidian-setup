@@ -1,5 +1,5 @@
 import { App, Notice, Platform } from "obsidian";
-import { addDaysIso, formatDueDateChip, nextWeekdayIso, todayIso } from "../../dateUtils";
+import { addDaysIso, formatDateLabel, formatDueDateChip, nextWeekdayIso, todayIso } from "../../dateUtils";
 import { getRepeatChipLabel, getRepeatLabel, getRepeatPresets, repeatRulesEqual } from "../../repeatUtils";
 import type { RepeatRule } from "../../types";
 import { createBelkiIcon } from "../../ui/components/BelkiIcon";
@@ -56,7 +56,10 @@ export function renderComposerDateRepeat(
     const hasDeadline = Boolean(selectedDeadline);
     const btn = options.deadlineWrap.createEl("button", {
       cls: `belki-chip-button${hasDeadline ? " belki-date-chip is-active is-selected" : ""}`,
-      attr: { type: "button", "aria-label": "Set deadline" }
+      attr: {
+        type: "button",
+        "aria-label": hasDeadline ? "Deadline, " + formatDateLabel(selectedDeadline) : "Set deadline"
+      }
     });
     createBelkiIcon(btn, "deadline", { className: "belki-chip-icon" });
     btn.createSpan({
@@ -65,8 +68,12 @@ export function renderComposerDateRepeat(
     });
 
     if (hasDeadline) {
-      const clearSpan = createBelkiIcon(btn, "close", { className: "belki-deadline-clear" });
-      clearSpan.addEventListener("click", (event) => {
+      const clear = options.deadlineWrap.createEl("button", {
+        cls: "belki-date-chip-clear",
+        attr: { type: "button", "aria-label": "Clear deadline" }
+      });
+      createBelkiIcon(clear, "close");
+      clear.addEventListener("click", (event) => {
         event.stopPropagation();
         selectedDeadline = "";
         closeDeadlinePanel();
@@ -140,10 +147,17 @@ export function renderComposerDateRepeat(
     const hasDate = Boolean(selectedDue);
     const dueDateButton = options.dueDateWrap.createEl("button", {
       cls: `belki-chip-button belki-date-chip${hasDate ? " is-active is-selected" : ""}`,
-      attr: { type: "button", "aria-label": "Set due date" }
+      attr: {
+        type: "button",
+        "aria-label": hasDate ? "Due " + formatDateLabel(selectedDue) : "Set due date",
+        title: hasDate ? formatDateLabel(selectedDue) : "Set due date"
+      }
     });
     createBelkiIcon(dueDateButton, "calendar", { className: "belki-chip-icon" });
-    dueDateButton.createSpan({ cls: "belki-chip-label", text: formatDueDateChip(selectedDue) });
+    dueDateButton.createSpan({
+      cls: "belki-chip-label",
+      text: formatDueDateChip(selectedDue)
+    });
 
     if (hasDate) {
       const clearBtn = options.dueDateWrap.createEl("button", {

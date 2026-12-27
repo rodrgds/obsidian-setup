@@ -1,13 +1,24 @@
 import { App, Modal } from "obsidian";
 import { formatDueDateChip } from "../dateUtils";
+import { displayLabel } from "../labels";
 import { TitleDate } from "../naturalDate";
+import { normalizeTaskProject } from "../projects";
+import type { CreateTaskInput } from "../types";
+import {
+  attachQuickAddAutocomplete,
+  removeTitleLabel,
+  removeTitleProject,
+  resolveTaskTitle
+} from "./quickAddAutocomplete";
 
 export class QuickAddModal extends Modal {
-  private isSubmitting = false;
+  private closeDropdown?: () => void;
 
   constructor(
     app: App,
-    private onSubmit: (title: string, due?: string) => Promise<void>
+    private labels: string[],
+    private projects: string[],
+    private onSubmit: (input: CreateTaskInput) => Promise<void>
   ) {
     super(app);
   }
@@ -18,86 +29,85 @@ export class QuickAddModal extends Modal {
     contentEl.addClass("belki-quick-add-modal");
 
     contentEl.createEl("h2", { text: "Quick add task" });
-    contentEl.createEl("p", {
-      cls: "belki-quick-add-desc",
-      text: "Add to Inbox. Try “Call Alex tomorrow”."
-    });
-
     const input = contentEl.createEl("input", {
       cls: "belki-quick-add-input",
       attr: {
         type: "text",
-        placeholder: "Task title"
+        "aria-label": "Task title",
+        placeholder: "Call Alex tomorrow #home",
+        enterkeyhint: "done"
       }
     });
-
-    const titleDate = new TitleDate();
-    const dateButton = contentEl.createEl("button", {
-      cls: "belki-quick-date",
-      attr: { type: "button", "aria-live": "polite" }
-    });
-    const preview = () => {
-      const { due } = titleDate.resolve(input.value.trim());
-      dateButton.hidden = !due;
-      dateButton.setText(due ? formatDueDateChip(due) + " ×" : "");
-      dateButton.setAttr("aria-label", `Due ${formatDueDateChip(due)}. Clear date and keep the original title`);
-    };
-    dateButton.onclick = () => {
-      titleDate.pick("");
-      preview();
-      input.focus();
-    };
-    input.addEventListener("input", preview);
-    preview();
-
+    this.closeDropdown = attachQuickAddAutocomplete(input, () => this.labels, () => this.projects);
+    const chips = contentEl.createDiv({ cls: "belki-quick-preview", attr: { "aria-live": "polite" } });
     const actions = contentEl.createDiv({ cls: "belki-quick-add-actions" });
-    actions
-      .createEl("button", {
-        cls: "belki-button",
-        text: "Cancel",
-        attr: { type: "button" }
-      })
-      .addEventListener("click", () => this.close());
-
+    actions.createEl("button", {
+      cls: "belki-button",
+      text: "Cancel",
+      attr: { type: "button" }
+    }).onclick = () => this.close();
     const addButton = actions.createEl("button", {
       cls: "belki-button belki-button-primary",
       text: "Add task",
       attr: { type: "button" }
     });
 
-    const submit = async () => {
-      const { title, due } = titleDate.resolve(input.value.trim());
-      if (!title || this.isSubmitting) {
-        return;
+    let saving = false;
+    const date = new TitleDate();
+    const read = () => resolveTaskTitle(input.value, date, this.projects);
+    const chip = (text: string, clear: () => void) => {
+      const button = chips.createEl("button", {
+        cls: "belki-quick-date",
+        text: text + " ×",
+        attr: { type: "button", "aria-label": "Remove " + text }
+      });
+      button.onclick = () => {
+        clear();
+        preview();
+        input.focus();
+      };
+    };
+    const preview = () => {
+      const { title, due, project, labels } = read();
+      addButton.disabled = saving || !title;
+      chips.empty();
+      if (due) chip(formatDueDateChip(due), () => date.pick(""));
+      if (project) chip("//" + project, () => { input.value = removeTitleProject(input.value); });
+      for (const label of labels) {
+        chip(displayLabel(label), () => { input.value = removeTitleLabel(input.value, label); });
       }
-
-      this.isSubmitting = true;
+    };
+    const submit = async () => {
+      const { title, due, project, labels } = read();
+      if (!title || saving) return;
+      saving = true;
       addButton.disabled = true;
       try {
-        await this.onSubmit(title, due || undefined);
+        await this.onSubmit({ title, due: due || undefined, project: normalizeTaskProject(project), labels });
         this.close();
       } finally {
-        this.isSubmitting = false;
-        addButton.disabled = false;
+        saving = false;
+        if (input.isConnected) preview();
       }
     };
 
-    addButton.addEventListener("click", () => {
-      void submit();
-    });
-    input.addEventListener("keydown", (event) => {
+    addButton.onclick = () => void submit();
+    input.addEventListener("input", preview);
+    input.addEventListener("keydown", event => {
+      if (event.defaultPrevented || event.isComposing) return;
       if (event.key === "Escape") {
         event.preventDefault();
         this.close();
-        return;
-      }
-
-      if (event.key === "Enter" && !event.isComposing) {
+      } else if (event.key === "Enter") {
         event.preventDefault();
         void submit();
       }
     });
-
+    preview();
     input.focus();
+  }
+
+  onClose(): void {
+    this.closeDropdown?.();
   }
 }

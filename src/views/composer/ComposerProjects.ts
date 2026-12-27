@@ -26,6 +26,7 @@ export interface ComposerProjectsController {
   close: () => void;
   isOpen: () => boolean;
   getSelectedProject: () => string | undefined;
+  updateTitleProject: (project: string | null) => void;
   remove: () => void;
 }
 
@@ -51,9 +52,8 @@ export function renderComposerProjects(
   });
   const projects = uniqueRealProjects([options.defaultProject, ...options.projects]);
   const defaultProject = normalizeTaskProject(options.defaultProject) || "";
-  let selectedProjectValue = projects.includes(defaultProject)
-    ? defaultProject
-    : "";
+  let selectedProjectValue = defaultProject;
+  let manuallyPicked = false;
 
   const customProjectWrap = projectArea.createDiv({ cls: "belki-custom-project-wrap is-hidden" });
   const customProjectInput = customProjectWrap.createEl("input", {
@@ -118,6 +118,7 @@ export function renderComposerProjects(
   const confirmProject = () => {
     const name = customProjectInput.value.trim();
     if (!name) return;
+    manuallyPicked = true;
     selectedProjectValue = name;
     updateProjectDot();
     renderProjectMenu();
@@ -133,13 +134,14 @@ export function renderComposerProjects(
   };
 
   const close = () => {
+    if (!projectMenu.isConnected) return;
     projectMenu.remove();
     projectPicker.setAttr("aria-expanded", "false");
     projectPicker.focus({ preventScroll: true });
   };
 
   const openProjectMenu = () => {
-    activeDocument.body.appendChild(projectMenu);
+    projectArea.ownerDocument.body.appendChild(projectMenu);
     projectPicker.setAttr("aria-expanded", "true");
     options.watchPopover(projectArea, projectMenu, { preferredSide: "above", useFixed: true });
   };
@@ -156,6 +158,7 @@ export function renderComposerProjects(
       options.clearOutsideListener();
       customProjectInput.focus();
     } else {
+      manuallyPicked = true;
       customProjectWrap.addClass("is-hidden");
       close();
       options.clearOutsideListener();
@@ -224,7 +227,17 @@ export function renderComposerProjects(
   return {
     close,
     isOpen: () => projectMenu.isConnected,
-    getSelectedProject: () => normalizeTaskProject(selectedProjectValue),
+    getSelectedProject: () => normalizeTaskProject(
+      selectedProjectValue === "__new__" ? previousProjectValue : selectedProjectValue
+    ),
+    updateTitleProject: (project) => {
+      if (manuallyPicked || selectedProjectValue === "__new__") return;
+      const next = project ?? defaultProject;
+      if (next === selectedProjectValue) return;
+      selectedProjectValue = next;
+      updateProjectDot();
+      renderProjectMenu();
+    },
     remove: () => {
       projectMenu.remove();
     }

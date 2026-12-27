@@ -1,0 +1,136 @@
+.belki-composer {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.belki-composer .belki-composer-deadline-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.belki-composer .belki-composer-footer {
+  flex-wrap: wrap;
+}
+
+.belki-composer .belki-label-chip {
+  min-width: 0;
+  max-width: 100%;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+}
+
+.belki-composer .belki-label-chip-name {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.belki-composer button.belki-label-chip-remove,
+.belki-composer button.belki-date-chip-clear {
+  flex: none;
+  opacity: 1;
+  pointer-events: auto;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.belki-composer button.belki-label-chip-remove:hover,
+.belki-composer button.belki-date-chip-clear:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.belki-root .belki-composer-popover:has(.belki-label-input) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: min(280px, calc(100vw - 24px));
+}
+
+.belki-composer-popover .belki-selected-labels {
+  max-height: 80px;
+  overflow: auto;
+}
+
+.belki-composer-popover .belki-label-suggestions {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.belki-composer-popover button.belki-label-suggestion {
+  justify-content: flex-start;
+  box-shadow: none;
+  border: none;
+  background: transparent;
+  overflow-wrap: anywhere;
+  min-height: 32px;
+  height: auto;
+}
+
+.belki-composer-popover button.belki-label-suggestion:is(:hover, .is-active) {
+  background: var(--background-modifier-hover);
+}
+
+.belki-token-suggestions .belki-wikilink-item {
+  overflow-wrap: anywhere;
+  align-items: center;
+  min-height: 32px;
+}
+
+.belki-root.is-mobile .belki-mobile-quick-add-screen .belki-composer {
+  display: flex;
+  flex-direction: column;
+}
+
+.belki-root.is-mobile .belki-mobile-quick-add-screen .belki-composer-description {
+  flex: 1 0 84px;
+  min-height: 84px;
+}
+
+.belki-root.is-mobile .belki-mobile-quick-add-screen .belki-repeat-chip-wrap:empty {
+  display: none;
+}
+
+.belki-root.is-mobile .belki-mobile-quick-add-screen .belki-composer-footer {
+  flex-direction: row;
+  align-items: center;
+}
+
+.belki-root.is-mobile .belki-mobile-quick-add-screen :is(.belki-composer-project, .belki-composer-actions) {
+  width: auto;
+}
+
+@media (pointer: coarse) {
+  .belki-composer button.belki-label-chip-remove,
+  .belki-composer button.belki-date-chip-clear {
+    width: 36px;
+    height: 36px;
+  }
+
+  .belki-token-suggestions .belki-wikilink-item,
+  .belki-composer-popover button.belki-label-suggestion {
+    min-height: 44px;
+  }
+}
+
+.belki-quick-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.belki-quick-preview:not(:empty) {
+  margin-bottom: 12px;
+}
+
+.belki-quick-add-modal .belki-quick-preview button.belki-quick-date:not([hidden]) {
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
