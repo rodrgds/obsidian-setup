@@ -8671,44 +8671,43 @@ body:has(.belki-task-sheet) > .belki-wikilink-dropdown {
   z-index: calc(var(--layer-modal) + 1);
 }
 /* Flexoki workspace colors, in sRGB. Minimal supplies the matching paper,
-   ink, surface, text and blue. Leave alternate contrast modes independent. */
+   ink, surface, text and orange. Leave alternate contrast modes independent. */
 body.minimal-theme.theme-dark.minimal-flexoki-dark.minimal-dark {
   --setup-sidebar-muted: #9c9b94;
   --setup-control-hover: #282726;
-  --setup-accent-hover: #3b73a4;
+  --setup-accent-hover: #ec8b49;
   --ui1: #262523;
   --setup-error-surface: #2d1816;
   --background-modifier-form-field: #2a2928;
   --text-highlight-bg: #665112;
   --text-highlight-bg-active: #d0a215;
-  --accent-h: 208;
-  --accent-s: 48.6%;
-  --accent-l: 50.4%;
-  --interactive-accent-rgb: 67, 133, 190;
+  --accent-h: 23.45;
+  --accent-s: 70.16%;
+  --accent-l: 51.37%;
 }
 
 body.minimal-theme.theme-light.minimal-flexoki-light.minimal-light {
   --setup-sidebar-muted: #52524e;
   --setup-control-hover: #e6e4d9;
-  --setup-accent-hover: #4176b1;
+  --setup-accent-hover: #9d4310;
   --ui1: #e8e6dc;
   --setup-error-surface: #f3ddd2;
   --background-modifier-form-field: #e4e2d7;
   --text-highlight-bg: #e2d29c;
   --text-highlight-bg-active: #ad8301;
-  --accent-h: 212;
-  --accent-s: 67.7%;
-  --accent-l: 38.8%;
-  --interactive-accent-rgb: 32, 94, 166;
+  --accent-h: 21.92;
+  --accent-s: 79.9%;
+  --accent-l: 40.98%;
 }
 
 body.minimal-theme:is(.theme-dark.minimal-flexoki-dark.minimal-dark, .theme-light.minimal-flexoki-light.minimal-light) {
-  --ax1: var(--color-blue);
+  --ax1: var(--color-orange);
   --ax2: var(--setup-accent-hover);
-  --ax3: var(--color-blue);
-  --color-accent: var(--color-blue);
+  --ax3: var(--color-orange);
+  --color-accent: var(--color-orange);
   --interactive-accent-hover: var(--setup-accent-hover);
-  --text-on-accent: #fffcf0;
+  --interactive-accent-rgb: var(--color-orange-rgb);
+  --text-on-accent: var(--bg1);
   --interactive-normal: var(--bg2);
   --interactive-hover: var(--setup-control-hover);
   --modal-background: var(--bg2);
