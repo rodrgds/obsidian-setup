@@ -2,7 +2,7 @@
   <img src="assets/brand/belki-logo.png" width="96" alt="belki logo">
 </p>
 
-<h1 align="center">Belki Today</h1>
+<h1 align="center">TaskNib</h1>
 
 <p align="center">
   A calm Todoist-like task manager for Obsidian.<br>
@@ -19,16 +19,16 @@
 
 ---
 
-Belki Today is a fork of [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. It opens on **Upcoming**, with overdue tasks, today and future dates in one list.
+TaskNib is a fork of [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. Choose **Open TaskNib** on a new tab to see **Upcoming**, with overdue tasks, today and future dates in one list.
 
 - On desktop, right-click a task or press Shift+F10 for actions. Drag by the title to move it. On mobile, hold a task for 300 ms, then drag to move it or release in place for actions. Drop it above or below another task to set the order, or on a day to reschedule. A strip with the next seven dates appears while dragging, including empty days.
 - End a title with a date like `Call Ana tomorrow` or `Comprar pão daqui a 3 dias`. Check the suggested date before saving. Click the due date on a task to reschedule it. Type a date like `next Friday` or `amanhã` in the date picker.
 - Add `#home` or `//"House projects"` in the title. Remove a label with its ×, or open Labels to pick several. Press Tab to accept a suggestion.
-- **GitHub issues** can appear alongside private tasks in one project. In Settings → Belki Today → GitHub issues, enter a project name and a public repository as `owner/repo`. Open **Projects** to see open issues from all authors, filter by title, number, author or label, and open an issue on GitHub. Belki checks for updates about every five minutes while visible. Each device caches the last successful list. No GitHub token is required.
-- **Add private task** saves to the vault. **New GitHub issue** starts a separate, blank draft. **Review on GitHub** opens the draft in your browser, where you can edit it and submit it publicly. Draft text is sent in the URL and may appear in browser history. The plugin never copies private tasks to GitHub. Edit or close public issues directly on GitHub.
+- **GitHub issues** can appear alongside private tasks in one project. In Settings → TaskNib → GitHub issues, enter a project name and a public repository as `owner/repo`. Open **Projects** to see open issues from all authors, filter by title, number, author or label, and open an issue on GitHub. TaskNib checks for updates about every five minutes while visible. Each device caches the last successful list. No GitHub token is required.
+- **Add private task** saves to the vault. **New GitHub issue** starts a separate, blank draft. **Review on GitHub** opens the draft in your browser, where you can edit it and submit it publicly. Draft text is sent in the URL and may appear in browser history. TaskNib never copies private tasks to GitHub. Edit or close public issues directly on GitHub.
 - **Calendar** shows read-only events in small rows above tasks. Tap a synced event to see the full title and source. [Run calendar sync on one machine](scripts/calendar/README.md) to share the schedule through your vault.
 - **Quarterly goals** shows progress from the Markdown checkboxes in `quarters/YYYY-QN.md`, for example `quarters/2027-Q1.md`. Tap to switch quarters, add or check off goals, or open the note. Looking ahead never creates an empty note.
-- **Radar** appears once you configure a feed in Settings → Belki Today. It accepts a JSON array or an object with `generatedAt` and `items`. Each item has a title and can include an ID (`id`), severity (`info`, `warning`, `critical`), detail, URL (`url`) and `since` timestamp. The feed refreshes every five minutes while visible. You can snooze items until tomorrow. Feed settings including the optional bearer token stay in local Obsidian storage on each device. Use HTTPS or a literal Tailscale IP on a connected tailnet. Radar requires Obsidian 1.8.7 or later.
+- **Radar** appears once you configure a feed in Settings → TaskNib. It accepts a JSON array or an object with `generatedAt` and `items`. Each item has a title and can include an ID (`id`), severity (`info`, `warning`, `critical`), detail, URL (`url`) and `since` timestamp. The feed refreshes every five minutes while visible. You can snooze items until tomorrow. Feed settings including the optional bearer token stay in local Obsidian storage on each device. Use HTTPS or a literal Tailscale IP on a connected tailnet. Radar requires Obsidian 1.8.7 or later.
 - **Repeat rules** live with each task. Scheduled repeats skip missed dates and keep their original cadence. Completion-based repeats count from the day you finish. Activity includes individual completions.
 
 The screenshots and linked guides below refer to upstream belki. Use the installation steps on this page for the fork.
@@ -74,12 +74,12 @@ The screenshots and linked guides below refer to upstream belki. Use the install
 - **Activity** — completed-task stats and a 26-week activity heatmap.
 - **Completed** — completed tasks grouped by completion date.
 - **Search** — quick overlay search across task title, description, project, and labels.
-- **Daily Notes** — show completed tasks for a daily note in a belki panel or `belki-completed` code block, with optional auto-insert.
+- **Daily Notes** — show completed tasks for a daily note in a TaskNib panel or `belki-completed` code block, with optional auto-insert.
 
 ### Task Management
 
-- Add tasks from the board, the desktop floating composer, the mobile full-screen composer, or the command palette with `Belki Today: Quick Add Task`.
-- Use the default `Cmd/Ctrl + Shift + A` shortcut for Quick Add. In an active desktop belki view it opens the contextual composer; outside belki and on mobile it opens the global Quick Add modal.
+- Add tasks from the board, the desktop floating composer, the mobile full-screen composer, or the command palette with `TaskNib: Quick Add Task`.
+- Use the default `Cmd/Ctrl + Shift + A` shortcut for Quick Add. In an active desktop TaskNib view it opens the contextual composer; outside TaskNib and on mobile it opens the global Quick Add modal.
 - The desktop sidebar Add Task button shows the current Obsidian shortcut assignment when one exists.
 - Edit title, description, project, priority, due date, deadline, labels, repeat rule, and attachments.
 - Complete, uncomplete, reschedule, move, duplicate, and delete tasks.
@@ -137,15 +137,15 @@ The screenshots and linked guides below refer to upstream belki. Use the install
 - Multiple iCal calendar subscription events can appear read-only inline in Upcoming.
 - Google Calendar, Apple/iCloud Calendar, and other HTTPS or `webcal://` iCal feeds are supported when they expose a valid iCal feed URL.
 - No Calendar page or sidebar item is added.
-- Calendar events are not stored as belki tasks and are not written to task Markdown files.
-- Calendar subscriptions are read-only. belki does not create, edit, delete, import, export, or two-way sync calendar events.
+- Calendar events are not stored as TaskNib tasks and are not written to task Markdown files.
+- Calendar subscriptions are read-only. TaskNib does not create, edit, delete, import, export, or two-way sync calendar events.
 - See [Calendar Subscriptions](docs/calendar-subscriptions.md) for setup and security details.
 
 ---
 
 ## How It Stores Tasks
 
-belki creates a data folder in your vault. The default location is:
+TaskNib creates a data folder in your vault. The default location is:
 
 ```text
 _belki_files/
@@ -177,19 +177,21 @@ See [Markdown storage](docs/markdown-storage.md) for full details.
 
 ## Obsidian Search and Excluded Files
 
-belki stores task data as local Markdown files in the configurable data folder, `_belki_files/` by default. Since these are real vault files, users who do not want belki task data to appear in Obsidian search, graph, or unlinked mentions should add `_belki_files/` to:
+TaskNib stores task data as local Markdown files in the configurable data folder, `_belki_files/` by default. Since these are real vault files, users who do not want TaskNib task data to appear in Obsidian search, graph, or unlinked mentions should add `_belki_files/` to:
 
 > Obsidian Settings → Files and links → Excluded files
 
-belki itself only reads its configured data folder and does not scan the whole vault. Future vault-wide checklist import should respect Obsidian excluded folders.
+TaskNib reads tasks from its configured data folder. Quarterly goals live separately in `quarters/YYYY-QN.md`. Tap the quarter under **Upcoming** to review them.
 
 ---
 
 ## Installation
 
+Already using Belki Today? Update the existing `belki-today` folder. TaskNib keeps the same plugin ID, data paths, commands and shortcuts.
+
 1. Disable the original belki plugin if you have it enabled. Both use the same task files and view type.
 2. Copy [manifest.json](manifest.json), [main.js](main.js) and [styles.css](styles.css) into `.obsidian/plugins/belki-today/` inside your vault.
-3. Restart Obsidian, enable **Belki Today** in Community plugins and run **Belki Today: Open**.
+3. Restart Obsidian, enable **TaskNib** in Community plugins and run **TaskNib: Open**.
 
 To reuse Paper Planner shortcuts, disable Paper Planner and set `settings.plannerShortcut` to `true` in the plugin’s `data.json` while Obsidian is closed. Existing daily notes and Paper Planner rules stay untouched.
 
@@ -197,9 +199,9 @@ To reuse Paper Planner shortcuts, disable Paper Planner and set `settings.planne
 
 ## Quick Start
 
-1. Install and enable Belki Today.
-2. Run `Belki Today: Open` from the command palette.
-3. Click **+ Add task** or run `Belki Today: Quick Add Task`.
+1. Install and enable TaskNib.
+2. Choose **Open TaskNib** in a new tab or run `TaskNib: Open` from the command palette.
+3. Click **+ Add task** or run `TaskNib: Quick Add Task`.
 4. Add a title, date, project, label, priority, or repeat rule.
 5. Tasks with no project land in **Inbox**.
 
@@ -221,9 +223,9 @@ See [Getting started](docs/getting-started.md) for a walkthrough.
 | [Attachments](docs/attachments.md) | Adding files and images to tasks |
 | [Activity](docs/activity.md) | Completed task history and stats |
 | [Daily Notes](docs/daily-notes.md) | Show completed tasks for a daily note date |
-| [Mobile](docs/mobile.md) | Using belki on mobile |
+| [Mobile](docs/mobile.md) | Using TaskNib on mobile |
 | [Settings](docs/settings.md) | Configuration options |
-| [Markdown storage](docs/markdown-storage.md) | How belki stores task data |
+| [Markdown storage](docs/markdown-storage.md) | How TaskNib stores task data |
 | [FAQ](docs/faq.md) | Common questions |
 
 ---
@@ -264,9 +266,9 @@ See [RELEASE.md](RELEASE.md) for the full process.
 
 ## Privacy and Network Usage
 
-belki does not add telemetry and does not require an account. It reads and writes task data only inside its configured vault data folder.
+TaskNib has no telemetry. Tasks and goals live in your vault. If you connect a public repository, TaskNib reads its issues from GitHub and caches them on each device. Radar uses the feed you configure.
 
-If you enable optional calendar subscriptions, belki fetches only the iCal feed URLs you configure. Those feed URLs are stored locally in plugin settings, masked in the settings UI, and should be treated as private secrets when they contain calendar access tokens.
+If you enable optional calendar subscriptions, TaskNib fetches only the iCal feed URLs you configure. Those feed URLs are stored locally in plugin settings, masked in the settings UI, and should be treated as private secrets when they contain calendar access tokens.
 
 ---
 
@@ -284,7 +286,7 @@ These are directions being explored, not commitments:
 
 ## Contributing and Feedback
 
-Bug reports and feature requests are welcome at [github.com/aribuga/obsidian-belki-tasks/issues](https://github.com/aribuga/obsidian-belki-tasks/issues).
+Report bugs and suggest features on [GitHub](https://github.com/rodrgds/obsidian-belki-tasks/issues).
 
 ---
 

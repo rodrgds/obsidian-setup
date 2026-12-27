@@ -278,7 +278,7 @@ export class TaskBoardView extends ItemView {
   }
 
   getDisplayText(): string {
-    return "Tasks · belki";
+    return "TaskNib";
   }
 
   getIcon(): string {
@@ -1428,7 +1428,7 @@ export class TaskBoardView extends ItemView {
     if (!date) {
       daily.createDiv({
         cls: "belki-empty belki-empty-small",
-        text: "Open a daily note and run the belki Daily Notes command to see completed tasks."
+        text: "Open a daily note and run the TaskNib Daily Notes command to see completed tasks."
       });
       return;
     }
@@ -1846,7 +1846,7 @@ export class TaskBoardView extends ItemView {
       this.renderPreservingMainScroll();
     } catch (error) {
       console.warn("[belki] Failed to bulk reschedule overdue tasks.", error);
-      new Notice("belki could not reschedule those tasks. Please try again.");
+      new Notice("TaskNib could not reschedule those tasks. Please try again.");
     }
   }
 

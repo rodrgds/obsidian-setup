@@ -1,6 +1,6 @@
 import { isValidRepository } from "./githubIssues";
 import { QuarterGoals } from "./views/QuarterGoals";
-import { Notice, Platform, Plugin, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
+import { Notice, Platform, Plugin, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from "obsidian";
 import type { MarkdownPostProcessorContext } from "obsidian";
 import { dailyNoteDateFromPath, normalizeDailyNoteDateFormat } from "./dailyNotes";
 import { BelkiSettingTab } from "./BelkiSettingTab";
@@ -86,7 +86,7 @@ export default class BelkiPlugin extends Plugin {
       callback: () => new QuarterGoals(this.app).open()
     });
 
-    this.addRibbonIcon("check-circle-2", "Open belki", () => {
+    this.addRibbonIcon("check-circle-2", `Open ${this.manifest.name}`, () => {
       void this.activateView();
     });
 
@@ -134,7 +134,7 @@ export default class BelkiPlugin extends Plugin {
           ...Object.keys(this.settings.labelColors)
         ]);
         await this.saveSettings();
-        new Notice("belki labels normalized.");
+        new Notice("TaskNib labels normalized.");
       }
     });
 
@@ -144,11 +144,11 @@ export default class BelkiPlugin extends Plugin {
       callback: async () => {
         const migratedCount = await this.store.migrateOldTaskFile();
         if (migratedCount === 0) {
-          new Notice("belki found no old tasks to migrate.");
+          new Notice("TaskNib found no old tasks to migrate.");
           return;
         }
 
-        new Notice(`belki migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
+        new Notice(`TaskNib migrated ${migratedCount} task${migratedCount === 1 ? "" : "s"}.`);
       }
     });
 
@@ -217,17 +217,45 @@ export default class BelkiPlugin extends Plugin {
       this.unloaded = true;
     });
 
+    this.registerEvent(this.app.workspace.on("layout-change", () => this.updateNewTabs()));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.updateNewTabs()));
     this.app.workspace.onLayoutReady(() => {
       if (this.unloaded) {
         return;
       }
 
       this.layoutReady = true;
+      this.updateNewTabs();
       void this.initializeStore().catch(() => {});
     });
   }
 
+  private updateNewTabs(): void {
+    if (!this.layoutReady || this.unloaded) return;
+    for (const leaf of this.app.workspace.getLeavesOfType("empty")) {
+      const list = leaf.view.containerEl.querySelector<HTMLElement>(".empty-state-action-list");
+      if (!list || list.querySelector(".tasknib-open")) continue;
+      const label = `Open ${this.manifest.name}`;
+      const button = list.createDiv({
+        cls: "text-icon-button tappable mod-pill empty-state-action tasknib-open",
+        attr: { role: "button", tabindex: "0", "aria-label": label }
+      });
+      setIcon(button.createSpan({ cls: "text-button-icon" }), "check-circle-2");
+      button.createSpan({ cls: "text-button-label", text: label });
+      button.onclick = () => void this.activateView(leaf);
+      button.onkeydown = event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        button.click();
+      };
+    }
+  }
+
   onunload(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType("empty")) {
+      leaf.view.containerEl.querySelector(".tasknib-open")?.remove();
+    }
     this.unloaded = true;
     if (this.reloadDebounceTimer !== null) {
       window.clearTimeout(this.reloadDebounceTimer);
@@ -302,7 +330,7 @@ export default class BelkiPlugin extends Plugin {
 
       await this.store.reloadFromDisk();
     } catch (error) {
-      new Notice("belki could not reload task data.");
+      new Notice("TaskNib could not reload task data.");
       console.error(error);
     }
   }
@@ -389,7 +417,7 @@ export default class BelkiPlugin extends Plugin {
     this.refreshBelkiViews();
   }
 
-  private async activateView(): Promise<void> {
+  private async activateView(source?: WorkspaceLeaf): Promise<void> {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_BELKI);
     if (leaves.length > 0) {
       const view = leaves[0].view;
@@ -397,10 +425,11 @@ export default class BelkiPlugin extends Plugin {
         view.openUpcoming();
       }
       this.app.workspace.setActiveLeaf(leaves[0], { focus: true });
+      if (source?.view.getViewType() === "empty") source.detach();
       return;
     }
 
-    const leaf = this.app.workspace.getLeaf(true);
+    const leaf = source?.view.getViewType() === "empty" ? source : this.app.workspace.getLeaf(true);
     await leaf.setViewState({ type: VIEW_TYPE_BELKI, active: true });
     this.app.workspace.setActiveLeaf(leaf, { focus: true });
   }
@@ -427,7 +456,7 @@ export default class BelkiPlugin extends Plugin {
 
   private async openActiveDailyNoteCompletedTasks(): Promise<void> {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new Notice("belki Daily Notes integration is disabled in settings.");
+      new Notice("TaskNib Daily Notes integration is disabled in settings.");
       return;
     }
 
@@ -439,7 +468,7 @@ export default class BelkiPlugin extends Plugin {
 
     const date = this.dateFromDailyNoteFile(file);
     if (!date) {
-      new Notice("belki could not detect a date from the active note.");
+      new Notice("TaskNib could not detect a date from the active note.");
       return;
     }
 
@@ -472,7 +501,7 @@ export default class BelkiPlugin extends Plugin {
 
   private async insertActiveDailyNoteCompletedBlock(): Promise<void> {
     if (!this.settings.dailyNotesIntegrationEnabled) {
-      new Notice("belki Daily Notes integration is disabled in settings.");
+      new Notice("TaskNib Daily Notes integration is disabled in settings.");
       return;
     }
 
@@ -483,15 +512,15 @@ export default class BelkiPlugin extends Plugin {
     }
 
     if (!this.dateFromDailyNoteFile(file)) {
-      new Notice("belki could not detect a date from the active note.");
+      new Notice("TaskNib could not detect a date from the active note.");
       return;
     }
 
     const result = await this.ensureDailyNoteCompletedBlock(file);
     if (result === "inserted") {
-      new Notice("belki completed tasks block added.");
+      new Notice("TaskNib completed tasks block added.");
     } else if (result === "exists") {
-      new Notice("This note already has a belki completed tasks block.");
+      new Notice("This note already has a TaskNib completed tasks block.");
     }
   }
 
@@ -611,8 +640,8 @@ export default class BelkiPlugin extends Plugin {
         void this.loadVaultCalendar();
         void this.calendarService.refreshStartup();
       } catch (error) {
-        this.storeInitializationError = "belki could not initialize task storage.";
-        new Notice("belki could not initialize task storage. Open the developer console for details.");
+        this.storeInitializationError = "TaskNib could not initialize task storage.";
+        new Notice("TaskNib could not initialize task storage. Open the developer console for details.");
         console.error("[belki] Failed to initialize task storage.", error, {
           dataFolderPath: this.settings.dataFolderPath,
           tasksFilePath: this.settings.tasksFilePath

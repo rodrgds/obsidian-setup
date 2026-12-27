@@ -71,7 +71,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Old task file")
-      .setDesc("Legacy Markdown file used by older belki versions.")
+      .setDesc("Legacy Markdown file used by older versions.")
       .addText((text) => {
         text
           .setPlaceholder("belki/tasks.md")
@@ -85,7 +85,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Data folder")
-      .setDesc("Folder where belki stores task data and attachments.")
+      .setDesc("Folder where TaskNib stores tasks and attachments.")
       .addText((text) => {
         let draftPath = this.plugin.settings.dataFolderPath;
         const commitPathChange = async () => {
@@ -141,7 +141,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Enable Daily Notes integration")
-      .setDesc("Allow belki to show completed tasks for the active daily note date.")
+      .setDesc("Show tasks completed on the date of the active daily note.")
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.dailyNotesIntegrationEnabled)
@@ -187,7 +187,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Auto-add completed tasks block")
-      .setDesc("When a daily note is opened, append a belki-completed code block if the note does not already have one.")
+      .setDesc("Add a completed tasks block when you open a daily note that doesn’t have one yet.")
       .addToggle((toggle) => {
         toggle
           .setValue(this.plugin.settings.dailyNotesAutoInsertCompletedBlock)
@@ -229,7 +229,7 @@ export class BelkiSettingTab extends PluginSettingTab {
     if (projects.length === 0) {
       containerEl.createDiv({
         cls: "setting-item-description",
-        text: "No projects yet. belki will generate stable colors when projects appear."
+        text: "TaskNib assigns a color when you create a project."
       });
     }
 
@@ -318,7 +318,7 @@ export class BelkiSettingTab extends PluginSettingTab {
 
     this.containerEl.createDiv({
       cls: "setting-item-description belki-calendar-help",
-      text: "Google Calendar: open Google Calendar settings, select a calendar under Settings for my calendars, open Integrate calendar, copy Secret address in iCal format, and paste it into belki. Public iCal links work only when the calendar is public. Treat private links like passwords. Each calendar is added separately; belki fetches updates periodically and cannot edit events."
+      text: "In Google Calendar settings, choose a calendar under Settings for my calendars. Open Integrate calendar and copy the Secret address in iCal format into TaskNib. Treat private links like passwords. Public links work only for public calendars. Add each calendar separately. TaskNib refreshes events periodically and cannot edit them."
     });
 
     const service = this.plugin.calendarService;
@@ -747,7 +747,7 @@ class RemoveIcalCalendarFeedModal extends Modal {
     contentEl.createEl("h2", { text: "Remove calendar?" });
     contentEl.createDiv({
       cls: "setting-item-description",
-      text: `Remove ${this.feed.name} from belki. This clears its saved iCal URL and cached events, but does not modify tasks.`
+      text: `Remove ${this.feed.name} from TaskNib. This clears its saved iCal URL and cached events, but does not modify tasks.`
     });
 
     new Setting(contentEl)

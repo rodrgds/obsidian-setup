@@ -181,7 +181,7 @@ export class TaskStore {
     const sourcePath = this.monthlyPathForDate(created);
     const sourceReady = await this.ensureSourceDocument(sourcePath);
     if (!sourceReady) {
-      new Notice("belki could not create the task data file. Check the console for details.");
+      new Notice("TaskNib could not create the task data file. Check the console for details.");
       return;
     }
     const attachments = normalizeAttachments(input.attachments || []);
@@ -350,7 +350,7 @@ export class TaskStore {
     const sourcePath = plan.duplicatedParent.sourcePath || this.monthlyPathForDate(today);
     const sourceReady = await this.ensureSourceDocument(sourcePath);
     if (!sourceReady) {
-      throw new Error(`belki cannot create duplicate task source: ${sourcePath}`);
+      throw new Error(`TaskNib cannot create duplicate task source: ${sourcePath}`);
     }
 
     let copiedAttachmentPaths: string[] = [];
@@ -554,7 +554,7 @@ export class TaskStore {
     const folderPath = taskAttachmentFolderPath(this.attachmentsDir, taskId);
     const folderReady = await this.ensureFolder(folderPath);
     if (!folderReady) {
-      throw new Error(`belki cannot use attachment folder: ${folderPath}`);
+      throw new Error(`TaskNib cannot use attachment folder: ${folderPath}`);
     }
     const data = await file.arrayBuffer();
     return this.createUniqueBinaryFile(folderPath, file.name, data);
@@ -567,13 +567,13 @@ export class TaskStore {
     const normalizedPath = normalizePath(attachmentPath);
     const sourceFile = this.app.vault.getAbstractFileByPath(normalizedPath);
     if (!(sourceFile instanceof TFile)) {
-      throw new Error(`belki cannot duplicate missing attachment: ${normalizedPath}`);
+      throw new Error(`TaskNib cannot duplicate missing attachment: ${normalizedPath}`);
     }
 
     const folderPath = taskAttachmentFolderPath(this.attachmentsDir, taskId);
     const folderReady = await this.ensureFolder(folderPath);
     if (!folderReady) {
-      throw new Error(`belki cannot use attachment folder: ${folderPath}`);
+      throw new Error(`TaskNib cannot use attachment folder: ${folderPath}`);
     }
 
     const filename = normalizedPath.split("/").pop() || sourceFile.name || "attachment";
@@ -588,7 +588,7 @@ export class TaskStore {
       return;
     }
     if (!(file instanceof TFile)) {
-      throw new Error(`belki expected copied duplicate attachment to be a file: ${normalizedPath}`);
+      throw new Error(`TaskNib expected copied duplicate attachment to be a file: ${normalizedPath}`);
     }
 
     await this.app.fileManager.trashFile(file);
@@ -811,10 +811,10 @@ export class TaskStore {
 
   private async ensureTaskStructure(): Promise<void> {
     if (!(await this.ensureFolder(this.dataDir))) {
-      throw new Error(`belki task data folder is unavailable: ${this.dataDir}`);
+      throw new Error(`TaskNib task data folder is unavailable: ${this.dataDir}`);
     }
     if (!(await this.ensureFolder(this.attachmentsDir))) {
-      throw new Error(`belki attachment folder is unavailable: ${this.attachmentsDir}`);
+      throw new Error(`TaskNib attachment folder is unavailable: ${this.attachmentsDir}`);
     }
     const mainFile = await this.ensureFile(
       this.mainFilePath,
@@ -826,7 +826,7 @@ export class TaskStore {
       ].join("\n")
     );
     if (!mainFile) {
-      throw new Error(`belki main task data file is unavailable: ${this.mainFilePath}`);
+      throw new Error(`TaskNib main task data file is unavailable: ${this.mainFilePath}`);
     }
   }
 
@@ -913,7 +913,7 @@ export class TaskStore {
   private async replaceFile(path: string, content: string): Promise<TFile> {
     const file = await this.ensureFile(path, "");
     if (!file) {
-      throw new Error(`belki cannot write file because the path is unavailable: ${path}`);
+      throw new Error(`TaskNib cannot write file because the path is unavailable: ${path}`);
     }
     await this.app.vault.modify(file, content);
     return file;
@@ -1020,7 +1020,7 @@ export class TaskStore {
       }
     }
 
-    throw new Error(`belki could not create a unique attachment path for ${filename}`);
+    throw new Error(`TaskNib could not create a unique attachment path for ${filename}`);
   }
 
   private warnWrongType(
@@ -1035,7 +1035,7 @@ export class TaskStore {
 
     this.warnedStorageIssues.add(key);
     const actualType = existing instanceof TFolder ? "folder" : "file";
-    const message = `belki expected a ${expectedType} at "${path}", but found a ${actualType}.`;
+    const message = `TaskNib expected a ${expectedType} at "${path}", but found a ${actualType}.`;
     new Notice(`${message} Please rename or move the conflicting vault item.`);
     console.warn("[belki] Storage path type mismatch.", {
       path,
