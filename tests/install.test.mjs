@@ -30,3 +30,24 @@ test("migration keeps unrelated settings, LiveSync, and later customizations", t
   assert.deepEqual(read("plugins/obsidian-livesync/data.json"), { local: true });
   assert.equal(read("plugins/sectioned-sidebar/data.json").language, "pt");
 });
+
+test("sync takeover installs an embedded engine before retiring the configured standalone copy", t => {
+  const vault = mkdtempSync(join(tmpdir(), "setup-sync-"));
+  t.after(() => rmSync(vault, { recursive: true, force: true }));
+  const file = p => join(vault, ".obsidian", p);
+  const registry = file("community-plugins.json");
+  const config = file("plugins/obsidian-livesync/data.json");
+  mkdirSync(file("plugins/obsidian-livesync"), { recursive: true });
+  writeFileSync(registry, JSON.stringify(["third-party", "obsidian-livesync"]));
+  assert.throws(() => install(vault, { takeOverSync: true }), /configured/);
+  assert.deepEqual(JSON.parse(readFileSync(registry)), ["third-party", "obsidian-livesync"]);
+  const privateData = JSON.stringify({ isConfigured: true, localOnly: "keep-on-device" });
+  writeFileSync(config, privateData);
+  install(vault, { takeOverSync: true });
+  assert.match(readFileSync(file("plugins/belki-today/main.js"), "utf8"), /function __setupRequireLiveSync/);
+  assert.deepEqual(JSON.parse(readFileSync(registry)), ["third-party", "belki-today"]);
+  const saved = readFileSync(file("plugins/belki-today/data.json"), "utf8");
+  assert.equal(JSON.parse(saved).modules.sync.enabled, true);
+  assert.ok(!saved.includes("keep-on-device"));
+  assert.equal(readFileSync(config, "utf8"), privateData);
+});

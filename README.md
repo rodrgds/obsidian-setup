@@ -3,7 +3,7 @@
 # Obsidian Setup
 
 [![Obsidian 1.14+](https://shieldcn.dev/badge/Obsidian-1.14.0%2B-7C3AED.svg?logo=obsidian)](https://obsidian.md)
-[![Version 1.2.0](https://shieldcn.dev/badge/Version-1.2.0-202020.svg?variant=secondary)](manifest.json)
+[![Version 1.3.0](https://shieldcn.dev/badge/Version-1.3.0-202020.svg?variant=secondary)](manifest.json)
 [![MIT license](https://shieldcn.dev/badge/License-MIT-222222.svg?variant=outline)](LICENSE)
 
 My Obsidian setup in one plugin. I use it to find notes, plan the next few days, keep an eye on quarterly goals and write for [rgo.pt](https://rgo.pt).
@@ -20,6 +20,7 @@ My Obsidian setup in one plugin. I use it to find notes, plan the next few days,
 - **Upcoming** puts tasks, read-only [calendar events](docs/calendar-subscriptions.md) and optional Radar alerts together. Type `Climb every mon, wed, fri #Personal @gym`. On [mobile](docs/mobile.md), drag the task button onto a day or hold a task to move it.
 - **Projects** can show public GitHub issues alongside private tasks. New issues open as drafts on GitHub for review. Private tasks stay in the vault.
 - **Website** adds previews, media tools, checks and publishing snapshots for my [site workflow](docs/setup.md#website).
+- **[Sync](docs/setup.md#sync)** keeps my vault and plugin files on my devices through CouchDB on my NAS. It’s optional.
 - **Theme** bundles Minimal, Flexoki, Geist Serif and a little motion. Both the theme and animations can be switched off.
 
 <details>
@@ -67,12 +68,13 @@ I write on the left and check the page on the right. This sample post uses the s
 2. Copy [main.js](main.js), [styles.css](styles.css) and [manifest.json](manifest.json) into `.obsidian/plugins/belki-today/` in your vault.
 3. Restart Obsidian and enable **Obsidian Setup** under **Settings → Community plugins**. Choose **Open Tasks & Goals** in a new tab.
 
-The original plugin ID keeps shortcuts and settings working. Coming from the standalone plugins? [Migrate your settings](docs/setup.md#migration) before enabling Setup. I use LiveSync separately.
+The original plugin ID keeps shortcuts and settings working. Coming from the standalone plugins? [Migrate your settings](docs/setup.md#migration) before enabling Setup.
 
 ## Credits
 
 - **Tasks** build on [belki](https://github.com/aribuga/obsidian-belki-tasks) by [Yasin Aribuga](https://github.com/aribuga).
 - **Navigation** adapts [Sectioned Sidebar](https://github.com/blank247d/sectioned-sidebar) by [blank247d](https://github.com/blank247d).
+- **Sync** bundles [Self-hosted LiveSync](https://github.com/vrtmrz/obsidian-livesync) by [vrtmrz](https://github.com/vrtmrz).
 - **Appearance** pairs [Minimal](https://github.com/kepano/obsidian-minimal) and [Flexoki](https://stephango.com/flexoki) by Steph Ango with [Geist Serif](https://vercel.com/blog/introducing-geist-serif) by Evil Rabbit, Andrés Briganti and Mark Davis.
 
 [Setup guide](docs/setup.md) · [Recurring tasks](docs/recurring-tasks.md) · [Mobile](docs/mobile.md) · [Development and licenses](docs/setup.md#development)

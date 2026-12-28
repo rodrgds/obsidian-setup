@@ -87,6 +87,10 @@ export const LiveSyncSchema = z.object({
   }),
 });
 
+// Do not insert a synthetic plugin into Obsidian's plugin registry. Setup
+// owns the embedded instance, and the same status reader supports both modes.
+export const embeddedSync = new WeakMap<App, unknown>();
+
 const AppSchema = z.object({
   plugins: z.object({
     plugins: z.object({ "obsidian-livesync": LiveSyncSchema }),
@@ -164,6 +168,11 @@ export function snapshotOf(livesync: LiveSync): LiveSyncSnapshot {
  * is not loaded or no longer looks as expected. */
 export function readLiveSync(app: App): LiveSyncSnapshot | undefined {
   try {
+    const engine = embeddedSync.get(app);
+    if (engine) {
+      const parsed = LiveSyncSchema.safeParse(engine);
+      return parsed.success ? snapshotOf(parsed.data) : undefined;
+    }
     const parsed = AppSchema.safeParse(app);
     return parsed.success
       ? snapshotOf(parsed.data.plugins.plugins["obsidian-livesync"])

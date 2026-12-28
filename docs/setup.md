@@ -1,6 +1,6 @@
 # Setup guide
 
-**Settings → Obsidian Setup** brings together Tasks, Navigation, Theme and Motion. Search the command palette for **Obsidian Setup** to find the website tools and shortcuts.
+**Settings → Obsidian Setup** brings together Tasks, Navigation, Theme, Motion and Sync. Search the command palette for **Obsidian Setup** to find the website tools and shortcuts.
 
 ## Migration
 
@@ -36,10 +36,30 @@ Publishing records a checked snapshot in the vault. My separate export service p
 
 Pins, section order and project preferences sync with the plugin settings. Each device remembers which folders and sections are open and whether the task sidebar is collapsed. Expanding a folder on your phone leaves your desktop layout alone.
 
-Use your own sync tool. To sync Setup itself, include `.obsidian/plugins/belki-today/`, `.obsidian/community-plugins.json`, appearance and daily-note settings. Restart Obsidian after the first sync or plugin updates. Direct calendar URLs and website configuration can be private. Keep plugin data out of public repositories.
+### Connecting a device
+
+Sync is optional. If you already use another sync service, leave this off. Otherwise install Setup once on the device, then open **Settings → Obsidian Setup → Sync → Set up sync**. Open **Advanced** for LiveSync’s connection wizard. Connect to your own CouchDB and use the same vault settings on every device. The plugin does not provision a server.
+
+### Moving from standalone LiveSync
+
+Back up your vault and check that all devices are caught up. Install the new Setup files on every device before disabling the standalone plugin. On a device with LiveSync already configured, close Obsidian and run
+
+```sh
+node scripts/install.mjs "/path/to/vault" --take-over-sync
+```
+
+The installer keeps the local connection settings and disables the old plugin last. Setup uses the same LiveSync database and checkpoints. Only the opt-in flag is shared. Keep `.obsidian/plugins/obsidian-livesync/` out of sync and version control, even after migration. It still holds private device settings. Leave the old files in place for recovery. If Setup fails to load, close Obsidian and restore the previous plugin files and enabled list from your backup. Never run two sync engines on one vault.
+
+### Updates
+
+I include `.obsidian/plugins/belki-today/`, `.obsidian/community-plugins.json`, appearance and daily-note settings in LiveSync’s hidden file rules. Only share executable plugins with devices and servers you trust. Publishing code to GitHub alone does not install it. I install the build on one device, let sync finish, then reopen Obsidian on the others to load the new version. A sleeping phone can catch up when the app returns to the foreground. Each new device needs an initial install and its own connection settings.
+
+Keep plugin data out of public repositories. Direct calendar URLs and website configuration can be private.
 
 ## Development
 
 Use Node.js, pnpm 10 and Bun. Run `pnpm install --frozen-lockfile`, `pnpm test`, `pnpm run test:site` and `pnpm run build`. The plugin has one entry point and ships the three files listed in the [README](../README.md).
+
+The bundled [LiveSync](https://github.com/vrtmrz/obsidian-livesync) release is pinned in [the vendor script](../scripts/vendor-livesync.mjs) and distributed under [its MIT license](../licenses/livesync.txt). For updates, review the release, refresh the version and hashes, run `node scripts/vendor-livesync.mjs`, then build and test replication between two disposable vaults.
 
 The task board builds on [belki](https://github.com/aribuga/obsidian-belki-tasks) by Yasin Aribuga. Navigation adapts [Sectioned Sidebar](https://github.com/blank247d/sectioned-sidebar) by blank247d ([license](../licenses/sectioned-sidebar.md)). The theme includes [Minimal](https://github.com/kepano/obsidian-minimal) 9.1.4 and settings adapted from [Minimal Theme Settings](../licenses/minimal-settings.md). The motion effects use native controls and CSS. Geist Serif is distributed under the [SIL Open Font License](../licenses/geist.txt). See the [MIT license](../LICENSE) and [third-party notices](../licenses/).

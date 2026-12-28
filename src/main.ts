@@ -5,6 +5,8 @@ import { installMobileCapture } from "./views/mobileCapture";
 import { openMobileTaskSheet } from "./views/MobileTaskSheet";
 import { installNavigation } from "./navigation";
 import { installAppearance } from "./appearance";
+import { standaloneEnabled } from "./startup/pluginOwnership";
+import { installSync } from "./sync";
 import { installSite } from "./site";
 import { setupTheme } from "./theme";
 import { APP_ICON, APP_ICON_SVG } from "./ui/appIcon";
@@ -69,6 +71,8 @@ export default class BelkiPlugin extends Plugin {
     addIcon(APP_ICON, APP_ICON_SVG);
     this.register(() => removeIcon(APP_ICON));
     await this.loadSettings();
+
+    await installSync(this, this.modules.sync?.enabled === true);
 
     this.store = new TaskStore(this.app, this.settings, offerUndo);
     this.registerEditorExtension(taskMarkers(path => this.store.isTaskStorageFile(path)));
@@ -181,18 +185,22 @@ export default class BelkiPlugin extends Plugin {
       settings: (kind, render) => this.moduleSettings.set(kind === "minimal" ? "Theme" : "Motion", render),
       theme: setupTheme(this)
     });
-    this.navigation = await installNavigation(this, {
-      load: async () => this.modules.navigation,
-      save: data => this.saveModule("navigation", data),
-      settings: render => this.moduleSettings.set("Navigation", render),
-      showSettings: () => tab.selectNavigation(),
-      openQuarter: date => new QuarterGoals(this.app, date).open(),
-      openPlanner: () => { void this.activateView(); }
-    });
-    installSite(this, {
-      load: () => this.modules.site ?? {},
-      save: data => this.saveModule("site", data)
-    });
+    if (!standaloneEnabled(this.app, "sectioned-sidebar")) {
+      this.navigation = await installNavigation(this, {
+        load: async () => this.modules.navigation,
+        save: data => this.saveModule("navigation", data),
+        settings: render => this.moduleSettings.set("Navigation", render),
+        showSettings: () => tab.selectNavigation(),
+        openQuarter: date => new QuarterGoals(this.app, date).open(),
+        openPlanner: () => { void this.activateView(); }
+      });
+    }
+    if (!standaloneEnabled(this.app, "rgo-site")) {
+      installSite(this, {
+        load: () => this.modules.site ?? {},
+        save: data => this.saveModule("site", data)
+      });
+    }
 
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
@@ -776,7 +784,7 @@ function toSettingsData(value: unknown): Partial<BelkiSettings> {
   return value;
 }
 
-type ModuleData = Partial<Record<"minimal" | "animations" | "navigation" | "site", Record<string, unknown>>>;
+type ModuleData = Partial<Record<"minimal" | "animations" | "navigation" | "site" | "sync", Record<string, unknown>>>;
 
 interface BelkiPluginData {
   modules: ModuleData;

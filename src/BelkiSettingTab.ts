@@ -68,7 +68,8 @@ export class BelkiSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     const tabs = containerEl.createDiv({ cls: "setup-settings-tabs" });
-    for (const section of ["Tasks", "Navigation", "Theme", "Motion"]) {
+    for (const section of ["Tasks", "Navigation", "Theme", "Motion", "Sync"]) {
+      if (section !== "Tasks" && !this.plugin.moduleSettings.has(section)) continue;
       const button = tabs.createEl("button", {
         text: section, attr: { type: "button", "aria-pressed": String(this.section === section) }
       });
