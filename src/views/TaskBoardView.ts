@@ -518,7 +518,7 @@ export class TaskBoardView extends ItemView {
     const stacked = Platform.isMobile || ownerWindow.innerWidth <= 700;
     const compact = !stacked && containerEl.clientWidth < 680;
     containerEl.toggleClass("belki-compact", compact);
-    containerEl.toggleClass("is-sidebar-collapsed", !stacked && (compact || this.settings.sidebarCollapsed));
+    containerEl.toggleClass("is-sidebar-collapsed", !stacked && (compact || this.sidebarCollapsed));
   };
 
   private renderSidebar(parent: HTMLElement): void {
@@ -708,20 +708,20 @@ export class TaskBoardView extends ItemView {
       cls: "belki-sidebar-collapse-button",
       attr: {
         type: "button",
-        title: this.settings.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
-        "aria-label": this.settings.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
-        "aria-pressed": String(this.settings.sidebarCollapsed),
-        "data-sidebar-label": this.settings.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+        title: this.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
+        "aria-label": this.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
+        "aria-pressed": String(this.sidebarCollapsed),
+        "data-sidebar-label": this.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
       }
     });
-    createBelkiIcon(toggle, this.settings.sidebarCollapsed ? "panel-left-open" : "panel-left-close", {
+    createBelkiIcon(toggle, this.sidebarCollapsed ? "panel-left-open" : "panel-left-close", {
       className: "belki-sidebar-collapse-icon",
       size: 18
     });
     toggle.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      void this.toggleSidebarCollapsed();
+      this.toggleSidebarCollapsed();
     });
   }
 
@@ -782,9 +782,12 @@ export class TaskBoardView extends ItemView {
     });
   }
 
-  private async toggleSidebarCollapsed(): Promise<void> {
-    this.settings.sidebarCollapsed = !this.settings.sidebarCollapsed;
-    await this.saveSettings();
+  private get sidebarCollapsed(): boolean {
+    return this.app.loadLocalStorage("obsidian-setup:task-sidebar-collapsed") ?? this.settings.sidebarCollapsed;
+  }
+
+  private toggleSidebarCollapsed(): void {
+    this.app.saveLocalStorage("obsidian-setup:task-sidebar-collapsed", !this.sidebarCollapsed);
     this.render();
   }
 
@@ -974,10 +977,7 @@ export class TaskBoardView extends ItemView {
 
   private async createTaskFromComposer(input: CreateTaskInput): Promise<void> {
     await this.store.createTask(input);
-    if (input.project) {
-      this.ensureProjectInRegistry(input.project);
-      await this.saveSettings();
-    }
+    if (this.ensureProjectInRegistry(input.project)) await this.saveSettings();
   }
 
   private shouldShowContextualAddTask(): boolean {
@@ -1531,12 +1531,12 @@ export class TaskBoardView extends ItemView {
     ]);
   }
 
-  private ensureProjectInRegistry(project: string | undefined): void {
+  private ensureProjectInRegistry(project: string | undefined): boolean {
     const normalized = normalizeTaskProject(project);
-    if (!normalized) return;
-    if (this.settings.projectRegistry.includes(normalized)) return;
+    if (!normalized || this.settings.projectRegistry.includes(normalized)) return false;
     this.settings.projectRegistry = [...this.settings.projectRegistry, normalized]
       .sort((a, b) => a.localeCompare(b));
+    return true;
   }
 
   private renderProjectActionsButton(header: HTMLElement, project: string): void {
@@ -2239,8 +2239,7 @@ export class TaskBoardView extends ItemView {
       store: this.store,
       onChange: () => this.renderPreservingMainScroll(),
       onProjectUsed: (project) => {
-        this.ensureProjectInRegistry(project);
-        void this.saveSettings();
+        if (this.ensureProjectInRegistry(project)) void this.saveSettings();
       }
     }).open();
   }

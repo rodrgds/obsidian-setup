@@ -1,3 +1,4 @@
+import { applyPreferenceChanges } from "./preferenceChanges";
 import { offerUndo } from "./ui/undo";
 import { taskMarkers } from "./storage/taskMarkers";
 import { installMobileCapture } from "./views/mobileCapture";
@@ -49,6 +50,7 @@ export default class BelkiPlugin extends Plugin {
   settings: BelkiSettings;
   readonly moduleSettings = new Map<string, (container: HTMLElement) => void>();
   private modules: ModuleData = {};
+  private lastLoaded: BelkiPluginData;
   private appearance?: ReturnType<typeof installAppearance>;
   private navigation?: Awaited<ReturnType<typeof installNavigation>>;
   private saving = Promise.resolve();
@@ -309,6 +311,11 @@ export default class BelkiPlugin extends Plugin {
     const data = toPluginData(await this.loadData());
     this.modules = data.modules;
     this.settings = this.taskSettings(data.settings);
+    this.lastLoaded = structuredClone({ settings: this.settings, modules: this.modules });
+    // The legacy storage path is migrated only after the task store loads.
+    if (data.settings.dataFolderPath === "_belki_files") {
+      this.lastLoaded.settings.dataFolderPath = data.settings.dataFolderPath;
+    }
   }
 
   private taskSettings(saved: Partial<BelkiSettings>): BelkiSettings {
@@ -728,6 +735,7 @@ export default class BelkiPlugin extends Plugin {
     // Store, calendar and open views all retain the original settings reference.
     Object.assign(this.settings, this.taskSettings(data.settings));
     this.modules = data.modules;
+    this.lastLoaded = structuredClone({ settings: this.settings, modules: this.modules });
     this.appearance?.onExternalSettingsChange({ minimal: data.modules.minimal, animations: data.modules.animations });
     await this.navigation?.onExternalSettingsChange();
     this.refreshBelkiViews();
@@ -739,12 +747,21 @@ export default class BelkiPlugin extends Plugin {
   }
 
   private savePluginData(changed?: keyof ModuleData): Promise<void> {
-    // A sidebar expansion must not overwrite task preferences synced by another device.
+    const edited = structuredClone(changed ? this.modules[changed] ?? {} : { ...this.settings });
     const write = this.saving.then(async () => {
+      const base = changed ? this.lastLoaded.modules[changed] ?? {} : this.lastLoaded.settings;
+      if (JSON.stringify(base) === JSON.stringify(edited)) return;
       const current = toPluginData(await this.loadData());
-      if (changed) current.modules[changed] = this.modules[changed];
-      else current.settings = this.settings;
-      await this.saveData(current);
+      const disk = changed ? current.modules[changed] ?? {} : current.settings;
+      const merged = applyPreferenceChanges(base, edited, disk);
+      if (JSON.stringify(merged) !== JSON.stringify(disk)) {
+        if (changed) current.modules[changed] = merged;
+        else current.settings = merged;
+        await this.saveData(current);
+      }
+      // Track the local snapshot only after success, so failed writes can retry.
+      if (changed) this.lastLoaded.modules[changed] = edited;
+      else this.lastLoaded.settings = edited;
     });
     this.saving = write.catch(() => {});
     return write;

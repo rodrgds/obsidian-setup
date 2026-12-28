@@ -19,6 +19,7 @@ import {
 } from "obsidian";
 
 const VIEW_TYPE = "sectioned-sidebar-view";
+const EXPANSION_KEY = "obsidian-setup:navigation-expansion";
 const DRAG_MIME = "application/x-sectioned-sidebar-item";
 const DEFAULT_HIDDEN_PATTERNS = ["*.published.json"];
 const CLEAN_EXTENSIONS = new Set(["md", "base", "canvas", "planner"]);
@@ -498,16 +499,17 @@ class SectionedSidebarView extends ItemView {
   }
 
   renderSection(parent, section) {
+    const collapsed = this.plugin.isSectionCollapsed(section);
     const sectionEl = parent.createDiv({ cls: "sectioned-sidebar-section" });
     sectionEl.dataset.sectionId = section.id;
 
     const header = sectionEl.createDiv({
-      cls: `sectioned-sidebar-row sectioned-sidebar-section-header${section.collapsed ? " is-collapsed" : ""}`,
-      attr: { role: "button", tabindex: "0", "aria-expanded": String(!section.collapsed) },
+      cls: `sectioned-sidebar-row sectioned-sidebar-section-header${collapsed ? " is-collapsed" : ""}`,
+      attr: { role: "button", tabindex: "0", "aria-expanded": String(!collapsed) },
     });
 
     const disclosure = header.createSpan({ cls: "sectioned-sidebar-slot sectioned-sidebar-disclosure" });
-    setIcon(disclosure, section.collapsed ? "chevron-right" : "chevron-down");
+    setIcon(disclosure, collapsed ? "chevron-right" : "chevron-down");
     const icon = header.createSpan({ cls: "sectioned-sidebar-slot sectioned-sidebar-section-icon" });
     setIcon(icon, section.icon || "folder");
     header.createSpan({ cls: "sectioned-sidebar-row-label", text: section.name });
@@ -554,7 +556,7 @@ class SectionedSidebarView extends ItemView {
       void this.plugin.dropPinnedItem(payload.sectionId, payload.path, section.id, null);
     });
 
-    if (section.collapsed) return;
+    if (collapsed) return;
 
     const body = sectionEl.createDiv({ cls: "sectioned-sidebar-section-body" });
     const validItems = uniquePaths(section.items || []);
@@ -1223,7 +1225,16 @@ export class SectionedSidebar {
       this.settings = this.createDefaultSettings(language);
       await this.options.save(this.settings);
     }
-    this.expandedFolders = new Set(this.settings.expandedFolders || []);
+    // Older versions synced every disclosure click. Keep those values as
+    // defaults for new devices only, separate from the current vault's UI.
+    const local = this.app.loadLocalStorage(EXPANSION_KEY);
+    this.expandedFolders = new Set(Array.isArray(local?.folders) ? local.folders : this.settings.expandedFolders);
+    this.collapsedSections = new Set(
+      this.settings.sections
+        .filter((section) => local?.collapsed?.[section.id] ?? section.collapsed)
+        .map((section) => section.id)
+    );
+    if (!local) this.saveExpansion();
     this.compiledHidden = compilePatterns(this.settings.hiddenPatterns);
   }
 
@@ -1352,8 +1363,16 @@ export class SectionedSidebar {
     this.refreshLocalizedChrome();
   }
 
+  saveExpansion() {
+    this.app.saveLocalStorage(EXPANSION_KEY, {
+      folders: [...this.expandedFolders],
+      collapsed: Object.fromEntries(
+        this.settings.sections.map((section) => [section.id, this.isSectionCollapsed(section)])
+      ),
+    });
+  }
+
   async persist() {
-    this.settings.expandedFolders = [...this.expandedFolders];
     await this.options.save(this.settings);
     this.refreshView();
   }
@@ -1451,27 +1470,35 @@ export class SectionedSidebar {
       confirmText: this.t("deleteSection"),
       onConfirm: async () => {
         this.settings.sections = this.settings.sections.filter((candidate) => candidate.id !== sectionId);
+        this.collapsedSections.delete(sectionId);
+        this.saveExpansion();
         await this.persist();
         afterDelete?.();
       },
     }).open();
   }
 
-  async toggleSection(sectionId) {
-    const section = this.getSection(sectionId);
-    if (!section) return;
-    section.collapsed = !section.collapsed;
-    await this.persist();
+  isSectionCollapsed(section) {
+    return this.collapsedSections.has(section.id);
+  }
+
+  toggleSection(sectionId) {
+    if (!this.getSection(sectionId)) return;
+    if (this.collapsedSections.has(sectionId)) this.collapsedSections.delete(sectionId);
+    else this.collapsedSections.add(sectionId);
+    this.saveExpansion();
+    this.refreshView();
   }
 
   isFolderExpanded(path) {
     return this.expandedFolders.has(path);
   }
 
-  async toggleFolder(path) {
+  toggleFolder(path) {
     if (this.expandedFolders.has(path)) this.expandedFolders.delete(path);
     else this.expandedFolders.add(path);
-    await this.persist();
+    this.saveExpansion();
+    this.refreshView();
   }
 
   promptCreateFolder(sectionId) {
@@ -1561,49 +1588,33 @@ export class SectionedSidebar {
   }
 
   async handleRename(newPath, oldPath) {
+    const isRenamed = (path) => path === oldPath || path.startsWith(`${oldPath}/`);
+    const rename = (path) => isRenamed(path) ? `${newPath}${path.slice(oldPath.length)}` : path;
     let changed = false;
     for (const section of this.settings.sections) {
-      section.items = (section.items || []).map((path) => {
-        if (path === oldPath) {
-          changed = true;
-          return newPath;
-        }
-        if (path.startsWith(`${oldPath}/`)) {
-          changed = true;
-          return `${newPath}${path.slice(oldPath.length)}`;
-        }
-        return path;
-      });
+      if (!section.items.some(isRenamed)) continue;
+      section.items = section.items.map(rename);
+      changed = true;
     }
 
-    const expanded = new Set();
-    for (const path of this.expandedFolders) {
-      if (path === oldPath) {
-        expanded.add(newPath);
-        changed = true;
-      } else if (path.startsWith(`${oldPath}/`)) {
-        expanded.add(`${newPath}${path.slice(oldPath.length)}`);
-        changed = true;
-      } else expanded.add(path);
+    const expanded = [...this.expandedFolders];
+    if (expanded.some(isRenamed)) {
+      this.expandedFolders = new Set(expanded.map(rename));
+      this.saveExpansion();
     }
+    this.settings.expandedFolders = this.settings.expandedFolders.map(rename);
     const remapRecord = (record) => {
       if (!record) return record;
       const out = {};
       for (const [key, val] of Object.entries(record)) {
-        if (key === oldPath) {
-          changed = true;
-          out[newPath] = val;
-        } else if (key.startsWith(`${oldPath}/`)) {
-          changed = true;
-          out[`${newPath}${key.slice(oldPath.length)}`] = val;
-        } else out[key] = val;
+        if (isRenamed(key)) changed = true;
+        out[rename(key)] = val;
       }
       return out;
     };
     this.settings.itemIcons = remapRecord(this.settings.itemIcons);
     this.settings.itemLabels = remapRecord(this.settings.itemLabels);
 
-    this.expandedFolders = expanded;
     if (changed) await this.persist();
     else this.refreshView();
   }
@@ -1629,8 +1640,11 @@ export class SectionedSidebar {
     }
 
     const expanded = new Set([...this.expandedFolders].filter((path) => !isDeletedPath(path)));
-    if (expanded.size !== this.expandedFolders.size) changed = true;
-    this.expandedFolders = expanded;
+    if (expanded.size !== this.expandedFolders.size) {
+      this.expandedFolders = expanded;
+      this.saveExpansion();
+    }
+    this.settings.expandedFolders = this.settings.expandedFolders.filter((path) => !isDeletedPath(path));
 
     if (changed) await this.persist();
     else this.refreshView();

@@ -34,6 +34,8 @@ Publishing records a checked snapshot in the vault. My separate export service p
 
 ## Sync
 
+Pins, section order and project preferences sync with the plugin settings. Each device remembers which folders and sections are open and whether the task sidebar is collapsed. Expanding a folder on your phone leaves your desktop layout alone.
+
 Use your own sync tool. To sync Setup itself, include `.obsidian/plugins/belki-today/`, `.obsidian/community-plugins.json`, appearance and daily-note settings. Restart Obsidian after the first sync or plugin updates. Direct calendar URLs and website configuration can be private. Keep plugin data out of public repositories.
 
 ## Development
